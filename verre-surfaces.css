@@ -174,3 +174,8 @@ html[data-glass="1"] .pa-rythme .sequenceur { background: transparent; box-shado
 /* Le flou de la règle générale du séquenceur (ci-dessus, var(--glass-filter)) n'est pas annulé par un « none » écrit en dur, que le repli du verre
    n'atteindrait pas (verre_test) : il est retiré en ne s'appliquant qu'hors du panneau. */
 html[data-glass="1"] .pa-rythme .sq-outils { background: transparent; }
+
+/* ---- « Mes morceaux » : l'en-tête collant (barre d'outils, tri, recherche) et les en-têtes de dossier collants recouvrent la liste qui défile dessous :
+   fond de fenêtre (assez opaque pour qu'elle ne se lise pas au travers), pas de flou de plus (une seule surface floutée : la fenêtre). ---- */
+html[data-glass="1"] :is(.files-entete, .files-recherche, .files-selection, .file-group > summary) { background: var(--glass-pop-fond); }
+html[data-glass="1"] .files-fantome { background: var(--glass-pop-fond); }

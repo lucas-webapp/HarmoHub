@@ -4574,7 +4574,7 @@ select.song-select-narrow {
    attribuée à chacune (voir flex-grow sur .print-chord-wrap). */
 .print-chord-cell {
     position: relative;
-    min-height: 40px;
+    min-height: var(--pdf-cell-h, 40px); /* « Hauteur des cases » de la boîte d'export PDF (voir PDF_HAUTEURS) */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -8027,3 +8027,58 @@ body.struct-glisse, body.struct-glisse #structure-panel * { cursor: grabbing; us
     #settings-overlay .settings-tab { padding: 0 10px; }
     #settings-overlay .settings-tab .icon { display: none; }
 }
+
+/* ---- « Mes morceaux » (02/12, essai neutre FI-02, FI-04, FI-05, FI-07, FI-08, FI-10) : en-tête COLLANT (barre d'outils + tri, puis recherche), en-têtes de dossier
+   collants dessous, nom cliquable, rangées du téléphone qui passent à la ligne. Au téléphone seule la recherche reste collée. ---- */
+.files-entete { position: sticky; top: 0; z-index: 4; margin: -18px -20px 0; padding: 18px 20px 6px; background: var(--card-bg); }
+.files-entete .files-toolbar { flex-wrap: wrap; margin-bottom: 8px; }
+.files-entete .files-tri { margin: 0 0 4px; }
+.files-tri-espace { flex: 1; }
+.files-recherche { position: sticky; top: var(--files-top-rech, 0px); z-index: 4; margin: 0 -20px 8px; padding: 4px 20px 8px; background: var(--card-bg); }
+.files-recherche input { width: 100%; box-sizing: border-box; height: var(--bouton-h, 32px); padding: 0 12px; border-radius: var(--rayon-bouton, 7px); font-size: var(--fs-sm); }
+.files-resultats { color: var(--text-muted); font-size: var(--fs-sm); margin: 2px 2px 10px; }
+.file-group > summary { position: sticky; top: var(--files-top-dossier, 0px); z-index: 3; background: var(--card-bg); }
+.file-info { cursor: pointer; }
+.file-info:hover .file-name { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 899px) {
+    .files-entete { position: static; }
+    .files-recherche { top: 0; }
+    .files-entete .btn-sec, .files-entete .icon-btn, .files-recherche input { min-height: 44px; }
+    .files-entete .icon-btn { width: 44px; }
+    .files-tri .settings-seg button { min-height: 44px; }
+    .file-actions { width: 100%; }
+    .file-actions .icon-btn { width: 44px; height: 44px; }
+    .file-actions { flex-wrap: nowrap; }
+    .file-folder-select { min-height: 44px; width: auto; flex: 1 1 90px; min-width: 90px; max-width: none; }
+}
+
+/* ---- « Mes morceaux » : sélection multiple et glisser-déposer (02/12, FI-03 / FI-12). La case et la poignée tiennent dans la marge gauche de la ligne ; la barre de
+   sélection reste collée en bas ; le dossier survolé pendant un glissé s'entoure ; l'étiquette suit le pointeur. Sélection GRISE claire, comme partout. ---- */
+.file-row { padding-left: 8px; }
+.file-select { flex: none; width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #9aa3b2; }
+.file-poignee { flex: none; width: 14px; text-align: center; line-height: 1; letter-spacing: -2px; color: var(--text-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; opacity: .55; }
+.file-row:hover .file-poignee, .file-row.selectionne .file-poignee { opacity: 1; }
+.file-row.selectionne { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.file-row.file-row-glisse { opacity: .4; }
+.file-group.file-group-cible > summary { background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.files-fantome { position: fixed; z-index: 400; pointer-events: none; padding: 4px 10px; border-radius: 12px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-main); background: rgba(22, 22, 22, .96); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+.files-selection { position: sticky; bottom: -18px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px -20px -18px; padding: 10px 20px 14px; background: var(--card-bg); border-top: 1px solid var(--border); }
+.files-selection[hidden] { display: none; }
+.files-selection-n { font-size: var(--fs-sm); margin-right: auto; }
+.files-selection .btn-sec { flex: none; min-width: 0; padding: 6px 12px; font-size: var(--fs-sm); }
+.files-selection select { min-width: 0; max-width: 100%; height: var(--bouton-h, 32px); padding: 0 8px; border-radius: var(--rayon-bouton, 7px); font-size: var(--fs-sm); }
+.toast.avec-action { pointer-events: auto; }
+.toast .toast-action { margin-left: 8px; padding: 2px 12px; min-width: 0; flex: none; border-radius: var(--rayon-bouton, 7px); border: 1px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .1); color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 899px) {
+    .file-select { width: 24px; height: 24px; }
+    .file-poignee { width: 22px; font-size: 1.25rem; }
+    .files-selection .btn-sec, .files-selection select { min-height: 44px; }
+    .toast .toast-action { min-height: 36px; }
+}
+
+/* ===== Export MIDI : choix de l'étendue (essai neutre du 02/12, EX-09) — en fin de fichier, voir la cascade ===== */
+.midi-etendue { border: 1px solid var(--border, rgba(128,128,128,.3)); border-radius: 12px; padding: 8px 12px; margin: 0 0 14px; display: flex; flex-direction: column; gap: 4px; }
+.midi-etendue-choix { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.midi-parties { display: flex; flex-direction: column; gap: 2px; padding: 0 0 4px 26px; }
+@media (max-width: 899px) { .midi-etendue-choix { min-height: 44px; } }

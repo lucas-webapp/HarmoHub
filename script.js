@@ -1325,6 +1325,18 @@ function trierDossiers(folders, songs, tri) {
     });
 }
 
+// Recherche dans « Mes morceaux » : sans casse ni accents (« ete » trouve « Été 2024 »).
+function normaliserTexte(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+// Les dossiers REPLIÉS de « Mes morceaux », retenus d'une ouverture de la fenêtre à l'autre (« Sans dossier » = le nom vide). Par appareil, non synchronisé.
+const CLE_DOSSIERS_REPLIES = 'harmohub_dossiers_replies';
+function lireDossiersReplies() {
+    try { const t = JSON.parse(localStorage.getItem(CLE_DOSSIERS_REPLIES)); return new Set(Array.isArray(t) ? t.filter(x => typeof x === 'string') : []); }
+    catch (e) { return new Set(); }
+}
+function ecrireDossiersReplies(ensemble) {
+    try { localStorage.setItem(CLE_DOSSIERS_REPLIES, JSON.stringify([...ensemble])); } catch (e) { /* stockage refusé : l'état ne sera pas retenu */ }
+}
+
 function saveFolders(folders) {
     if (typeof cloudNoterDossiers === 'function') {
         try { cloudNoterDossiers(loadFolders(), folders); } catch (e) { console.error('Suivi de synchro impossible :', e); }
@@ -2935,6 +2947,17 @@ const PDF_MEASURES_PER_LINE_KEY = 'harmohubPdfMeasuresPerLine';
 // donne à quelqu'un qui découvre le morceau. Réglé dans la boîte d'export (voir openPdfExportDialog),
 // pas dans les Paramètres.
 const PDF_DIAGRAMS_KEY = 'harmohubPdfDiagrams';
+// Hauteur des cases du PDF de la grille et comportement des morceaux longs (essai neutre du 02/12, EX-02 / EX-03 / EX-05) : « la grille est un peu petite en hauteur
+// parfois, je veux pouvoir la personnaliser en hauteur / largeur ». La largeur se règle par les mesures par ligne ; la hauteur par ce réglage ; un morceau
+// trop long est COUPÉ EN PAGES à taille constante (au lieu d'être réduit jusqu'à devenir illisible), sauf si l'on préfère tout sur une page.
+const PDF_HAUTEUR_KEY = 'harmohubPdfHauteur';
+const PDF_PAGES_KEY = 'harmohubPdfPages';
+const PDF_HAUTEURS = [
+    { valeur: 'compact', libelle: 'Compacte', px: 28 },
+    { valeur: 'normal', libelle: 'Normale', px: 40 },
+    { valeur: 'aere', libelle: 'Aérée', px: 64 },
+    { valeur: 'grande', libelle: 'Grande', px: 96 },
+];
 // Mode studio (voir this.studioMode/#toggle-studio-mode) : réglage global de l'appareil, mémorisé
 // d'une session à l'autre — pas remis à zéro à chaque accord édité, pour ne pas avoir à le
 // rallumer sans cesse (retour utilisateur : « alléger l'appli », voir aussi le mode simple/studio).
@@ -4037,6 +4060,9 @@ class HarmoHubApp {
         // (voir Chord.getLabel) — activé par défaut.
         this.showVoicingPdf = localStorage.getItem(SHOW_VOICING_PDF_KEY) !== '0';
         this.pdfDiagrams = localStorage.getItem(PDF_DIAGRAMS_KEY) !== '0'; // inclus par défaut, comme avant ce réglage
+        const hauteurLue = localStorage.getItem(PDF_HAUTEUR_KEY);
+        this.pdfHauteur = PDF_HAUTEURS.some(h => h.valeur === hauteurLue) ? hauteurLue : 'normal';
+        this.pdfPages = localStorage.getItem(PDF_PAGES_KEY) === 'reduire' ? 'reduire' : 'couper';
 
         // Mesures par ligne dans le PDF exporté (voir PDF_MEASURES_PER_LINE_KEY ci-dessus) — 4 par
         // défaut, comme demandé.
@@ -4910,6 +4936,23 @@ class HarmoHubApp {
             this.fermerBulleAccord();
             this.selectChord(t.section, t.index); // nouveau rendu de la grille : la case est relue juste après
             this.startInlineChordSymbolEdit(t.section, t.index, document.querySelector(`#progression-sections .grid-cell[data-section="${t.section}"][data-index="${t.index}"]`));
+        };
+        // « Lire d'ici » (essai neutre du 02/12, LE-05) : la case visée devient le départ (trait vert, compteur), puis la lecture démarre de là.
+        document.querySelector('[data-ctx-action="play-from"]').onclick = () => {
+            const t = this.contextMenuTarget;
+            this.closeContextMenu();
+            if (!t || t.type !== 'chord') return;
+            this.selectChord(t.section, t.index);
+            this.playProgression();
+        };
+        // « Exporter en MIDI… » : la case visée (ou tout son groupe) devient la sélection, pré-choisie dans la boîte d'export.
+        document.querySelector('[data-ctx-action="export-midi"]').onclick = () => {
+            const t = this.contextMenuTarget;
+            this.closeContextMenu();
+            if (!t || t.type !== 'chord') return;
+            const dansLeGroupe = t.section === this.activeSection && this.multiSelect.size >= 2 && this.multiSelect.has(t.index);
+            if (!dansLeGroupe) { this.activeSection = t.section; this.multiSelect = new Set(); this.selectedIndex = t.index; }
+            this.exportMidi('selection');
         };
         // Clic droit, ordinateur (lot 7b). Copier : la case visée — ou tout le groupe si elle en fait partie, comme Ctrl+C.
         document.querySelector('[data-ctx-action="copy-chord"]').onclick = () => {
@@ -7330,8 +7373,12 @@ class HarmoHubApp {
 
         // Démarre depuis l'accord en surbrillance si présent, sinon depuis le tout début — non
         // pertinent en mode boucle : chaque tour rejoue la partie (ou la plage) depuis son tout début.
+        // Essai neutre du 02/12 (LE-02, LE-03) : « je ne peux pas lancer la lecture d'où je veux, je suis obligé de mettre en place la barre de
+        // lecture orange ». Le DÉPART ne dépend donc plus de la boucle : la case choisie lance toujours le premier passage, et la boucle ne décide
+        // que de ce qui suit la fin (retour au début du morceau ou de la plage, voir `intro` plus bas). Un départ hors de la plage tracée
+        // retombe sur le début de la plage, et le compteur le dit (il lit flat[startPos]).
         let startPos = 0;
-        if (!loop && departChoisi) {
+        if (departChoisi) {
             const pos = flat.findIndex(c => c.section === departChoisi.section && c.index === departChoisi.index);
             if (pos >= 0) startPos = pos;
         }
@@ -7379,7 +7426,6 @@ class HarmoHubApp {
 
         // La progression démarre juste après le décompte (immédiatement si sauté, voir ci-dessus)
         let timeOffset = start + countInBeats * secPerBeat;
-        const loopStartTime = timeOffset; // point de reprise en boucle, voir Tone.Transport.loop plus bas
         this.isPlaying = true;
         let songBeat = 0; // compteur de temps DEPUIS le début de la grille (pas le décompte) : le
                            // premier temps de la grille redevient un « temps 1 » accentué, comme il
@@ -7391,13 +7437,25 @@ class HarmoHubApp {
         // reproduire exactement le même appel de programmation à la même position dans le temps.
         this._progChordSlots = new Map();
 
-        flat.slice(startPos).forEach(({ section, index, data }) => {
+        const programmer = (liste) => liste.forEach(({ section, index, data }) => {
             const songBeatAtStart = songBeat;
             const { beats, eventIds } = this.scheduleProgressionChord(section, index, data, timeOffset, secPerBeat, songBeatAtStart, beatsPerBar, disp);
             this._progChordSlots.set(`${section}:${index}`, { timeOffset, secPerBeat, songBeatAtStart, beatsPerBar, beats, eventIds });
             songBeat += beats;
             timeOffset += beats * secPerBeat;
         });
+
+        // Boucle allumée ET départ au milieu : premier passage = « intro » jouée une seule fois (de la case choisie à la fin du morceau ou de la
+        // plage), puis la boucle proprement dite (tout le morceau ou toute la plage) reprend depuis son début. Sans départ choisi, pas d'intro :
+        // comportement d'avant, à l'identique. Le temps compté repart à 0 au début de la boucle pour que ses mesures restent alignées.
+        let intro = false;
+        if (loop && startPos > 0) {
+            programmer(flat.slice(startPos));
+            songBeat = 0;
+            intro = true;
+        }
+        const loopStartTime = timeOffset; // point de reprise en boucle, voir Tone.Transport.loop plus bas
+        programmer(intro || loop ? flat : flat.slice(startPos));
 
         if (loop) {
             // Boucle gérée nativement par l'horloge audio (Tone.Transport.loop) plutôt que par un
@@ -13678,14 +13736,39 @@ class HarmoHubApp {
         overlay.hidden = false;
         document.getElementById('song-files')?.classList.add('active');
         this.lockBodyScroll();
+        this._rechercheFichiers = '';
+        this._selFichiers = new Set(); this._ancreFichier = null;
         this.renderFilesPanel();
+        // Clavier de la liste (une seule fois) : Ctrl / Cmd + A sélectionne tout ce qui est affiché, Suppr supprime la sélection (avec confirmation), Échap la défait.
+        if (!this._clavierFichiers) {
+            this._clavierFichiers = true;
+            // Sur le document (et en capture) : après un clic sur un nom, le focus est sur la page et non sur un élément de la fenêtre, et les raccourcis de la grille ne doivent pas répondre à sa place.
+            document.addEventListener('keydown', (e) => {
+                if (!this.filesOpen || !e.target || !e.target.closest || e.target.closest('input:not(.file-select), select, textarea')) return;
+                if (this._rechercheFichiers === undefined) return;
+                const sel = this._selFichiers || (this._selFichiers = new Set());
+                if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+                    e.preventDefault(); e.stopPropagation();
+                    document.querySelectorAll('#settings-panel-files .file-row').forEach(r => sel.add(r.dataset.id));
+                    document.querySelectorAll('#settings-panel-files .file-row').forEach(r => { r.classList.add('selectionne'); const k = r.querySelector('.file-select'); if (k) k.checked = true; });
+                    this.majBarreSelectionFichiers();
+                } else if ((e.key === 'Delete') && sel.size) {
+                    e.preventDefault(); e.stopPropagation(); this.supprimerSelectionFichiers();
+                } else if (e.key === 'Escape' && sel.size) {
+                    e.preventDefault(); e.stopPropagation(); sel.clear(); this.renderFilesPanel();
+                }
+            }, true);
+        }
+        // FI-06 : le focus entre dans la fenêtre et n'en sort plus (Tab), comme les Paramètres ; à l'ordinateur il arrive sur la recherche.
+        pieger(overlay, document.getElementById('song-files'));
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) { const r = document.getElementById('files-recherche'); if (r) r.focus(); }
         this.updateGlobalUndoRedoButtons(); // le bouton unique repointe vers l'historique Fichiers
     }
 
     closeFilesWindow() {
         this.filesOpen = false;
         const overlay = document.getElementById('files-overlay');
-        if (overlay) overlay.hidden = true;
+        if (overlay) { liberer(overlay); overlay.hidden = true; }
         document.getElementById('song-files')?.classList.remove('active');
         this.unlockBodyScroll();
         this.updateGlobalUndoRedoButtons();
@@ -14442,12 +14525,22 @@ class HarmoHubApp {
             </div>`;
 
         if (songs.length === 0 && folders.length === 0) {
-            host.innerHTML = toolbar + `<div class="files-empty">Aucun morceau enregistré pour l'instant.<br>Utilise « 💾 Enregistrer » dans la carte Morceau.</div>`;
+            host.innerHTML = toolbar + `<div class="files-empty">Aucun morceau enregistré pour l'instant.<br>Enregistre-en un avec le bouton Enregistrer de la barre du haut.</div>`;
             this.wireFilesToolbar();
             return;
         }
 
-        const songsTries = trierMorceaux(songs, tri);
+        // La RECHERCHE (essai neutre du 02/12, FI-02 : « 60 morceaux = 9 écrans de défilement ») : le nom du morceau OU le nom de son dossier, sans casse
+        // ni accents. Un dossier qui ne contient aucune réponse disparaît ; les autres s'ouvrent.
+        const requete = normaliserTexte(this._rechercheFichiers || '');
+        const correspond = (s) => !requete || normaliserTexte(s.name).includes(requete) || normaliserTexte(s.folder || '').includes(requete);
+        // La SÉLECTION (cases à cocher, Ctrl / Maj + clic, Ctrl+A) : on la garde d'un redessin à l'autre, sans les morceaux qui n'existent plus.
+        if (!this._selFichiers) this._selFichiers = new Set();
+        const selection = this._selFichiers;
+        const idsExistants = new Set(songs.map(x => x.id));
+        [...selection].forEach(id => { if (!idsExistants.has(id)) selection.delete(id); });
+        const songsTries = trierMorceaux(songs.filter(correspond), tri);
+        const replies = lireDossiersReplies();
         const groups = folders.map(name => ({ name, songs: songsTries.filter(s => s.folder === name) }));
         groups.push({ name: null, songs: songsTries.filter(s => !s.folder) });
 
@@ -14477,10 +14570,19 @@ class HarmoHubApp {
                     <button type="button" role="radio" data-tri="date" aria-checked="${tri.critere === 'date'}" title="Dossiers et morceaux par date de dernière modification">Modifié</button>
                 </div>
                 <button type="button" id="files-tri-sens" class="btn-sec" data-sens="${tri.sens}" title="Inverser l'ordre : ${SENS[tri.critere][tri.sens === 'asc' ? 'desc' : 'asc']}" aria-label="Ordre : ${SENS[tri.critere][tri.sens]}. Inverser">${SENS[tri.critere][tri.sens]}</button>
+                ${requete ? '' : `<span class="files-tri-espace"></span>
+                <button type="button" id="files-replier" class="btn-sec" title="Replier tous les dossiers">Tout replier</button>
+                <button type="button" id="files-deplier" class="btn-sec" title="Déplier tous les dossiers">Tout déplier</button>`}
             </div>`;
+        const rechercheHtml = `
+            <div class="files-recherche">
+                <input type="search" id="files-recherche" placeholder="Rechercher un morceau ou un dossier…" aria-label="Rechercher un morceau ou un dossier" value="${escapeHtml(this._rechercheFichiers || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search">
+            </div>`;
+        const nbRes = songsTries.length;
+        const resultatsHtml = requete ? `<div class="files-resultats" role="status" aria-live="polite">${nbRes === 0 ? 'Aucun morceau ne correspond.' : `${nbRes} morceau${nbRes > 1 ? 'x' : ''} trouvé${nbRes > 1 ? 's' : ''}`}</div>` : '';
 
-        host.innerHTML = toolbar + triHtml + groups.filter(g => g.name !== null || g.songs.length > 0).map(g => `
-            <details class="file-group" open>
+        host.innerHTML = `<div class="files-entete">${toolbar}${triHtml}</div>${rechercheHtml}` + resultatsHtml + groups.filter(g => requete ? g.songs.length > 0 : (g.name !== null || g.songs.length > 0)).map(g => `
+            <details class="file-group"${requete || !replies.has(g.name || '') ? ' open' : ''}>
                 <summary>
                     <svg class="icon chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     <span class="file-group-name" data-folder="${escapeHtml(g.name || '')}">${g.name ? escapeHtml(g.name) : 'Sans dossier'}</span>
@@ -14496,7 +14598,9 @@ class HarmoHubApp {
                     </span>` : ''}
                 </summary>
                 ${g.songs.length === 0 ? `<div class="file-group-empty">Dossier vide</div>` : g.songs.map(s => `
-                    <div class="file-row" data-id="${s.id}">
+                    <div class="file-row${selection.has(s.id) ? ' selectionne' : ''}" data-id="${s.id}">
+                        <input type="checkbox" class="file-select" aria-label="Sélectionner « ${escapeHtml(s.name)} »"${selection.has(s.id) ? ' checked' : ''}>
+                        <span class="file-poignee" title="Glisser vers un dossier" aria-hidden="true">⋮⋮</span>
                         <div class="file-info">
                             <span class="file-name">${escapeHtml(s.name)}${s.id === currentId ? ' — <em>ouvert</em>' : ''}</span>
                             <span class="file-meta">${chordCount(s)} accord(s)${this.showSavedDate ? ' · ' + fmtDate(s.savedAt) : ''}</span>
@@ -14517,10 +14621,42 @@ class HarmoHubApp {
                             </button>
                         </div>
                     </div>`).join('')}
-            </details>`).join('');
+            </details>`).join('') + `<div class="files-selection" id="files-selection" role="region" aria-label="Sélection de morceaux" hidden></div>`;
 
+        // L'état replié / déplié de chaque dossier est retenu (FI-07) ; pendant une recherche tout est ouvert et rien n'est retenu.
+        if (!requete) host.querySelectorAll('details.file-group').forEach(d => d.addEventListener('toggle', () => {
+            const nom = (d.querySelector('.file-group-name') || {}).dataset ? d.querySelector('.file-group-name').dataset.folder || '' : '';
+            const ensemble = lireDossiersReplies();
+            if (d.open) ensemble.delete(nom); else ensemble.add(nom);
+            ecrireDossiersReplies(ensemble);
+        }));
+        // Les en-têtes de dossier se collent SOUS l'en-tête de la fenêtre : sa hauteur réelle (elle change avec la largeur, le téléphone, la recherche).
+        // À l'ordinateur, la barre d'outils + le tri, puis la recherche, restent collés en haut ; au téléphone seule la recherche (la barre d'outils y prend un tiers de l'écran).
+        const entete = host.querySelector('.files-entete'), rech = host.querySelector('.files-recherche');
+        if (entete && rech) {
+            const mesurer = () => {
+                const hEnt = getComputedStyle(entete).position === 'sticky' ? entete.offsetHeight : 0;
+                host.style.setProperty('--files-top-rech', hEnt + 'px');
+                host.style.setProperty('--files-top-dossier', (hEnt + rech.offsetHeight) + 'px');
+            };
+            mesurer(); requestAnimationFrame(mesurer);
+        }
         host.querySelectorAll('.file-row').forEach(row => {
             const id = row.dataset.id;
+            // FI-04 : un clic sur le nom du morceau l'ouvre (il fallait viser le petit ▶). Pendant un renommage, le champ garde le clic.
+            // Ctrl / Cmd / Maj + clic ne l'ouvre pas : il (dé)sélectionne, comme dans un explorateur de fichiers.
+            row.querySelector('.file-info').onclick = (e) => {
+                if (e.target.closest('input')) return;
+                if (e.ctrlKey || e.metaKey || e.shiftKey) { this.basculerSelectionFichier(id, e.shiftKey); return; }
+                this.openSongFromFiles(id);
+            };
+            const caseSel = row.querySelector('.file-select');
+            caseSel.onclick = (e) => { e.stopPropagation(); this.basculerSelectionFichier(id, e.shiftKey, caseSel.checked); };
+            row.querySelector('.file-poignee').onpointerdown = (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                e.preventDefault();
+                this.glisserMorceauxFichiers(e, e.currentTarget, id);
+            };
             row.querySelector('[data-action="open"]').onclick = () => this.openSongFromFiles(id);
             row.querySelector('[data-action="rename"]').onclick = () => this.startInlineRenameSong(id);
             row.querySelector('[data-action="export"]').onclick = () => this.exportSongById(id);
@@ -14532,6 +14668,7 @@ class HarmoHubApp {
             this.attachContextMenuTrigger(row, () => ({ type: 'song', id }));
         });
 
+        this.majBarreSelectionFichiers();
         host.querySelectorAll('[data-folder-action="rename"]').forEach(btn => {
             btn.onclick = () => this.startInlineRenameFolder(btn.dataset.folder);
         });
@@ -14569,8 +14706,168 @@ class HarmoHubApp {
         };
     }
 
+    // ---- SÉLECTION MULTIPLE ET GLISSER-DÉPOSER dans « Mes morceaux » (essai neutre FI-03) ----
+    // Cases à cocher, Ctrl / Cmd / Maj + clic (Maj = de la dernière case touchée à celle-ci), Ctrl+A = tout ce qui est affiché. La barre du bas dit combien, et propose
+    // de déplacer, exporter, supprimer d'un coup. Glisser une ligne par sa poignée « ⋮⋮ » sur un dossier la déplace (avec toute la sélection si elle en fait partie).
+    basculerSelectionFichier(id, plage = false, valeur) {
+        const sel = this._selFichiers || (this._selFichiers = new Set());
+        const lignes = [...document.querySelectorAll('#settings-panel-files .file-row')].map(r => r.dataset.id);
+        if (plage && this._ancreFichier && lignes.includes(this._ancreFichier)) {
+            const a = lignes.indexOf(this._ancreFichier), b = lignes.indexOf(id);
+            lignes.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => sel.add(x));
+        } else {
+            const veut = valeur === undefined ? !sel.has(id) : valeur;
+            if (veut) sel.add(id); else sel.delete(id);
+            this._ancreFichier = id;
+        }
+        document.querySelectorAll('#settings-panel-files .file-row').forEach(r => {
+            const c = sel.has(r.dataset.id);
+            r.classList.toggle('selectionne', c);
+            const k = r.querySelector('.file-select'); if (k) k.checked = c;
+        });
+        this.majBarreSelectionFichiers();
+    }
+
+    majBarreSelectionFichiers() {
+        const barre = document.getElementById('files-selection');
+        if (!barre) return;
+        const sel = this._selFichiers || new Set();
+        if (sel.size === 0) { barre.hidden = true; barre.innerHTML = ''; return; }
+        const dossiers = loadFolders().slice().sort(comparerNoms);
+        const n = sel.size;
+        barre.hidden = false;
+        barre.innerHTML = `
+            <strong class="files-selection-n">${n} morceau${n > 1 ? 'x' : ''} sélectionné${n > 1 ? 's' : ''}</strong>
+            <select id="files-sel-dossier" aria-label="Déplacer la sélection vers un dossier" title="Déplacer la sélection vers un dossier">
+                <option value="">Déplacer vers…</option>
+                <option value="__aucun__">Sans dossier</option>
+                ${dossiers.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn-sec" id="files-sel-export" title="Exporter les morceaux choisis dans un seul fichier">Exporter</button>
+            <button type="button" class="btn-sec" id="files-sel-supprimer" title="Supprimer les morceaux choisis">Supprimer</button>
+            <button type="button" class="btn-sec" id="files-sel-aucun" title="Tout désélectionner">Désélectionner</button>`;
+        document.getElementById('files-sel-dossier').onchange = (e) => {
+            const v = e.target.value; if (!v) return;
+            this.moveSongsToFolder([...sel], v === '__aucun__' ? null : v);
+        };
+        document.getElementById('files-sel-aucun').onclick = () => { sel.clear(); this.renderFilesPanel(); };
+        document.getElementById('files-sel-export').onclick = () => this.exporterSelectionFichiers();
+        document.getElementById('files-sel-supprimer').onclick = () => this.supprimerSelectionFichiers();
+    }
+
+    async exporterSelectionFichiers() {
+        const ids = new Set(this._selFichiers || []);
+        const songs = loadSongs().filter(s => ids.has(s.id));
+        if (!songs.length) return;
+        const blob = new Blob([JSON.stringify(enveloppeSauvegarde(songs, null, false), null, 2)], { type: 'application/json' });
+        const res = await enregistrerFichier(blob, { morceau: `${songs.length} morceaux`, type: 'Selection', extension: 'json', dossier: 'morceaux', racine: null });
+        this.flashHint(messageEnregistrement(res, `${songs.length} morceau${songs.length > 1 ? 'x' : ''} sauvegardé${songs.length > 1 ? 's' : ''}`), 2800);
+    }
+
+    async supprimerSelectionFichiers() {
+        const ids = new Set(this._selFichiers || []);
+        const songs = loadSongs();
+        const aSupprimer = songs.filter(s => ids.has(s.id));
+        if (!aSupprimer.length) return;
+        const ouvert = aSupprimer.some(s => s.id === getCurrentSongId());
+        if (!confirm(`Supprimer ${aSupprimer.length} morceau${aSupprimer.length > 1 ? 'x' : ''} ?${ouvert ? ' Le morceau ouvert sera fermé.' : ''} Ils restent dans l'historique des Paramètres, et Ctrl+Z les ramène juste après.`)) return;
+        aSupprimer.forEach(song => this.gardeVersion('avant-suppression-morceau', `Avant la suppression de « ${song.name} »`, song));
+        this.pushFilesUndo();
+        saveSongs(songs.filter(s => !ids.has(s.id)));
+        this._selFichiers.clear();
+        if (ouvert) { setCurrentSongId(null); await this.newSong(true); }
+        this.refreshSongList();
+        if (this.filesOpen) this.renderFilesPanel();
+        this.flashHint(`${aSupprimer.length} morceau${aSupprimer.length > 1 ? 'x' : ''} supprimé${aSupprimer.length > 1 ? 's' : ''}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
+    }
+
+    // Le glisser : on attrape la poignée d'une ligne, une étiquette suit le pointeur, le dossier survolé s'entoure ; on lâche, c'est déplacé. Échap annule.
+    glisserMorceauxFichiers(e, poignee, idDepart) {
+        const sel = this._selFichiers || (this._selFichiers = new Set());
+        const ids = sel.has(idDepart) ? [...sel] : [idDepart];
+        const defilable = document.querySelector('#files-overlay .settings-content');
+        try { poignee.setPointerCapture(e.pointerId); } catch (err) { /* déjà relâché */ }
+        const lignes = ids.map(i => document.querySelector(`#settings-panel-files .file-row[data-id="${CSS.escape(i)}"]`)).filter(Boolean);
+        lignes.forEach(l => l.classList.add('file-row-glisse'));
+        document.body.classList.add('files-glisse');
+        const fantome = document.createElement('div');
+        fantome.className = 'files-fantome';
+        fantome.textContent = ids.length === 1 ? (loadSongs().find(s => s.id === ids[0]) || {}).name || '1 morceau' : `${ids.length} morceaux`;
+        document.body.appendChild(fantome);
+        let cible = null, bouge = false;
+        const dossierSous = (x, y) => { const el = document.elementFromPoint(x, y); const g = el && el.closest('#settings-panel-files details.file-group'); return g || null; };
+        const marquer = (g) => {
+            document.querySelectorAll('#settings-panel-files .file-group-cible').forEach(x => x.classList.remove('file-group-cible'));
+            if (g) g.classList.add('file-group-cible');
+        };
+        const bouger = (ev) => {
+            bouge = true;
+            fantome.style.left = (ev.clientX + 14) + 'px'; fantome.style.top = (ev.clientY + 10) + 'px';
+            cible = dossierSous(ev.clientX, ev.clientY);
+            marquer(cible);
+            if (defilable) { const b = defilable.getBoundingClientRect(); if (ev.clientY < b.top + 60) defilable.scrollTop -= 14; else if (ev.clientY > b.bottom - 40) defilable.scrollTop += 14; }
+        };
+        const finir = (annule) => {
+            poignee.removeEventListener('pointermove', bouger);
+            poignee.removeEventListener('pointerup', relache);
+            poignee.removeEventListener('pointercancel', annuler);
+            document.removeEventListener('keydown', touche, true);
+            try { poignee.releasePointerCapture(e.pointerId); } catch (err) { /* déjà relâché */ }
+            document.body.classList.remove('files-glisse');
+            fantome.remove(); marquer(null);
+            lignes.forEach(l => l.classList.remove('file-row-glisse'));
+            if (annule || !bouge || !cible) return;
+            const nom = (cible.querySelector('.file-group-name') || {}).dataset ? (cible.querySelector('.file-group-name').dataset.folder || '') : '';
+            this.moveSongsToFolder(ids, nom || null);
+        };
+        const relache = () => finir(false);
+        const annuler = () => finir(true);
+        const touche = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finir(true); } };
+        poignee.addEventListener('pointermove', bouger);
+        poignee.addEventListener('pointerup', relache);
+        poignee.addEventListener('pointercancel', annuler);
+        document.addEventListener('keydown', touche, true);
+    }
+
+    // La recherche de « Mes morceaux » (la liste est redessinée à chaque frappe : le champ retrouve le focus et le curseur) et « Tout replier / déplier ».
+    brancherRechercheFichiers() {
+        const champ = document.getElementById('files-recherche');
+        if (champ) {
+            champ.oninput = () => {
+                const pos = champ.selectionStart;
+                this._rechercheFichiers = champ.value;
+                this.renderFilesPanel();
+                const n = document.getElementById('files-recherche');
+                if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* type search */ } }
+            };
+            // Échap efface d'abord la recherche ; fermer la fenêtre n'arrive qu'au second appui.
+            champ.onkeydown = (e) => {
+                if (e.key === 'Escape' && champ.value) {
+                    e.preventDefault(); e.stopPropagation();
+                    this._rechercheFichiers = '';
+                    this.renderFilesPanel();
+                    const n = document.getElementById('files-recherche'); if (n) n.focus();
+                }
+            };
+        }
+        const replier = document.getElementById('files-replier');
+        if (replier) replier.onclick = () => {
+            const noms = new Set([...document.querySelectorAll('#settings-panel-files .file-group-name')].map(e => e.dataset.folder || ''));
+            ecrireDossiersReplies(noms);
+            this.renderFilesPanel();
+            const n = document.getElementById('files-replier'); if (n) n.focus();
+        };
+        const deplier = document.getElementById('files-deplier');
+        if (deplier) deplier.onclick = () => {
+            ecrireDossiersReplies(new Set());
+            this.renderFilesPanel();
+            const n = document.getElementById('files-deplier'); if (n) n.focus();
+        };
+    }
+
     wireFilesToolbar() {
         this.brancherTriFichiers();
+        this.brancherRechercheFichiers();
         const newBtn = document.getElementById('new-folder-btn');
         if (newBtn) newBtn.onclick = () => this.startInlineCreateFolder();
         // N'existe que s'il y a effectivement des titres en double (voir renderFilesPanel) : un bouton
@@ -14769,14 +15066,28 @@ class HarmoHubApp {
         const songs = loadSongs();
         const song = songs.find(s => s.id === id);
         if (!song) return;
+        this.moveSongsToFolder([id], folder);
+    }
+
+    // Déplace plusieurs morceaux d'un coup (sélection, glisser-déposer) : UNE étape d'annulation, et un message qui dit où ils sont allés avec « Annuler »
+    // (essai neutre FI-12 : « aucun retour après un déplacement : le morceau disparaît de la vue »). Rend le nombre de morceaux réellement déplacés.
+    moveSongsToFolder(ids, folder) {
+        const songs = loadSongs();
+        const voulus = new Set(ids);
+        const cibles = songs.filter(s => voulus.has(s.id) && (s.folder || null) !== (folder || null));
+        if (!cibles.length) return 0;
         this.pushFilesUndo();
-        song.folder = folder || null;
+        cibles.forEach(s => { s.folder = folder || null; });
         saveSongs(songs);
         if (folder) {
             const folders = loadFolders();
             if (!folders.includes(folder)) { folders.push(folder); saveFolders(folders); }
         }
+        if (this._selFichiers) this._selFichiers.clear();
         this.renderFilesPanel();
+        const n = cibles.length;
+        this.flashHint(`${n === 1 ? '« ' + cibles[0].name + ' » déplacé' : n + ' morceaux déplacés'} vers ${folder ? '« ' + folder + ' »' : '« Sans dossier »'}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
+        return n;
     }
 
     // Choix de « + Nouveau dossier… » dans le select d'un morceau : le select se change lui-même
@@ -15292,6 +15603,8 @@ class HarmoHubApp {
         menu.querySelector('[data-ctx-action="rename-chord"]').hidden = !isChord; // point B : le double-clic ouvre désormais l'accord, le renommage passe ici
         // Lot 7b : ordinateur seulement (le téléphone garde son menu jusqu'au lot 10). « Coller après » n'apparaît qu'avec quelque chose à coller.
         const bureau = isChord && this.bulleDisponible();
+        menu.querySelector('[data-ctx-action="play-from"]').hidden = !bureau;
+        menu.querySelector('[data-ctx-action="export-midi"]').hidden = !bureau;
         menu.querySelector('[data-ctx-action="copy-chord"]').hidden = !bureau;
         menu.querySelector('[data-ctx-action="paste-after"]').hidden = !bureau || !(this.clipboard && this.clipboard.length);
         menu.querySelector('[data-ctx-action="insert-before"]').hidden = !bureau;
@@ -15811,6 +16124,10 @@ class HarmoHubApp {
         bascule('pdf-opt-diagrams', this.pdfDiagrams);
         const sel = document.getElementById('pdf-opt-measures');
         sel.innerHTML = [2, 3, 4, 5, 6, 8].map(n => `<option value="${n}"${n === this.pdfMeasuresPerLine ? ' selected' : ''}>${n}</option>`).join('');
+        const selHauteur = document.getElementById('pdf-opt-hauteur');
+        selHauteur.innerHTML = PDF_HAUTEURS.map(h => `<option value="${h.valeur}"${h.valeur === this.pdfHauteur ? ' selected' : ''}>${h.libelle}</option>`).join('');
+        const selPages = document.getElementById('pdf-opt-pages');
+        selPages.value = this.pdfPages;
         modal.hidden = false;
         this.lockBodyScroll();
 
@@ -15822,9 +16139,42 @@ class HarmoHubApp {
             this.pdfDiagrams = document.getElementById('pdf-opt-diagrams').getAttribute('aria-checked') === 'true';
             localStorage.setItem(PDF_DIAGRAMS_KEY, this.pdfDiagrams ? '1' : '0');
             this.setPdfMeasuresPerLine(parseInt(sel.value, 10));
+            this.pdfHauteur = selHauteur.value;
+            localStorage.setItem(PDF_HAUTEUR_KEY, this.pdfHauteur);
+            this.pdfPages = selPages.value === 'reduire' ? 'reduire' : 'couper';
+            localStorage.setItem(PDF_PAGES_KEY, this.pdfPages);
             fermer();
             this.exportPdf();
         };
+    }
+
+    // Répartit les éléments d'une page imprimée en plusieurs groupes qui tiennent chacun dans `hauteurMax` (pixels), sans jamais séparer une ligne d'accords de sa règle
+    // graduée, ni un titre (du morceau ou de la partie) de ce qui le suit. Mesure en pixels réels dans la page déjà affichée : les hauteurs de cases changent avec
+    // le réglage « Hauteur des cases », on ne peut pas les deviner. Une partie trop longue pour une page se coupe entre deux lignes, jamais au milieu d'une ligne.
+    decouperPageImprimee(page, hauteurMax) {
+        const enfants = [...page.children];
+        const atomes = [];
+        let courant = [];
+        enfants.forEach(el => {
+            courant.push(el);
+            const titre = el.matches('h1, .print-meta, .print-section-title');   // reste collé à la suite
+            const ligne = el.matches('.print-chord-row');                         // attend sa règle
+            if (!titre && !ligne) { atomes.push(courant); courant = []; }
+        });
+        if (courant.length) atomes.push(courant);
+        const hautPage = page.getBoundingClientRect().top;
+        const tops = atomes.map(a => a[0].getBoundingClientRect().top - hautPage);
+        const fin = page.getBoundingClientRect().height;
+        const groupes = [];
+        let groupe = [], debut = 0;
+        atomes.forEach((atome, i) => {
+            const bas = i + 1 < atomes.length ? tops[i + 1] : fin;
+            if (groupe.length && bas - debut > hauteurMax) { groupes.push(groupe); groupe = []; debut = tops[i]; }
+            if (!groupe.length) debut = groupes.length ? tops[i] : 0;
+            groupe.push(...atome);
+        });
+        if (groupe.length) groupes.push(groupe);
+        return groupes;
     }
 
     // `racineFournie` : passée par l'export intégral, qui a déjà obtenu la permission dans SON clic.
@@ -15857,7 +16207,7 @@ class HarmoHubApp {
         // navigateur (@media print) : html2canvas ne peut rastériser qu'un élément réellement mis en
         // page, donc affiché hors écran ici plutôt que masqué. Largeur fixe ~ une page A4 à 96dpi.
         const prevStyle = host.getAttribute('style') || '';
-        host.style.cssText = 'display:block; position:fixed; left:-10000px; top:0; width:794px; background:#fff;';
+        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:794px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px;`;
 
         try {
             // A4, mêmes marges que le placement final ci-dessous (voir pdf.addImage) : sert ICI à
@@ -15882,6 +16232,21 @@ class HarmoHubApp {
                 host.innerHTML = `<div class="print-page">${gridInner}${voicingsInner}</div>`;
             } else {
                 host.innerHTML = `<div class="print-page">${gridInner}</div><div class="print-page">${voicingsInner}</div>`;
+            }
+
+            // Morceau trop long pour une page : on le COUPE à taille constante plutôt que de le réduire (EX-03 : 60 accords à 2 par ligne tombaient à 37 %, illisible).
+            // Le choix « Tout sur une page » garde l'ancien comportement (réduction, ci-dessous au placement).
+            if (this.pdfPages !== 'reduire' && gridHeight > onePageHeightPx) {
+                const premiere = host.querySelector('.print-page');
+                const groupes = this.decouperPageImprimee(premiere, onePageHeightPx);
+                if (groupes.length > 1) {
+                    premiere.replaceWith(...groupes.map(g => {
+                        const d = document.createElement('div');
+                        d.className = 'print-page';
+                        g.forEach(n => d.appendChild(n));
+                        return d;
+                    }));
+                }
             }
 
             const pages = host.querySelectorAll('.print-page');
@@ -16114,20 +16479,84 @@ class HarmoHubApp {
         }
     }
 
-    // Boîte "Un seul fichier / Un fichier par partie" (voir #midi-export-modal) : résout à false (un
-    // seul fichier), true (un par partie), ou null (annulé, clic dehors/Échap compris).
-    chooseMidiExportMode() {
+    // Ce que l'on peut exporter en MIDI (essai neutre du 02/12, EX-09) : le morceau entier, la plage orange, la sélection de la grille, ou des parties
+    // cochées. Chaque étendue est une liste de parties { title, chords } au même format que loadProgressionSections, que buildMidiFile sait jouer telle quelle.
+    // Les titres sont gardés (marqueurs de repère du fichier), les accords sont ceux de la tranche seulement.
+    etenduesMidi() {
+        const sections = loadProgressionSections();
+        const etendues = [{ id: 'tout', libelle: 'Tout le morceau', sections }];
+        const r = this.loopRange;
+        if (r) {
+            const tranche = [];
+            for (let si = r.startSection; si <= r.endSection; si++) {
+                const sec = sections[si];
+                if (!sec) continue;
+                const from = si === r.startSection ? r.startIndex : 0;
+                const to = si === r.endSection ? r.endIndex : sec.chords.length - 1;
+                const chords = sec.chords.slice(from, to + 1);
+                if (chords.length) tranche.push({ title: sec.title, chords });
+            }
+            const n = tranche.reduce((t, x) => t + x.chords.length, 0);
+            if (n) etendues.push({ id: 'plage', libelle: `La plage orange (${n} accord${n > 1 ? 's' : ''})`, sections: tranche, type: 'MIDI plage' });
+        }
+        const sec = this.selectedIndex != null ? sections[this.activeSection] : null;
+        if (sec) {
+            const indices = [...new Set([this.selectedIndex, ...this.multiSelect])].filter(k => sec.chords[k]).sort((a, b) => a - b);
+            if (indices.length) {
+                const n = indices.length;
+                etendues.push({ id: 'selection', libelle: `La sélection (${n} accord${n > 1 ? 's' : ''})`, sections: [{ title: sec.title, chords: indices.map(k => sec.chords[k]) }], type: 'MIDI sélection', multiple: n >= 2 });
+            }
+        }
+        if (sections.length > 1) etendues.push({ id: 'parties', libelle: 'Certaines parties…', sections, type: 'MIDI parties' });
+        return etendues;
+    }
+
+    // Boîte d'export MIDI (voir #midi-export-modal) : choix de l'étendue (voir etenduesMidi) puis « un seul fichier » / « un fichier par partie ».
+    // Résout à { perSection, sections, type } ou à null (annulé, clic dehors / Échap compris).
+    chooseMidiExportMode(prechoix = null) {
         const overlay = document.getElementById('midi-export-modal');
+        const etendues = this.etenduesMidi();
+        const champ = document.getElementById('midi-etendue');
+        const bouton = document.getElementById('midi-export-persection');
+        const texte = document.getElementById('midi-export-texte');
+        // Pré-choix : la plage orange (tracée exprès) ou une sélection de plusieurs accords ; sinon tout le morceau.
+        const prechoisi = etendues.find(e => e.id === prechoix) || etendues.find(e => e.id === 'plage') || etendues.find(e => e.id === 'selection' && e.multiple) || etendues[0];
+        champ.innerHTML = etendues.length < 2 ? '' : etendues.map(e =>
+            `<label class="midi-etendue-choix"><input type="radio" name="midi-etendue" value="${e.id}"${e === prechoisi ? ' checked' : ''}> <span>${escapeHtml(e.libelle)}</span></label>`
+        ).join('') + `<div id="midi-parties" class="midi-parties" hidden>${loadProgressionSections().map((p, i) =>
+            `<label class="midi-etendue-choix"><input type="checkbox" class="midi-partie" value="${i}" checked> <span>${escapeHtml((p.title && p.title.trim()) || `Partie ${i + 1}`)}</span></label>`).join('')}</div>`;
+        champ.hidden = etendues.length < 2;
+        const choisie = () => {
+            const id = (champ.querySelector('input[name="midi-etendue"]:checked') || {}).value || 'tout';
+            const e = etendues.find(x => x.id === id) || etendues[0];
+            if (e.id !== 'parties') return e;
+            const cochees = [...champ.querySelectorAll('.midi-partie:checked')].map(c => +c.value);
+            return { ...e, sections: e.sections.filter((_, i) => cochees.includes(i)) };
+        };
+        // Le second bouton n'a de sens qu'avec plusieurs parties dans l'étendue ; « Exporter » reste grisé si rien n'est coché.
+        const majBoutons = () => {
+            const e = choisie();
+            const listeParties = document.getElementById('midi-parties');
+            if (listeParties) listeParties.hidden = ((champ.querySelector('input[name="midi-etendue"]:checked') || {}).value) !== 'parties';
+            bouton.hidden = e.sections.length < 2;
+            document.getElementById('midi-export-single').disabled = e.sections.length === 0;
+            texte.textContent = bouton.hidden
+                ? 'Exporter en un fichier MIDI, prêt à être ouvert dans ton logiciel de musique.'
+                : 'Un seul fichier MIDI, ou un fichier par partie (chacune sur sa propre timeline, pour les gérer indépendamment dans ton logiciel de musique) ?';
+        };
+        champ.onchange = majBoutons;
+        majBoutons();
         overlay.hidden = false;
         return new Promise((resolve) => {
-            const close = (result) => {
+            const close = (perSection) => {
+                const e = choisie();
                 overlay.hidden = true;
                 this._midiExportModalCancel = null;
-                resolve(result);
+                resolve(perSection == null ? null : { perSection, sections: e.sections, type: e.type || 'MIDI', complet: e.id === 'tout' });
             };
             this._midiExportModalCancel = () => close(null);
             document.getElementById('midi-export-single').onclick = () => close(false);
-            document.getElementById('midi-export-persection').onclick = () => close(true);
+            bouton.onclick = () => close(true);
             document.getElementById('midi-export-cancel').onclick = () => close(null);
         });
     }
@@ -16139,19 +16568,24 @@ class HarmoHubApp {
     // utilisateur : un standard .mid ne permet pas de vraies coupures gérables indépendamment DANS un
     // seul fichier (seulement des marqueurs de repère, voir buildMidiFile), donc pas d'autre choix que
     // plusieurs fichiers pour un DAW qui doit gérer chaque partie séparément sans les redécouper.
-    async exportMidi() {
+    async exportMidi(prechoix = null) {
         if (!getCurrentSongId()) {
             this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le MIDI');
             if (!getCurrentSongId()) return; // enregistrement annulé -> pas d'export
         }
-        const sections = loadProgressionSections();
-        const perSection = sections.length > 1 ? await this.chooseMidiExportMode() : false;
-        if (perSection == null) return; // annulé
+        // La boîte s'ouvre dès qu'il y a un choix à faire : plusieurs parties, une plage orange ou une sélection (EX-09). Un morceau d'une seule partie
+        // sans plage ni sélection s'exporte directement, comme avant.
+        const toutes = loadProgressionSections();
+        const choix = (toutes.length > 1 || this.etenduesMidi().length > 1)
+            ? await this.chooseMidiExportMode(prechoix)
+            : { perSection: false, sections: toutes, type: 'MIDI', complet: true };
+        if (choix == null) return; // annulé
+        const { perSection, sections } = choix;
 
         const songName = this.getCurrentSongName();
         const racine = await preparerRangement();
         if (!perSection) {
-            const res = await this.downloadMidiBytes(this.buildMidiFile(), { morceau: songName, type: 'MIDI' }, racine);
+            const res = await this.downloadMidiBytes(choix.complet ? this.buildMidiFile() : this.buildMidiFile(sections), { morceau: songName, type: choix.type }, racine);
             this.flashHint(messageEnregistrement(res, 'MIDI exporté'), 2400);
             return;
         }
@@ -20932,6 +21366,15 @@ class HarmoHubApp {
             if (e.key === 'Escape' && this.filesOpen) { this.closeFilesWindow(); return; }
             if (e.key === 'Escape' && this.settingsOpen) { this.closeSettings(); return; }
             if (e.key === 'Escape' && this.guitarEditOpen) { this.closeGuitarEditor(); return; }
+            // Essai neutre du 02/12 (LE-06) : « le seul moyen trouvé pour effacer la plage est de cliquer dessus, Échap ne fait rien ».
+            // Après les fenêtres et la multi-sélection (qui gardent la priorité) : Échap efface la plage à boucler, et une lecture en cours
+            // reprend sans la plage (voir liveRestartForGlobalChange).
+            if (e.key === 'Escape' && !typing && this.loopRange && this.bulleDisponible() && !this.vueOuverte() && !this.filesOpen && !this.settingsOpen) {
+                this.loopRange = null;
+                this.loadProgression();
+                this.liveRestartForGlobalChange();
+                return;
+            }
             // VUES STRUCTURE / PAROLES (lot 4b) : la grille est CACHÉE. Ses raccourcis (lettres, Suppr, copier/coller, flèches…) agiraient sur un accord
             // qu'on ne voit pas — on les coupe. Restent l'espace (lecture), annuler / rétablir (routés vers la vue) et Ctrl+S. Échap ramène à la grille.
             if (this.vueParolesOuverte()) {
@@ -20967,7 +21410,9 @@ class HarmoHubApp {
             const dansStructure = e.target && e.target.closest && e.target.closest('#structure-overlay, #struct-menu, #struct-edit-modal, #structure-apercu') && e.target.closest('button, select, [role="button"]');
             if ((e.key === ' ' || e.code === 'Space') && !typing && !mod && !dansReglages && !dansStructure) {
                 e.preventDefault();
-                if (this.isPlaying) this.stopAll();
+                // Essai neutre du 02/12 (LE-01) : l'aperçu sonore d'une case tout juste cliquée (playSavedChord, ~2 s, sans mode de lecture) compte comme « lecture en cours » ;
+                // Espace l'arrêtait au lieu de lancer la lecture d'ici, comme le bouton Lecture. Seule une vraie lecture (mode posé) s'arrête.
+                if (this.isPlaying && this._playMode) this.stopAll();
                 else this.playProgression();
                 return;
             }
@@ -21492,7 +21937,9 @@ class HarmoHubApp {
     }
 
     // Petit message éphémère (toast)
-    flashHint(msg, duration = 1600) {
+    // `action` ({ libelle, fait }) : un bouton dans le message (« Annuler » après un déplacement de morceaux, essai neutre FI-12 / FI-15) ; il laisse le message
+    // plus longtemps à l'écran puisqu'il faut le temps de le voir.
+    flashHint(msg, duration = 1600, action = null) {
         let t = document.getElementById('toast');
         if (!t) {
             t = document.createElement('div');
@@ -21501,6 +21948,13 @@ class HarmoHubApp {
             document.body.appendChild(t);
         }
         t.textContent = msg;
+        t.classList.toggle('avec-action', !!action);
+        if (action) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'toast-action'; b.textContent = action.libelle;
+            b.onclick = () => { clearTimeout(this._toastTimer); t.classList.remove('show'); action.fait(); };
+            t.append(' ', b);
+        }
         t.classList.add('show');
         clearTimeout(this._toastTimer);
         this._toastTimer = setTimeout(() => t.classList.remove('show'), duration);

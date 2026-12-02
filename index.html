@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202611262300">
+    <link rel="stylesheet" href="style.css?v=202612021700">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202611262300">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612021700">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -142,6 +142,10 @@
     <div id="context-menu" class="context-menu" hidden>
         <!-- Clic droit sur une case, ordinateur (lot 7b) : « clic droit = copier, coller, pipettes, insérer, dupliquer, supprimer ». Copier / Coller sont ceux de
              Ctrl+C / Ctrl+V (une NOUVELLE case), d'où la touche affichée — à ne pas confondre avec les pipettes plus bas, qui retouchent une case existante. -->
+        <!-- Essai neutre du 02/12 (LE-05) : « lire d'ici » existait sans le dire (case choisie + Lecture). Le menu le dit, et il joue vraiment d'ici, boucle ou non. -->
+        <button type="button" data-ctx-action="play-from" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span class="ctx-label">Lire d'ici</span></button>
+        <!-- Exporter en MIDI depuis la case (essai neutre du 02/12, EX-09) : le menu « Fichiers » désélectionne au clic, la sélection n'y survit pas. Ici elle est encore là. -->
+        <button type="button" data-ctx-action="export-midi" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="ctx-label">Exporter en MIDI…</span></button>
         <button type="button" data-ctx-action="copy-chord" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="ctx-label">Copier</span><span class="ctx-touche">Ctrl+C</span></button>
         <button type="button" data-ctx-action="paste-after" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="ctx-label">Coller après</span><span class="ctx-touche">Ctrl+V</span></button>
         <button type="button" data-ctx-action="insert-before" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="ctx-label">Insérer avant…</span></button>
@@ -336,7 +340,10 @@
             </div>
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
-                    <p>Ce morceau a plusieurs parties : un seul fichier MIDI, ou un fichier par partie (chacune sur sa propre timeline, pour les gérer indépendamment dans ton logiciel de musique) ?</p>
+                    <p id="midi-export-texte">Ce morceau a plusieurs parties : un seul fichier MIDI, ou un fichier par partie (chacune sur sa propre timeline, pour les gérer indépendamment dans ton logiciel de musique) ?</p>
+                    <!-- Essai neutre du 02/12 (EX-09) : « exporter en MIDI une partie du morceau uniquement si je le veux ». Le choix de l'étendue est rempli par
+                         chooseMidiExportMode : « Tout le morceau » toujours, puis la plage orange, la sélection et « certaines parties » quand ils existent. -->
+                    <fieldset id="midi-etendue" class="midi-etendue" aria-label="Quoi exporter" hidden></fieldset>
                     <div class="unsaved-modal-actions">
                         <button type="button" id="midi-export-single" class="btn-blue">Un seul fichier</button>
                         <button type="button" id="midi-export-persection" class="btn-sec">Un fichier par partie</button>
@@ -376,6 +383,17 @@
                     <div class="settings-select-row">
                         <label for="pdf-opt-measures">Mesures par ligne</label>
                         <select id="pdf-opt-measures"></select>
+                    </div>
+                    <div class="settings-select-row">
+                        <label for="pdf-opt-hauteur">Hauteur des cases</label>
+                        <select id="pdf-opt-hauteur"></select>
+                    </div>
+                    <div class="settings-select-row">
+                        <label for="pdf-opt-pages">Morceau long</label>
+                        <select id="pdf-opt-pages">
+                            <option value="couper">Couper en pages</option>
+                            <option value="reduire">Tout sur une page</option>
+                        </select>
                     </div>
                     <div class="unsaved-modal-actions">
                         <button type="button" id="pdf-export-go" class="btn-blue">Exporter</button>
@@ -2179,18 +2197,18 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202611262300"></script>
+    <script src="synchro-cloud.js?v=202612021700"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202611262300"></script>
-    <script src="sequenceur.js?v=202611262300"></script>
-    <script src="script.js?v=202611262300"></script>
+    <script src="synchro-doigtes.js?v=202612021700"></script>
+    <script src="sequenceur.js?v=202612021700"></script>
+    <script src="script.js?v=202612021700"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202611262300"></script>
+    <script src="synchro-harmohub.js?v=202612021700"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>
