@@ -94,10 +94,12 @@ const boiteDe = (sel) => {
     // « le rythme ouvert ne doit pas détourner le ctrl+Z et la barre espace ».
     await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
     const motifAvantEspace = await page.evaluate(motif);
-    const lectureAvant = await page.evaluate(() => window.app.isPlaying === true);
+    // Depuis le 02/12, un simple aperçu de note (clic) n'est plus la « lecture » : Espace juste après un clic lance la grille d'ici.
+    // On compare donc la vraie lecture (mode renseigné), pas le son d'aperçu.
+    const lectureAvant = await page.evaluate(() => window.app.isPlaying === true && !!window.app._playMode);
     await page.keyboard.press('Space');
     await page.waitForTimeout(500);
-    const lectureApres = await page.evaluate(() => window.app.isPlaying === true);
+    const lectureApres = await page.evaluate(() => window.app.isPlaying === true && !!window.app._playMode);
     check(lectureApres !== lectureAvant, `Espace bascule la lecture — ${lectureAvant} → ${lectureApres}`);
     check(await page.evaluate(motif) === motifAvantEspace, 'Espace ne pose aucune note dans le séquenceur');
     await page.keyboard.press('Space'); // on arrête la lecture avant la suite
