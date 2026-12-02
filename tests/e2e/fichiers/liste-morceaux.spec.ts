@@ -78,7 +78,7 @@ test.describe('Liste « Mes morceaux » @fichiers', () => {
     const page = await ouvrirAvecTrois(ouvrirAppli);
     await ouvrirMesMorceaux(page);
     await ligne(page, 'Bravo').getByRole('button', { name: 'Renommer' }).click();
-    const champ = fenetreMorceaux(page).locator('.file-row input');
+    const champ = fenetreMorceaux(page).locator('.file-row input:not(.file-select)');
     await expect(champ).toHaveValue('Bravo');
     await champ.fill('Bravo bis');
     await champ.press('Enter');
@@ -91,8 +91,8 @@ test.describe('Liste « Mes morceaux » @fichiers', () => {
     const page = await ouvrirAvecTrois(ouvrirAppli);
     await ouvrirMesMorceaux(page);
     await ligne(page, 'Alpha').getByRole('button', { name: 'Renommer' }).click();
-    await fenetreMorceaux(page).locator('.file-row input').fill('Alpha renommé');
-    await fenetreMorceaux(page).locator('.file-row input').press('Enter');
+    await fenetreMorceaux(page).locator('.file-row input:not(.file-select)').fill('Alpha renommé');
+    await fenetreMorceaux(page).locator('.file-row input:not(.file-select)').press('Enter');
     await expect(titre(page)).toHaveText('Alpha renommé');
   });
 

@@ -113,7 +113,9 @@ test.describe('Mes morceaux : recherche, replis, en-têtes @fichiers', () => {
     await ouvrirMesMorceaux(page);
     const dedans = () => page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#files-overlay'));
     await expect.poll(dedans).toBe(true);
-    if (!estMobile(page)) await expect(recherche(page)).toBeFocused();
+    // la recherche ne prend le focus qu'avec une souris (survol + pointeur fin) : sur tablette, le clavier tactile s'ouvrirait de lui-même
+    const pointeurFin = await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
+    if (!estMobile(page) && pointeurFin) await expect(recherche(page)).toBeFocused();
     for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); expect(await dedans()).toBe(true); }
     // en arrière depuis le début de la fenêtre, sans piège le focus repartirait derrière elle (dans la page) : il doit boucler à l'intérieur
     await recherche(page).focus();
