@@ -140,13 +140,15 @@ test.describe('États vides : un morceau sans accord @robustesse', () => {
       await page.getByText('Ce morceau', { exact: true }).click();
     });
     expect(JSON.parse(json.texte).songs).toMatchObject([{ name: 'Vide' }]);
-    const midi = await telecharger(page, () => choisirDansMenuFichiers(page, /Exporter en MIDI/));
-    const lu = lireMidi(midi.contenu);
-    expect(lu.notes).toEqual([]);
-    expect(lu.noms).toEqual(['Vide']);
+    // 03/12 : un MIDI sans note ou un PDF blanc ne servent à rien, l'appli le dit au lieu de produire un fichier vide.
+    let telechargements = 0;
+    page.on('download', () => { telechargements++; });
+    await choisirDansMenuFichiers(page, /Exporter en MIDI/);
+    await expect(toast(page)).toContainText('La grille est vide : rien à exporter');
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
-    const pdf = await telecharger(page, () => page.getByRole('dialog', { name: 'Exporter en PDF' }).getByRole('button', { name: 'Exporter', exact: true }).click());
-    expect(pdf.contenu.toString('latin1', 0, 5)).toBe('%PDF-');
+    await page.getByRole('dialog', { name: 'Exporter en PDF' }).getByRole('button', { name: 'Exporter', exact: true }).click();
+    await expect(toast(page)).toContainText('La grille est vide : rien à exporter');
+    expect(telechargements).toBe(0);
     expect(erreurs).toEqual([]);
   });
 });

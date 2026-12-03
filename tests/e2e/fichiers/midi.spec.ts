@@ -47,11 +47,13 @@ test.describe('Export MIDI @fichiers', () => {
     expect(Math.round(60_000_000 / m.tempoMicros!)).toBe(90);
   });
 
-  test('un morceau nommé mais sans accord s\'exporte en MIDI sans note', async ({ ouvrirAppli }) => {
-    const page = await ouvrirAppli({ reglages: bibliotheque([{ id: 'e2e-1', nom: 'Silence', accords: [] }], 'e2e-1') });
-    const t = await exporterMidi(page);
-    expect(t.nom).toMatch(/^HarmoHub - Silence - MIDI.*\.mid$/);
-    expect(lireMidi(t.contenu).notes).toEqual([]);
+  test('un morceau nommé mais sans accord ne produit pas de MIDI : l\'appli dit « La grille est vide » (03/12, avant : un fichier sans note)', async ({ page, ouvrirAppli }) => {
+    await ouvrirAppli({ reglages: bibliotheque([{ id: 'e2e-1', nom: 'Silence', accords: [] }], 'e2e-1') });
+    let telechargements = 0;
+    page.on('download', () => { telechargements++; });
+    await choisirDansMenuFichiers(page, /Exporter en MIDI/);
+    await expect(toast(page)).toContainText('La grille est vide : rien à exporter');
+    expect(telechargements).toBe(0);
   });
 
   test('un morceau sans nom ne s\'exporte pas : l\'appli demande de le nommer d\'abord @critique', async ({ page, ouvrirAppli }) => {
