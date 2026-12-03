@@ -1,12 +1,12 @@
 // MODULE « paroles » — les trois sorties de la page des paroles : « Exporter en texte » (fichier .txt), « Copier le texte dans le presse-papiers »
 // et « Enregistrer en PDF » (le PDF est dessiné d'après la page : on contrôle sa validité, sa taille et son nombre de pages, pas son rendu).
-// Le texte contient : le titre du morceau, puis pour chaque partie « [Titre] », « Accords : … » et les paroles. Il ne contient PAS les accords posés au-dessus des
-// paroles, ni les ×N (constat, voir le rapport).
+// Le texte contient : le titre du morceau, puis pour chaque partie « [Titre] », « Accords : … » et les paroles. Depuis le 03/12 (EX-18), les accords posés sur les mots
+// s'y trouvent aussi, sur une ligne au-dessus du texte, alignés sur la lettre où ils sont posés (format des feuilles de musiciens) ; les ×N n'y sont pas (constat, voir le rapport).
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
   morceauParoles, DEUX_PARTIES, UNE_PARTIE, ouvrirParoles, ecrire, zoneTexte, poserAccord, boutonArreter, boutonTexte, boutonCopier, boutonPdf, cadre, pastilles,
-  attendreStockage, appuyer, telecharger, regionParoles,
+  attendreStockage, appuyer, telecharger, regionParoles, parolesStockees,
 } from './aide-paroles';
 
 const estUnPdf = (c: Buffer) => c.subarray(0, 5).toString('latin1') === '%PDF-' && c.toString('latin1').trimEnd().endsWith('%%EOF');
@@ -30,6 +30,28 @@ test.describe('Exporter en texte @paroles', () => {
     expect(t.texte).toBe(TEXTE_ATTENDU);
     await expect(cadre(page).getByText('Texte exporté')).toBeVisible();
     expect(garde.bloquees).toEqual([]);
+  });
+
+  test('les accords posés sur les mots figurent AU-DESSUS de leur ligne, alignés sur leur lettre — dans le fichier comme dans le presse-papiers @critique', async ({ ouvrirAppli, context }) => {
+    const page = await ouvrirAppli(morceauParoles(DEUX_PARTIES));
+    if (SUR_CHROMIUM(page)) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await preparerDeuxParties(page);
+    await poserAccord(page, 'Am', 0, 0.3);
+    await appuyer(page, boutonArreter(page));
+    await attendreStockage(page, s => s.sections[0].placements.length, 1);
+    const pose = (await parolesStockees(page))!.sections[0].placements[0];
+    const colonne = pose.type === 'char' ? pose.charIndex! : Math.round((pose.xPct! / 100) * 'Premier vers'.length);
+    const t = await telecharger(page, () => appuyer(page, boutonTexte(page)));
+    const ligneAccord = ' '.repeat(colonne) + 'Am';
+    // la ligne d'accords est juste avant la ligne de texte qu'elle surmonte (l'accord est sur la 1re ligne si la lettre est dans « Premier vers »)
+    const surPremiere = colonne <= 'Premier vers'.length;
+    const attendu = surPremiere ? `${ligneAccord}\nPremier vers\nSecond vers` : `Premier vers\n${' '.repeat(colonne - 'Premier vers'.length)}Am\nSecond vers`;
+    expect(t.texte).toContain(`\n\n${attendu}\n\n`);
+    expect(t.texte).toContain('Accords : C, Am, F, G');   // le résumé d'avant reste
+    if (SUR_CHROMIUM(page)) {
+      await appuyer(page, boutonCopier(page));
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(t.texte);
+    }
   });
 
   test('une partie sans paroles figure dans le texte avec ses accords', async ({ ouvrirAppli }) => {

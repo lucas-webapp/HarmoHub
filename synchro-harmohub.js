@@ -54,7 +54,7 @@ var REGLAGES_SYNCHRONISES = [
     'harmohubMetronomeSubdivision', 'harmohubGeneralVolume', 'harmohubAutoplaySelect', 'harmohubSeqEditAudio',
     'harmohubShowRomanNumerals', 'harmohubShowSavedDate', 'harmohubShowGridOctave', 'harmohubShowAllBeats',
     'harmohubShowGridVoicing', 'harmohubShowVoicingPdf', 'harmohubShowChordFunction',
-    'harmohubPdfMeasuresPerLine', 'harmohubPdfDiagrams', 'harmohubPdfHauteur', 'harmohubPdfPages',
+    'harmohubPdfMeasuresPerLine', 'harmohubPdfDiagrams', 'harmohubPdfHauteur', 'harmohubPdfPages', 'harmohubPdfOrientation', 'harmohubPdfTaille',
     'harmohubStudioMode', 'harmohubRythmeDepart',
     'harmohub_feuille_structure',
     'harmohub_tri_fichiers',          // l'ordre de « Mes morceaux » (nom / dernière modification), retenu d'un appareil à l'autre

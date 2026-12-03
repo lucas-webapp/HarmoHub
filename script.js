@@ -1295,8 +1295,8 @@ const CLE_TRI_FICHIERS = 'harmohub_tri_fichiers';
 function lireTriFichiers() {
     let t = null;
     try { t = JSON.parse(localStorage.getItem(CLE_TRI_FICHIERS)); } catch (e) { t = null; }
-    const critere = t && t.critere === 'nom' ? 'nom' : 'date';
-    const sens = t && (t.sens === 'asc' || t.sens === 'desc') ? t.sens : (critere === 'nom' ? 'asc' : 'desc');   // A → Z, mais récents d'abord
+    const critere = t && ['nom', 'tonalite', 'tempo'].includes(t.critere) ? t.critere : 'date';
+    const sens = t && (t.sens === 'asc' || t.sens === 'desc') ? t.sens : (critere === 'date' ? 'desc' : 'asc');   // A → Z, do → si, lents d'abord, mais récents d'abord
     return { critere, sens };
 }
 function ecrireTriFichiers(tri) {
@@ -1304,21 +1304,58 @@ function ecrireTriFichiers(tri) {
 }
 const comparerNoms = (a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true, sensitivity: 'base' });
 // Ordre des morceaux d'une liste. Égalité : l'autre critère, puis l'identifiant (le résultat ne dépend jamais de l'ordre d'arrivée).
+// Tonalité (do → si, majeur avant mineur) et tempo : un morceau sans tonalité ou sans tempo reste TOUJOURS en fin de liste, quel que soit le sens.
 function trierMorceaux(songs, tri) {
     const signe = tri.sens === 'desc' ? -1 : 1;
+    const hauteur = (x) => { const i = NOTES.indexOf(x.root); return i < 0 ? null : i * 2 + (x.mode && x.mode !== 'maj' ? 1 : 0); };
+    const valeur = (x) => tri.critere === 'tonalite' ? hauteur(x) : (x.bpm > 0 ? x.bpm : null);
     return songs.slice().sort((a, b) => {
         const parNom = comparerNoms(a.name || '', b.name || '');
         const parDate = (a.savedAt || 0) - (b.savedAt || 0);
-        const c = tri.critere === 'nom' ? (parNom * signe || -parDate) : (parDate * signe || parNom);
+        let c;
+        if (tri.critere === 'nom') c = parNom * signe || -parDate;
+        else if (tri.critere === 'date') c = parDate * signe || parNom;
+        else {
+            const va = valeur(a), vb = valeur(b);
+            if ((va == null) !== (vb == null)) return va == null ? 1 : -1;
+            c = va == null ? 0 : ((va - vb) * signe);
+            c = c || parNom;
+        }
         return c || String(a.id).localeCompare(String(b.id));
     });
+}
+// ---------- SOUS-DOSSIERS ----------
+// Un sous-dossier est un dossier dont le NOM est un chemin « Rock/Années 80 » : rien ne change dans ce qui est enregistré (une liste de noms, le champ `folder` d'un
+// morceau, la synchro du compte) ; seul l'affichage en fait un arbre. Retour du 03/12 : « je veux améliorer l'affichage des dossiers, sous-dossiers, triage ».
+const SEP_DOSSIER = '/';
+function nettoyerCheminDossier(texte) { return String(texte == null ? '' : texte).split(SEP_DOSSIER).map(x => x.trim()).filter(Boolean).join(SEP_DOSSIER); }
+const nomFeuilleDossier = (chemin) => chemin.slice(chemin.lastIndexOf(SEP_DOSSIER) + 1);
+const parentDossier = (chemin) => chemin.includes(SEP_DOSSIER) ? chemin.slice(0, chemin.lastIndexOf(SEP_DOSSIER)) : '';
+const profondeurDossier = (chemin) => chemin.split(SEP_DOSSIER).length - 1;
+const dossierContient = (dossier, chemin) => !!chemin && (chemin === dossier || chemin.startsWith(dossier + SEP_DOSSIER));
+const libelleDossier = (chemin) => chemin.split(SEP_DOSSIER).join(' › ');
+// La liste des dossiers complétée de leurs parents (« A/B/C » suppose « A » et « A/B »).
+function avecAncetres(liste) {
+    const sortie = [];
+    const ajouter = (c) => { if (c && !sortie.includes(c)) sortie.push(c); };
+    liste.forEach(chemin => { const morceaux = chemin.split(SEP_DOSSIER); for (let i = 1; i <= morceaux.length; i++) ajouter(morceaux.slice(0, i).join(SEP_DOSSIER)); });
+    return sortie;
+}
+// Les dossiers dans l'ordre de l'arbre : chaque dossier suivi de ses enfants, les frères triés selon le tri choisi.
+function ordreArbreDossiers(folders, songs, tri) {
+    const tous = avecAncetres(folders);
+    const sortie = [];
+    const visiter = (parent) => trierDossiers(tous.filter(f => parentDossier(f) === parent), songs, tri).forEach(f => { sortie.push(f); visiter(f); });
+    visiter('');
+    return sortie;
 }
 // Ordre des dossiers (leurs noms) : `songs` sert à connaître la date du plus récent morceau de chacun.
 function trierDossiers(folders, songs, tri) {
     const signe = tri.sens === 'desc' ? -1 : 1;
-    const recent = (nom) => songs.reduce((m, s) => (s.folder === nom ? Math.max(m, s.savedAt || 0) : m), 0);
+    const recent = (nom) => songs.reduce((m, s) => (dossierContient(nom, s.folder) ? Math.max(m, s.savedAt || 0) : m), 0);   // les sous-dossiers comptent
     return folders.slice().sort((a, b) => {
         if (tri.critere === 'nom') return comparerNoms(a, b) * signe;
+        if (tri.critere !== 'date') return comparerNoms(a, b);   // par tonalité ou tempo, les dossiers restent en ordre alphabétique : seuls les morceaux se trient
         const da = recent(a), db = recent(b);
         if (!da !== !db) return da ? -1 : 1;                              // un dossier vide passe après, quel que soit le sens
         return ((da - db) * signe) || comparerNoms(a, b);
@@ -1348,9 +1385,9 @@ function saveFolders(folders) {
 // Nouveau dossier… ») — partagé par le panneau Fichiers (déplacer un morceau) et la modale Nouveau
 // morceau (voir openNewSongModal), pour ne pas dupliquer cette liste à deux endroits.
 function buildFolderOptionsHtml(current) {
-    const folders = loadFolders().slice().sort((a, b) => a.localeCompare(b, 'fr'));
+    const folders = avecAncetres(loadFolders()).sort((a, b) => a.localeCompare(b, 'fr'));
     let opts = `<option value=""${!current ? ' selected' : ''}>Sans dossier</option>`;
-    folders.forEach(f => { opts += `<option value="${escapeHtml(f)}"${f === current ? ' selected' : ''}>${escapeHtml(f)}</option>`; });
+    folders.forEach(f => { opts += `<option value="${escapeHtml(f)}"${f === current ? ' selected' : ''}>${escapeHtml(libelleDossier(f))}</option>`; });
     opts += `<option value="__new__">+ Nouveau dossier…</option>`;
     return opts;
 }
@@ -2952,6 +2989,16 @@ const PDF_DIAGRAMS_KEY = 'harmohubPdfDiagrams';
 // trop long est COUPÉ EN PAGES à taille constante (au lieu d'être réduit jusqu'à devenir illisible), sauf si l'on préfère tout sur une page.
 const PDF_HAUTEUR_KEY = 'harmohubPdfHauteur';
 const PDF_PAGES_KEY = 'harmohubPdfPages';
+// Retour de l'utilisateur du 03/12 : ces feuilles « ont pour but le jeu en groupe directement » — lues à distance sur un pupitre. Deux réglages de plus, sans rien compliquer :
+// la page en PAYSAGE (lignes plus longues, plus de mesures d'un coup d'œil) et la TAILLE DES ACCORDS (symboles plus gros sans changer la hauteur des cases).
+const PDF_ORIENTATION_KEY = 'harmohubPdfOrientation';
+const PDF_TAILLE_KEY = 'harmohubPdfTaille';
+const PDF_TAILLES = [
+    { valeur: 'normale', libelle: 'Normale', k: 1 },
+    { valeur: 'grande', libelle: 'Grande', k: 1.5 },
+    { valeur: 'tres-grande', libelle: 'Très grande', k: 2.2 },
+];
+const PDF_MESURES_CHOIX = [1, 2, 3, 4, 5, 6, 8, 12, 16];
 const PDF_HAUTEURS = [
     { valeur: 'compact', libelle: 'Compacte', px: 28 },
     { valeur: 'normal', libelle: 'Normale', px: 40 },
@@ -4063,11 +4110,13 @@ class HarmoHubApp {
         const hauteurLue = localStorage.getItem(PDF_HAUTEUR_KEY);
         this.pdfHauteur = PDF_HAUTEURS.some(h => h.valeur === hauteurLue) ? hauteurLue : 'normal';
         this.pdfPages = localStorage.getItem(PDF_PAGES_KEY) === 'reduire' ? 'reduire' : 'couper';
+        this.pdfOrientation = localStorage.getItem(PDF_ORIENTATION_KEY) === 'paysage' ? 'paysage' : 'portrait';
+        { const t = localStorage.getItem(PDF_TAILLE_KEY); this.pdfTaille = PDF_TAILLES.some(x => x.valeur === t) ? t : 'normale'; }
 
         // Mesures par ligne dans le PDF exporté (voir PDF_MEASURES_PER_LINE_KEY ci-dessus) — 4 par
         // défaut, comme demandé.
         const storedMeasuresPerLine = parseInt(localStorage.getItem(PDF_MEASURES_PER_LINE_KEY), 10);
-        this.pdfMeasuresPerLine = (storedMeasuresPerLine >= 1 && storedMeasuresPerLine <= 8) ? storedMeasuresPerLine : 4;
+        this.pdfMeasuresPerLine = PDF_MESURES_CHOIX.includes(storedMeasuresPerLine) ? storedMeasuresPerLine : 4;
 
         // Cache des instruments Tone.js, construits à la demande (voir getInstrument) plutôt qu'un
         // seul « activeInstrument » partagé. Il datait de l'époque où chaque accord choisissait sa
@@ -12761,7 +12810,9 @@ class HarmoHubApp {
     // Enregistrer (ex. export PDF/MIDI/MP3 bloqué tant que le morceau n'a pas de nom) — sans lui,
     // le champ de renommage peut apparaître hors du cadre visible sans que rien n'explique pourquoi
     // l'action d'origine n'a eu aucun effet apparent.
-    saveCurrentAsSong(reason) {
+    // `suite` (optionnel) : ce qu'il faut FAIRE une fois le morceau nommé et enregistré — typiquement l'export qui a réclamé ce nom. Sans elle, l'export demandé était
+    // perdu et il fallait tout recommencer (essai neutre du 02/12, EX-01 : « il faut tout refaire »). Elle part du même geste (Entrée), la permission d'écrire reste valable.
+    saveCurrentAsSong(reason, suite) {
         const hote = this._hoteTitreMorceau();
         const select = hote.element;
         if (!select || select.hidden) return; // déjà en cours de saisie
@@ -12785,6 +12836,7 @@ class HarmoHubApp {
             const song = this.createNewSongFromCurrentState(input.value.trim() || 'Sans titre');
             this.flashHint(`« ${song.name} » enregistré`);
             finish();
+            if (typeof suite === 'function') suite();
         };
         input.addEventListener('blur', commit);
         input.addEventListener('keydown', (e) => {
@@ -14493,10 +14545,10 @@ class HarmoHubApp {
         // on rattrape ça ici une bonne fois pour toutes, silencieusement.
         let folders = loadFolders();
         const referenced = new Set(songs.map(s => s.folder).filter(Boolean));
-        const merged = [...new Set([...folders, ...referenced])];
+        const merged = avecAncetres([...new Set([...folders, ...referenced])]);
         if (merged.length !== folders.length) { folders = merged; saveFolders(folders); }
         const tri = lireTriFichiers();
-        folders = trierDossiers(folders, songs, tri);
+        folders = ordreArbreDossiers(folders, songs, tri);
 
         const currentId = getCurrentSongId();
 
@@ -14541,12 +14593,18 @@ class HarmoHubApp {
         [...selection].forEach(id => { if (!idsExistants.has(id)) selection.delete(id); });
         const songsTries = trierMorceaux(songs.filter(correspond), tri);
         const replies = lireDossiersReplies();
-        const groups = folders.map(name => ({ name, songs: songsTries.filter(s => s.folder === name) }));
-        groups.push({ name: null, songs: songsTries.filter(s => !s.folder) });
+        const groups = folders.map(name => ({
+            name, profondeur: profondeurDossier(name), songs: songsTries.filter(s => s.folder === name),
+            total: songsTries.filter(s => dossierContient(name, s.folder)).length,       // le nombre affiché compte aussi les sous-dossiers
+            aDesEnfants: folders.some(f => parentDossier(f) === name),
+        }));
+        groups.push({ name: null, profondeur: 0, songs: songsTries.filter(s => !s.folder), total: songsTries.filter(s => !s.folder).length, aDesEnfants: false });
+        // Un dossier replié cache tout ce qu'il contient, sous-dossiers compris (sauf pendant une recherche : tout s'ouvre).
+        const ancetreReplie = (nom) => { for (let p = parentDossier(nom); p; p = parentDossier(p)) if (replies.has(p)) return true; return false; };
 
         const folderOptions = (current) => {
             let opts = `<option value=""${!current ? ' selected' : ''}>Sans dossier</option>`;
-            folders.forEach(f => { opts += `<option value="${escapeHtml(f)}"${f === current ? ' selected' : ''}>${escapeHtml(f)}</option>`; });
+            folders.forEach(f => { opts += `<option value="${escapeHtml(f)}"${f === current ? ' selected' : ''}>${escapeHtml(libelleDossier(f))}</option>`; });
             opts += `<option value="__new__">+ Nouveau dossier…</option>`;
             return opts;
         };
@@ -14559,15 +14617,24 @@ class HarmoHubApp {
         // départage. La liste est déjà triée du plus récent au plus ancien (voir songs, plus haut).
         const fmtDate = formaterDateEnregistrement;
         const chordCount = (song) => (song.sections || []).reduce((n, sec) => n + (sec.chords ? sec.chords.length : 0), 0);
+        // Tonalité et tempo de chaque morceau sur sa ligne (« C majeur · 96 BPM · 12 accord(s) · … ») : de quoi choisir sans ouvrir. Absents d'un vieux morceau : omis.
+        const metaMorceau = (song) => {
+            const i = NOTES.indexOf(song.root);
+            const tonalite = i < 0 ? '' : `${noteNameForPc(i, useFlatsForKey(i, song.mode))} ${MODE_LABELS[song.mode] || 'majeur'} · `;
+            return tonalite + (song.bpm > 0 ? `${song.bpm} BPM · ` : '');
+        };
 
         // Le tri : deux critères (un groupe segmenté, comme les autres choix de la fenêtre) et le sens, dont le libellé dit ce qu'il fait.
-        const SENS = { nom: { asc: 'A → Z', desc: 'Z → A' }, date: { desc: 'Récents d\'abord', asc: 'Anciens d\'abord' } };
+        const SENS = { nom: { asc: 'A → Z', desc: 'Z → A' }, date: { desc: 'Récents d\'abord', asc: 'Anciens d\'abord' },
+            tonalite: { asc: 'C → B', desc: 'B → C' }, tempo: { asc: 'Lents d\'abord', desc: 'Rapides d\'abord' } };
         const triHtml = `
             <div class="files-tri">
                 <span class="files-tri-label" id="files-tri-label">Trier</span>
                 <div id="files-tri" class="settings-seg" role="radiogroup" aria-labelledby="files-tri-label">
                     <button type="button" role="radio" data-tri="nom" aria-checked="${tri.critere === 'nom'}" title="Dossiers et morceaux par ordre alphabétique">Nom</button>
                     <button type="button" role="radio" data-tri="date" aria-checked="${tri.critere === 'date'}" title="Dossiers et morceaux par date de dernière modification">Modifié</button>
+                    <button type="button" role="radio" data-tri="tonalite" aria-checked="${tri.critere === 'tonalite'}" title="Morceaux par tonalité (C, C#, D… majeur avant mineur) ; les dossiers restent par ordre alphabétique">Tonalité</button>
+                    <button type="button" role="radio" data-tri="tempo" aria-checked="${tri.critere === 'tempo'}" title="Morceaux par tempo ; les dossiers restent par ordre alphabétique">Tempo</button>
                 </div>
                 <button type="button" id="files-tri-sens" class="btn-sec" data-sens="${tri.sens}" title="Inverser l'ordre : ${SENS[tri.critere][tri.sens === 'asc' ? 'desc' : 'asc']}" aria-label="Ordre : ${SENS[tri.critere][tri.sens]}. Inverser">${SENS[tri.critere][tri.sens]}</button>
                 ${requete ? '' : `<span class="files-tri-espace"></span>
@@ -14581,14 +14648,17 @@ class HarmoHubApp {
         const nbRes = songsTries.length;
         const resultatsHtml = requete ? `<div class="files-resultats" role="status" aria-live="polite">${nbRes === 0 ? 'Aucun morceau ne correspond.' : `${nbRes} morceau${nbRes > 1 ? 'x' : ''} trouvé${nbRes > 1 ? 's' : ''}`}</div>` : '';
 
-        host.innerHTML = `<div class="files-entete">${toolbar}${triHtml}</div>${rechercheHtml}` + resultatsHtml + groups.filter(g => requete ? g.songs.length > 0 : (g.name !== null || g.songs.length > 0)).map(g => `
-            <details class="file-group"${requete || !replies.has(g.name || '') ? ' open' : ''}>
+        host.innerHTML = `<div class="files-entete">${toolbar}${triHtml}</div>${rechercheHtml}` + resultatsHtml + groups.filter(g => requete ? g.songs.length > 0 : (g.name !== null ? !ancetreReplie(g.name) : g.songs.length > 0)).map(g => `
+            <details class="file-group"${requete || !replies.has(g.name || '') ? ' open' : ''} style="--niveau:${requete ? 0 : g.profondeur}">
                 <summary>
                     <svg class="icon chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                    <span class="file-group-name" data-folder="${escapeHtml(g.name || '')}">${g.name ? escapeHtml(g.name) : 'Sans dossier'}</span>
-                    <span class="count">(${g.songs.length})</span>
+                    <span class="file-group-name" data-folder="${escapeHtml(g.name || '')}"${g.name && g.profondeur ? ` title="${escapeHtml(libelleDossier(g.name))}"` : ''}>${g.name ? escapeHtml(requete ? libelleDossier(g.name) : nomFeuilleDossier(g.name)) : 'Sans dossier'}</span>
+                    <span class="count">(${g.total})</span>
                     ${g.name ? `
                     <span class="file-group-actions">
+                        <button type="button" class="icon-btn" data-folder-action="subfolder" data-folder="${escapeHtml(g.name)}" title="Nouveau sous-dossier" aria-label="Nouveau sous-dossier" onclick="event.stopPropagation()">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v4M10 13h4"/></svg>
+                        </button>
                         <button type="button" class="icon-btn" data-folder-action="rename" data-folder="${escapeHtml(g.name)}" title="Renommer le dossier" aria-label="Renommer le dossier" onclick="event.stopPropagation()">
                             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         </button>
@@ -14597,13 +14667,13 @@ class HarmoHubApp {
                         </button>
                     </span>` : ''}
                 </summary>
-                ${g.songs.length === 0 ? `<div class="file-group-empty">Dossier vide</div>` : g.songs.map(s => `
-                    <div class="file-row${selection.has(s.id) ? ' selectionne' : ''}" data-id="${s.id}">
+                ${g.songs.length === 0 ? (g.aDesEnfants ? '' : `<div class="file-group-empty">Dossier vide</div>`) : g.songs.map(s => `
+                    <div class="file-row${selection.has(s.id) ? ' selectionne' : ''}" data-id="${s.id}" style="--niveau:${requete ? 0 : g.profondeur}">
                         <input type="checkbox" class="file-select" aria-label="Sélectionner « ${escapeHtml(s.name)} »"${selection.has(s.id) ? ' checked' : ''}>
                         <span class="file-poignee" title="Glisser vers un dossier" aria-hidden="true">⋮⋮</span>
                         <div class="file-info">
                             <span class="file-name">${escapeHtml(s.name)}${s.id === currentId ? ' — <em>ouvert</em>' : ''}</span>
-                            <span class="file-meta">${chordCount(s)} accord(s)${this.showSavedDate ? ' · ' + fmtDate(s.savedAt) : ''}</span>
+                            <span class="file-meta">${metaMorceau(s)}${chordCount(s)} accord(s)${this.showSavedDate ? ' · ' + fmtDate(s.savedAt) : ''}</span>
                         </div>
                         <div class="file-actions">
                             <select class="file-folder-select" title="Déplacer vers un dossier">${folderOptions(s.folder)}</select>
@@ -14627,8 +14697,11 @@ class HarmoHubApp {
         if (!requete) host.querySelectorAll('details.file-group').forEach(d => d.addEventListener('toggle', () => {
             const nom = (d.querySelector('.file-group-name') || {}).dataset ? d.querySelector('.file-group-name').dataset.folder || '' : '';
             const ensemble = lireDossiersReplies();
+            if (d.open === !ensemble.has(nom)) return;   // rien de changé (ouverture initiale)
             if (d.open) ensemble.delete(nom); else ensemble.add(nom);
             ecrireDossiersReplies(ensemble);
+            // Un dossier qui a des sous-dossiers cache ou montre leurs lignes : on redessine.
+            if (nom && folders.some(f => parentDossier(f) === nom)) this.renderFilesPanel();
         }));
         // Les en-têtes de dossier se collent SOUS l'en-tête de la fenêtre : sa hauteur réelle (elle change avec la largeur, le téléphone, la recherche).
         // À l'ordinateur, la barre d'outils + le tri, puis la recherche, restent collés en haut ; au téléphone seule la recherche (la barre d'outils y prend un tiers de l'écran).
@@ -14675,6 +14748,9 @@ class HarmoHubApp {
         host.querySelectorAll('[data-folder-action="delete"]').forEach(btn => {
             btn.onclick = () => this.deleteFolder(btn.dataset.folder);
         });
+        host.querySelectorAll('[data-folder-action="subfolder"]').forEach(btn => {
+            btn.onclick = () => this.startInlineCreateSubfolder(btn.dataset.folder);
+        });
         host.querySelectorAll('.file-group').forEach(group => {
             const nameEl = group.querySelector('.file-group-name');
             const folderName = nameEl && nameEl.dataset.folder;
@@ -14692,7 +14768,7 @@ class HarmoHubApp {
             b.onclick = () => {
                 const t = lireTriFichiers();
                 if (t.critere === b.dataset.tri) return;
-                ecrireTriFichiers({ critere: b.dataset.tri, sens: b.dataset.tri === 'nom' ? 'asc' : 'desc' });
+                ecrireTriFichiers({ critere: b.dataset.tri, sens: b.dataset.tri === 'date' ? 'desc' : 'asc' });   // récents d'abord ; sinon A → Z, do → si, lents d'abord
                 this.renderFilesPanel();
                 const actif = document.querySelector(`#files-tri [data-tri="${b.dataset.tri}"]`); if (actif) actif.focus();
             };
@@ -15072,6 +15148,7 @@ class HarmoHubApp {
     // Déplace plusieurs morceaux d'un coup (sélection, glisser-déposer) : UNE étape d'annulation, et un message qui dit où ils sont allés avec « Annuler »
     // (essai neutre FI-12 : « aucun retour après un déplacement : le morceau disparaît de la vue »). Rend le nombre de morceaux réellement déplacés.
     moveSongsToFolder(ids, folder) {
+        folder = folder ? (nettoyerCheminDossier(folder) || null) : null;
         const songs = loadSongs();
         const voulus = new Set(ids);
         const cibles = songs.filter(s => voulus.has(s.id) && (s.folder || null) !== (folder || null));
@@ -15081,7 +15158,7 @@ class HarmoHubApp {
         saveSongs(songs);
         if (folder) {
             const folders = loadFolders();
-            if (!folders.includes(folder)) { folders.push(folder); saveFolders(folders); }
+            if (!folders.includes(folder)) saveFolders(avecAncetres([...folders, folder]));
         }
         if (this._selFichiers) this._selFichiers.clear();
         this.renderFilesPanel();
@@ -15121,13 +15198,44 @@ class HarmoHubApp {
         input.focus();
 
         const commit = () => {
-            const trimmed = input.value.trim();
+            const trimmed = nettoyerCheminDossier(input.value);   // « Rock/Années 80 » crée Rock et son sous-dossier d'un coup
             if (trimmed) {
                 const folders = loadFolders();
                 if (folders.includes(trimmed)) { this.flashHint(`Le dossier « ${trimmed} » existe déjà`); this.renderFilesPanel(); return; }
                 this.pushFilesUndo();
-                folders.push(trimmed);
-                saveFolders(folders);
+                saveFolders(avecAncetres([...folders, trimmed]));
+            }
+            this.renderFilesPanel();
+        };
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+            else if (e.key === 'Escape') { e.preventDefault(); input.removeEventListener('blur', commit); this.renderFilesPanel(); }
+        });
+    }
+
+    // Nouveau sous-dossier : une ligne de saisie sous le dossier, dans l'arbre. Le texte tapé s'ajoute au chemin du dossier parent (« Années 80 » dans « Rock » → « Rock/Années 80 »).
+    startInlineCreateSubfolder(parent) {
+        const replies = lireDossiersReplies();
+        if (replies.has(parent)) { replies.delete(parent); ecrireDossiersReplies(replies); this.renderFilesPanel(); }   // un dossier replié s'ouvre d'abord
+        const nameEl = document.querySelector(`#settings-panel-files .file-group-name[data-folder="${CSS.escape(parent)}"]`);
+        const details = nameEl && nameEl.closest('details');
+        if (!details || details.querySelector('.file-group-nouveau')) return;
+        const ligne = document.createElement('div');
+        ligne.className = 'file-group-nouveau';
+        ligne.innerHTML = `<input type="text" class="inline-rename-input" id="new-subfolder-input" placeholder="Nom du sous-dossier…" aria-label="Nom du nouveau sous-dossier de « ${escapeHtml(parent)} »">`;
+        details.querySelector('summary').after(ligne);
+        const input = ligne.querySelector('input');
+        input.focus();
+        const commit = () => {
+            const saisi = nettoyerCheminDossier(input.value);
+            if (saisi) {
+                const chemin = parent + SEP_DOSSIER + saisi;
+                const folders = loadFolders();
+                if (folders.includes(chemin)) { this.flashHint(`Le dossier « ${libelleDossier(chemin)} » existe déjà`); this.renderFilesPanel(); return; }
+                this.pushFilesUndo();
+                saveFolders(avecAncetres([...folders, chemin]));
             }
             this.renderFilesPanel();
         };
@@ -15140,7 +15248,8 @@ class HarmoHubApp {
     }
 
     // Édition en ligne du nom d'un dossier (au lieu d'un prompt() natif) : met à jour le registre ET
-    // tous les morceaux qui s'y trouvent.
+    // tous les morceaux qui s'y trouvent — et ses sous-dossiers. Le champ montre le CHEMIN complet : le modifier renomme, et changer le début du chemin DÉPLACE le dossier
+    // dans un autre (« Rock/Années 80 » → « Jazz/Années 80 »).
     startInlineRenameFolder(oldName) {
         const nameEl = document.querySelector(`.file-group-name[data-folder="${CSS.escape(oldName)}"]`);
         if (!nameEl || nameEl.querySelector('input')) return;
@@ -15151,16 +15260,18 @@ class HarmoHubApp {
         input.select();
 
         const commit = () => {
-            const trimmed = input.value.trim();
+            const trimmed = nettoyerCheminDossier(input.value);
             if (trimmed && trimmed !== oldName) {
                 const folders = loadFolders();
                 if (folders.includes(trimmed)) { this.flashHint(`Le dossier « ${trimmed} » existe déjà`); this.renderFilesPanel(); return; }
+                if (dossierContient(oldName, trimmed)) { this.flashHint('Un dossier ne peut pas entrer dans lui-même'); this.renderFilesPanel(); return; }
                 this.pushFilesUndo();
-                const idx = folders.indexOf(oldName);
-                if (idx >= 0) folders[idx] = trimmed; else folders.push(trimmed);
-                saveFolders(folders);
+                const ailleurs = (n) => dossierContient(oldName, n) ? trimmed + n.slice(oldName.length) : n;   // le dossier et tout ce qu'il contient
+                const liste = folders.map(ailleurs);
+                if (!folders.includes(oldName)) liste.push(trimmed);
+                saveFolders(avecAncetres([...new Set(liste)]));
                 const songs = loadSongs();
-                songs.forEach(s => { if (s.folder === oldName) s.folder = trimmed; });
+                songs.forEach(s => { if (s.folder) s.folder = ailleurs(s.folder); });
                 saveSongs(songs);
             }
             this.renderFilesPanel();
@@ -15175,16 +15286,21 @@ class HarmoHubApp {
 
     // Supprime un dossier (confirmation demandée) : les morceaux qu'il contenait repassent
     // « Sans dossier » — ils ne sont jamais supprimés eux-mêmes.
+    // Un dossier qui a des sous-dossiers les emporte avec lui ; les morceaux de l'ensemble remontent dans le dossier PARENT (« Sans dossier » pour un dossier de premier niveau).
     deleteFolder(name) {
         const songs = loadSongs();
-        const count = songs.filter(s => s.folder === name).length;
+        const count = songs.filter(s => dossierContient(name, s.folder)).length;
+        const sousDossiers = loadFolders().filter(f => f !== name && dossierContient(name, f)).length;
+        const parent = parentDossier(name);
+        const destination = parent ? `dans « ${libelleDossier(parent)} »` : 'en « Sans dossier »';
+        const emporte = sousDossiers > 0 ? ` Ses ${sousDossiers} sous-dossier(s) seront supprimés aussi.` : '';
         const msg = count > 0
-            ? `Supprimer le dossier « ${name} » ? ${count} morceau(x) repasseront en « Sans dossier ». (Ctrl+Z pour annuler juste après si besoin)`
-            : `Supprimer le dossier « ${name} » ? (Ctrl+Z pour annuler juste après si besoin)`;
+            ? `Supprimer le dossier « ${libelleDossier(name)} » ?${emporte} ${count} morceau(x) repasseront ${destination}. (Ctrl+Z pour annuler juste après si besoin)`
+            : `Supprimer le dossier « ${libelleDossier(name)} » ?${emporte} (Ctrl+Z pour annuler juste après si besoin)`;
         if (!confirm(msg)) return;
         this.pushFilesUndo();
-        saveFolders(loadFolders().filter(f => f !== name));
-        songs.forEach(s => { if (s.folder === name) s.folder = null; });
+        saveFolders(loadFolders().filter(f => !dossierContient(name, f)));
+        songs.forEach(s => { if (dossierContient(name, s.folder)) s.folder = parent || null; });
         saveSongs(songs);
         this.renderFilesPanel();
     }
@@ -15940,7 +16056,9 @@ class HarmoHubApp {
         const allChords = []; // à plat, dans l'ordre de lecture, pour les voicings
         sections.forEach((sec, si) => {
             const title = (sec.title && sec.title.trim()) ? sec.title : `Partie ${si + 1}`;
-            const measuresSuffix = sec.chords.length > 0 ? ` <span class="print-section-measures">— ${sectionMeasureCount(sec, beatsPerBar)} mesures</span>` : '';
+            // « × 2 » : la partie est jouée deux fois dans la structure (EX-08 : le PDF de la grille l'omettait alors que l'écran et le PDF de la structure le disent).
+            const nbRepPdf = this.repetitionsDansStructure(sec);
+            const measuresSuffix = sec.chords.length > 0 ? ` <span class="print-section-measures">— ${sectionMeasureCount(sec, beatsPerBar)} mesures${nbRepPdf > 1 ? ` · ×${nbRepPdf}` : ''}</span>` : '';
             gridInner += `<h2 class="print-section-title">${escapeHtml(title)}${measuresSuffix}</h2>`;
             if (!sec.chords.length) {
                 gridInner += `<div class="print-empty">—</div>`;
@@ -16123,11 +16241,15 @@ class HarmoHubApp {
         bascule('pdf-opt-voicing', this.showVoicingPdf);
         bascule('pdf-opt-diagrams', this.pdfDiagrams);
         const sel = document.getElementById('pdf-opt-measures');
-        sel.innerHTML = [2, 3, 4, 5, 6, 8].map(n => `<option value="${n}"${n === this.pdfMeasuresPerLine ? ' selected' : ''}>${n}</option>`).join('');
+        sel.innerHTML = PDF_MESURES_CHOIX.map(n => `<option value="${n}"${n === this.pdfMeasuresPerLine ? ' selected' : ''}>${n}</option>`).join('');
         const selHauteur = document.getElementById('pdf-opt-hauteur');
         selHauteur.innerHTML = PDF_HAUTEURS.map(h => `<option value="${h.valeur}"${h.valeur === this.pdfHauteur ? ' selected' : ''}>${h.libelle}</option>`).join('');
         const selPages = document.getElementById('pdf-opt-pages');
         selPages.value = this.pdfPages;
+        const selOrientation = document.getElementById('pdf-opt-orientation');
+        selOrientation.value = this.pdfOrientation;
+        const selTaille = document.getElementById('pdf-opt-taille');
+        selTaille.innerHTML = PDF_TAILLES.map(t => `<option value="${t.valeur}"${t.valeur === this.pdfTaille ? ' selected' : ''}>${t.libelle}</option>`).join('');
         modal.hidden = false;
         this.lockBodyScroll();
 
@@ -16143,6 +16265,10 @@ class HarmoHubApp {
             localStorage.setItem(PDF_HAUTEUR_KEY, this.pdfHauteur);
             this.pdfPages = selPages.value === 'reduire' ? 'reduire' : 'couper';
             localStorage.setItem(PDF_PAGES_KEY, this.pdfPages);
+            this.pdfOrientation = selOrientation.value === 'paysage' ? 'paysage' : 'portrait';
+            localStorage.setItem(PDF_ORIENTATION_KEY, this.pdfOrientation);
+            this.pdfTaille = selTaille.value;
+            localStorage.setItem(PDF_TAILLE_KEY, this.pdfTaille);
             fermer();
             this.exportPdf();
         };
@@ -16184,9 +16310,11 @@ class HarmoHubApp {
     async exportPdf(racineFournie) {
         // Le morceau doit être enregistré (avec un nom) pour pouvoir nommer le PDF en conséquence
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le PDF');
-            if (!getCurrentSongId()) return; // enregistrement annulé -> pas d'export
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le PDF', () => this.exportPdf(racineFournie));
+            return; // l'export reprend tout seul quand le nom est donné ; annulé -> pas d'export
         }
+        // Une grille sans aucun accord donnait un PDF avec son titre et « — », et le message disait « exporté » (EX-21) : on le dit plutôt que de produire un fichier vide.
+        if (!loadProgressionSections().some(sec => sec.chords.length)) { this.flashHint('La grille est vide : rien à exporter'); return; }
 
         const host = document.getElementById('print-export');
         if (!host) return;
@@ -16207,7 +16335,10 @@ class HarmoHubApp {
         // navigateur (@media print) : html2canvas ne peut rastériser qu'un élément réellement mis en
         // page, donc affiché hors écran ici plutôt que masqué. Largeur fixe ~ une page A4 à 96dpi.
         const prevStyle = host.getAttribute('style') || '';
-        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:794px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px;`;
+        const paysage = this.pdfOrientation === 'paysage';
+        const renderWidthPx = paysage ? 1123 : 794;   // A4 à 96 dpi : 794 × 1123 px (portrait), 1123 × 794 px (paysage)
+        const tailleK = (PDF_TAILLES.find(t => t.valeur === this.pdfTaille) || PDF_TAILLES[0]).k;
+        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:${renderWidthPx}px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px; --pdf-sym-k:${tailleK};`;
 
         try {
             // A4, mêmes marges que le placement final ci-dessous (voir pdf.addImage) : sert ICI à
@@ -16215,9 +16346,8 @@ class HarmoHubApp {
             // sur UNE SEULE page plutôt que sur deux (retour utilisateur) — mesure la hauteur RÉELLE de
             // chaque bloc rendu à la largeur cible, comparée à la hauteur qu'occuperait une page
             // pleine à cette même largeur (le même ratio maxW/maxH que le redimensionnement final).
-            const A4_W_MM = 210, A4_H_MM = 297, margin = 10;
+            const A4_W_MM = paysage ? 297 : 210, A4_H_MM = paysage ? 210 : 297, margin = 10;
             const maxWmm = A4_W_MM - margin * 2, maxHmm = A4_H_MM - margin * 2;
-            const renderWidthPx = 794;
             const onePageHeightPx = renderWidthPx * (maxHmm / maxWmm);
 
             host.innerHTML = `<div class="print-page" id="__pdf_measure_grid">${gridInner}</div>`
@@ -16253,7 +16383,7 @@ class HarmoHubApp {
             if (!pages.length) { this.flashHint('Grille vide — rien à exporter'); return; }
 
             const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+            const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: paysage ? 'landscape' : 'portrait' });
             const pageW = pdf.internal.pageSize.getWidth();
             const pageH = pdf.internal.pageSize.getHeight();
             const maxW = pageW - margin * 2, maxH = pageH - margin * 2;
@@ -16265,6 +16395,15 @@ class HarmoHubApp {
                 if (imgH > maxH) { imgH = maxH; imgW = imgH * ratio; } // page très longue (grille copieuse) : borne par la hauteur plutôt que la largeur
                 if (i > 0) pdf.addPage();
                 pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, imgH);
+            }
+            // Plusieurs pages : « 2 / 3 » en bas à droite, pour que le groupe se retrouve (« reprenez page 2 »). Chiffres seuls : la police de base de jsPDF ne connaît pas tous les caractères.
+            if (pages.length > 1) {
+                pdf.setFontSize(9);
+                pdf.setTextColor(120);
+                for (let i = 0; i < pages.length; i++) {
+                    pdf.setPage(i + 1);
+                    pdf.text(`${i + 1} / ${pages.length}`, pageW - margin, pageH - 4, { align: 'right' });
+                }
             }
 
             // `pdf.save()` téléchargeait directement, sans jamais nous laisser voir les octets : on
@@ -16570,9 +16709,10 @@ class HarmoHubApp {
     // plusieurs fichiers pour un DAW qui doit gérer chaque partie séparément sans les redécouper.
     async exportMidi(prechoix = null) {
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le MIDI');
-            if (!getCurrentSongId()) return; // enregistrement annulé -> pas d'export
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le MIDI', () => this.exportMidi(prechoix));
+            return; // l'export reprend tout seul quand le nom est donné ; annulé -> pas d'export
         }
+        if (!loadProgressionSections().some(sec => sec.chords.length)) { this.flashHint('La grille est vide : rien à exporter'); return; }   // EX-21
         // La boîte s'ouvre dès qu'il y a un choix à faire : plusieurs parties, une plage orange ou une sélection (EX-09). Un morceau d'une seule partie
         // sans plage ni sélection s'exporte directement, comme avant.
         const toutes = loadProgressionSections();
@@ -16658,8 +16798,8 @@ class HarmoHubApp {
 
     exportLyricsData(racineFournie) {
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter les accords');
-            if (!getCurrentSongId()) return; // enregistrement annulé -> pas d'export
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter les accords', () => this.exportLyricsData(racineFournie));
+            return; // l'export reprend tout seul quand le nom est donné ; annulé -> pas d'export
         }
         const data = this.donneesParoles();
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -16793,8 +16933,8 @@ class HarmoHubApp {
     // prêt à écouter ou partager sans DAW ni lecteur MIDI.
     async exportAudio(racineFournie) {
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le MP3');
-            if (!getCurrentSongId()) return; // enregistrement annulé -> pas d'export
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour exporter le MP3', () => this.exportAudio(racineFournie));
+            return; // l'export reprend tout seul quand le nom est donné ; annulé -> pas d'export
         }
         const btn = document.getElementById('file-menu-btn'); // voir exportPdf : même verrou
         btn.disabled = true;
@@ -17105,8 +17245,8 @@ class HarmoHubApp {
         const modal = document.getElementById('export-full-modal');
         if (!modal) return;
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour l\'exporter en entier');
-            if (!getCurrentSongId()) return;
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour l\'exporter en entier', () => this.ouvrirExportIntegral());
+            return;
         }
         const nom = this.getCurrentSongName();
         document.getElementById('export-full-body').innerHTML =
@@ -17582,8 +17722,8 @@ class HarmoHubApp {
     // bibliothèque" (voir importLibraryFile, qui fusionne par id sans jamais rien écraser).
     exportCurrentSong() {
         if (!getCurrentSongId()) {
-            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour le sauvegarder');
-            if (!getCurrentSongId()) return; // enregistrement annulé -> pas de sauvegarde
+            this.saveCurrentAsSong('Nomme d\'abord ton morceau pour le sauvegarder', () => this.exportCurrentSong());
+            return; // la sauvegarde reprend toute seule quand le nom est donné ; annulé -> pas de sauvegarde
         }
         const enregistre = loadSongs().find(s => s.id === getCurrentSongId());
         if (!enregistre) return;
@@ -18462,6 +18602,9 @@ class HarmoHubApp {
             const fixed = edge === 'left'
                 ? { section: range.endSection, index: range.endIndex }
                 : { section: range.startSection, index: range.startIndex };
+            // Un simple clic sur une poignée (sans glisser) retire la plage, comme sur le corps de la bande : sur une plage d'UNE mesure,
+            // les deux poignées couvrent toute la bande et il n'y avait plus aucun endroit où cliquer pour la supprimer
+            // (retour du 03/12 : « lorsque la barre fait seulement une mesure, je ne peux pas la supprimer »).
             this.loopRangeDrag = { mode: edge === 'left' ? 'edge-left' : 'edge-right', fixed, moved: false };
         } else {
             const anchorIndex = this.chordIndexAtPoint(gridEl, section, e.clientX, e.clientY);
@@ -18600,7 +18743,8 @@ class HarmoHubApp {
         this.validerPlage(); // le tracé « léger » n'a touché que les bandes : un seul redessin complet, ici
         // Tap (sans glisser) pile sur une bande déjà là, pas sur une poignée : la supprime — sans ça,
         // aucun moyen tactile d'annuler une plage à boucler une fois posée.
-        if (d && d.mode === 'bar-tap' && !d.moved && this.sectionInLoopRange(d.anchor.section)) {
+        const tapSurPoignee = d && (d.mode === 'edge-left' || d.mode === 'edge-right') && !d.moved && !!this.loopRange;
+        if (tapSurPoignee || (d && d.mode === 'bar-tap' && !d.moved && this.sectionInLoopRange(d.anchor.section))) {
             this.loopRange = null;
             this.loadProgression();
             // Retire la chanson entière de la boucle : une lecture en cours doit refléter ça tout de

@@ -4594,7 +4594,7 @@ select.song-select-narrow {
 }
 .print-chord-sym {
     display: block;
-    font-size: var(--fs-md);
+    font-size: calc(var(--fs-md) * var(--pdf-sym-k, 1)); /* « Taille des accords » de la boîte d'export PDF (voir PDF_TAILLES) */
     font-weight: 700;
 }
 
@@ -7956,8 +7956,11 @@ body.sq-deplace .cell-ins { display: none !important; }
     cursor: pointer;
     touch-action: none;
 }
-/* Pendant le tracé, la bande se lit nettement (au repos elle reste translucide pour laisser lire les chiffres). */
-#progression-sections.plage-en-trace .loop-range-bar { opacity: 0.85; }
+/* Même orange au repos et pendant le tracé (retour du 03/12 : « le orange est plus vif lorsque je suis en train de définir la barre,
+   pourquoi ? » — c'était 0,4 au repos contre 0,85 au tracé, pour laisser lire les chiffres). Une seule opacité, assez pleine pour se
+   lire ; les chiffres de mesure restent lisibles par-dessus grâce à leur ombre portée (.row-measure) et à leur z-index. */
+#progression-sections .loop-range-bar,
+#progression-sections.plage-en-trace .loop-range-bar { opacity: 0.8; }
 #progression-sections.plage-en-trace { cursor: ew-resize; }
 /* Séquenceur : les bouts de la bande orange de la règle sont des poignées (ordinateur), comme dans la grille. Un bout n'étire que lui-même. */
 @media (min-width: 900px) {
@@ -8082,3 +8085,18 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 .midi-etendue-choix { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .midi-parties { display: flex; flex-direction: column; gap: 2px; padding: 0 0 4px 26px; }
 @media (max-width: 899px) { .midi-etendue-choix { min-height: 44px; } }
+
+/* ---- « Mes morceaux » : sous-dossiers en arbre (03/12). Bloc en FIN de fichier (cascade). Chaque dossier et ses lignes portent leur profondeur (--niveau) ; le retrait se réduit au téléphone. ---- */
+.file-group > summary { padding-left: calc(6px + var(--niveau, 0) * 18px); }
+.file-group .file-row { padding-left: calc(8px + var(--niveau, 0) * 18px); }
+.file-group-nouveau { padding: 2px 6px 6px calc(26px + (var(--niveau, 0) + 1) * 18px); }
+.file-group-nouveau .inline-rename-input { width: 100%; box-sizing: border-box; }
+.files-tri .settings-seg { flex-wrap: wrap; }
+@media (max-width: 899px) {
+    .file-group > summary { padding-left: calc(6px + var(--niveau, 0) * 12px); }
+    .file-group .file-row { padding-left: calc(8px + var(--niveau, 0) * 12px); }
+    .file-group-nouveau { padding-left: calc(26px + (var(--niveau, 0) + 1) * 12px); }
+}
+@media (min-width: 900px) {
+    .file-folder-select { width: 150px; }   /* « Rock › Années 80 » tient en entier dans le choix de dossier d'un morceau */
+}

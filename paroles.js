@@ -539,6 +539,61 @@ document.getElementById('btn-export-pdf').addEventListener('click', () => export
 // entre le téléchargement (#btn-export-text) et le copier-coller rapide (#btn-copy-text, retour
 // utilisateur : "je voudrais copier le texte écrit dans ce module, si je veux le mettre dans un Word
 // à part") — même contenu, seule la destination change.
+// LES ACCORDS AU-DESSUS DES MOTS (essai neutre du 02/12, EX-18 : « le texte exporté et le texte copié perdent les accords posés sur les syllabes ») : le .txt et la copie
+// reprennent le format des feuilles de musiciens, une ligne d'accords alignée sur la ligne de texte. Les lignes sont les lignes TAPÉES (un retour à la ligne), pas les
+// retours automatiques de l'écran ; la colonne d'un accord est celle du caractère sous lequel il est posé. Un accord posé en mode libre (sans caractère) se range à sa
+// position horizontale relative. Un texte sans aucun accord posé reste exactement comme avant.
+function lignesTapees(container) {
+    const lignes = [{ texte: '', debut: 0 }];
+    let decalage = 0, entame = false;
+    const courante = () => lignes[lignes.length - 1];
+    const nouvelle = () => lignes.push({ texte: '', debut: decalage });
+    const visiter = (noeud) => {
+        if (noeud.nodeType === Node.TEXT_NODE) { courante().texte += noeud.textContent; decalage += noeud.textContent.length; entame = true; return; }
+        if (noeud.nodeName === 'BR') {
+            const seulDansBloc = noeud.parentNode !== container && noeud.parentNode.childNodes.length === 1;
+            if (!seulDansBloc) { nouvelle(); entame = true; }
+            return;
+        }
+        const bloc = noeud.nodeName === 'DIV' || noeud.nodeName === 'P';
+        if (bloc) { if (entame) nouvelle(); entame = true; }
+        noeud.childNodes.forEach(visiter);
+    };
+    container.childNodes.forEach(visiter);
+    return lignes;
+}
+function texteAvecAccords(si) {
+    const sec = state.song.sections[si];
+    const placements = (sec._placements || []).filter(p => sec.chords[p.chordIndex]);
+    const brut = (state.sectionEls[si].text.innerText || '').trim();
+    if (!placements.length) return brut;
+    const lignes = lignesTapees(state.sectionEls[si].text);
+    const parLigne = lignes.map(() => []);
+    placements.forEach(p => {
+        const symbole = sec.chords[p.chordIndex].symbol;
+        if (p.type === 'char') {
+            let i = lignes.findIndex(l => p.charIndex <= l.debut + l.texte.length);
+            if (i < 0) i = lignes.length - 1;
+            parLigne[i].push({ colonne: Math.max(0, p.charIndex - lignes[i].debut), symbole });
+        } else {
+            const i = Math.max(0, Math.min(lignes.length - 1, p.lineIndex || 0));
+            parLigne[i].push({ colonne: Math.round((p.xPct || 0) / 100 * lignes[i].texte.length), symbole });
+        }
+    });
+    const sortie = [];
+    lignes.forEach((l, i) => {
+        if (parLigne[i].length) {
+            let ligne = '';
+            parLigne[i].sort((a, b) => a.colonne - b.colonne).forEach(({ colonne, symbole }) => {
+                // deux accords trop proches : l'un derrière l'autre (un espace entre eux), jamais l'un sur l'autre
+                ligne = ligne.padEnd(Math.max(colonne, ligne ? ligne.length + 1 : 0)) + symbole;
+            });
+            sortie.push(ligne);
+        }
+        sortie.push(l.texte);
+    });
+    return sortie.join('\n').replace(/^\n+|\s+$/g, '');
+}
 function buildPlainTextExport() {
     if (!state.song) return '';
     const title = state.song.song || 'Sans titre';
@@ -547,7 +602,7 @@ function buildPlainTextExport() {
         const secTitle = sec.title || `Partie ${si + 1}`;
         out += `[${secTitle}]\n`;
         if (sec.chords.length) out += `Accords : ${sec.chords.map(c => c.symbol).join(', ')}\n`;
-        const lyrics = (state.sectionEls[si].text.innerText || '').trim();
+        const lyrics = texteAvecAccords(si);
         out += lyrics ? `\n${lyrics}\n\n` : '\n';
     });
     return out;

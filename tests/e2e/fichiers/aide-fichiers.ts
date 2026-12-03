@@ -11,12 +11,13 @@ export { C_AM_F_G, estMobile, noms };
 
 const accordComplet = (a: Accord) => ({ root: a.root, quality: a.quality, beats: a.beats ?? 4, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' });
 
-export type MorceauGraine = { id: string; nom: string; accords: Accord[]; dossier?: string | null; savedAt?: number };
+export type MorceauGraine = { id: string; nom: string; accords: Accord[]; dossier?: string | null; savedAt?: number; root?: string; mode?: string; bpm?: number };
 
 // Une bibliothèque de départ (plusieurs morceaux enregistrés), posée dans le stockage local avant le chargement ; `courant` est ouvert.
 export function bibliotheque(morceaux: MorceauGraine[], courant: string): Record<string, string> {
   const songs = morceaux.map(m => ({
     id: m.id, name: m.nom, savedAt: m.savedAt ?? Date.now(), folder: m.dossier ?? null,
+    ...(m.root ? { root: m.root, mode: m.mode ?? 'maj' } : {}), ...(m.bpm ? { bpm: m.bpm } : {}),
     sections: [{ title: 'Couplet', chords: m.accords.map(accordComplet) }],
   }));
   const actif = songs.find(s => s.id === courant)!;
@@ -232,3 +233,9 @@ export const lireOctetsDuDossier = async (page: Page, chemin: string, nom = 'Ran
   for (const m of morceaux.slice(0, -1)) d = await d.getDirectoryHandle(m);
   return Array.from(new Uint8Array(await (await (await d.getFileHandle(morceaux[morceaux.length - 1])).getFile()).arrayBuffer()));
 }, [nom, chemin] as const));
+
+// Un morceau ENREGISTRÉ mais sans aucun accord (une partie vide), posé dans le stockage local avant le chargement.
+export function reglagesMorceauVide(nom = 'Vide'): Record<string, string> {
+  const sections = [{ title: 'Couplet', chords: [] }];
+  return { harmohubSongs: JSON.stringify([{ id: 'e2e-1', name: nom, savedAt: Date.now(), sections }]), harmohubCurrentSongId: 'e2e-1', myProgression: JSON.stringify({ sections }) };
+}

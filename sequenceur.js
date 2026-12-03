@@ -2342,7 +2342,7 @@
                 const bord = t.closest('.sq-boucle-bord');
                 if (bord && r) {
                     const gauche = bord.dataset.bord === 'gauche';
-                    this._geste = { type: 'boucle', mode: gauche ? 'bord-gauche' : 'bord-droit', fixe: gauche ? r.endIndex : r.startIndex, c0: c, c1: c, bouge: false, x0: e.clientX };
+                    this._geste = { type: 'boucle', mode: gauche ? 'bord-gauche' : 'bord-droit', retire: true, fixe: gauche ? r.endIndex : r.startIndex, c0: c, c1: c, bouge: false, x0: e.clientX };
                 } else {
                     this._geste = { type: 'boucle', mode: 'corps', retire: true, c0: c, c1: c, bouge: false, x0: e.clientX };
                 }
