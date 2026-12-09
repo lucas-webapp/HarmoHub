@@ -6834,3 +6834,5 @@ Retour de l'utilisateur (« Lola synthèse ») : pas de tri par tempo (tonalité
 - **Sabotages** (tous rouges, puis restaurés) : largeur sans effet, une page par partie sans effet, taille des diagrammes sans effet, accords des paroles jamais écrits, MIDI toujours en noires, tri par tempo ré-accepté, PDF qui suit le zoom.
 - **Pièges du banc** : la fixture `ouvrirAppli` appelée DEUX fois dans un même test réutilise la page (l'état de la première reste) : un test par morceau ; les durées d'accord de l'appli ne contiennent pas « 9 temps » (9 devient 12) ; « Nouveau morceau » après un changement non enregistré ouvre l'invite d'enregistrement (enregistrer d'abord).
 
+
+- **Vérification du lot du 09/12** : balayage complet 259 verts / 25 rouges / 4 sans verdict en 19 min 55 s. Un seul rouge de plus que le 03/12 : `sequenceur_pendant_lecture` (33/1), intermittent connu, 34/34 seul. Les autres rouges = ligne de base. E2E : fichiers, paroles, synchro, paramètres sur 7 projets, 2426 verts, 0 échec ; `avant-envoi` 410 verts.
