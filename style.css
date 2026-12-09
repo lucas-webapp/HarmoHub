@@ -8100,3 +8100,12 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 @media (min-width: 900px) {
     .file-folder-select { width: 150px; }   /* « Rock › Années 80 » tient en entier dans le choix de dossier d'un morceau */
 }
+
+/* ---- PDF : diagrammes sur N colonnes et paroles sur pages à part (09/12). Bloc en FIN de fichier (cascade). ----
+   Le nombre de diagrammes par ligne vient de la boîte d'export (variable posée par exportPdf sur .print-export) ; leur taille, du dessin lui-même (echelleSvg). */
+.print-piano-grid { grid-template-columns: repeat(var(--pdf-diag-cols, 3), 1fr); }
+/* Paroles : une ligne d'accords AU-DESSUS de chaque ligne de texte, en chasse fixe pour que les colonnes tombent sous les bons mots. */
+.print-lyric-bloc { break-inside: avoid; margin: 0 0 4px; }
+.print-lyric-accords, .print-lyric-texte { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; line-height: 1.35; white-space: pre; }
+.print-lyric-accords { font-weight: 700; color: #1a5fb4; min-height: 1.35em; }
+.print-lyric-texte { color: #111; }

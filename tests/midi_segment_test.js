@@ -69,6 +69,7 @@ function mkMidi(notes, opts) {
         const s44 = seg({ bpm: 92, sig: [4, 4] });
         const s34 = seg({ bpm: 120, sig: [3, 4] });
         const s68 = seg({ bpm: 120, sig: [6, 8] });
+        const s38 = seg({ bpm: 120, sig: [3, 8] });
         const sNone = seg({});
         // Deux tempos : on doit être prévenu qu'un seul est retenu.
         const trk = [0x00,0xff,0x51,0x03,0x07,0xa1,0x20, 0x00,0x90,60,100, 0x40,0xff,0x51,0x03,0x05,0x16,0x15, 0x00,0x80,60,0, 0x00,0xff,0x2f,0x00];
@@ -76,18 +77,20 @@ function mkMidi(notes, opts) {
         return {
             bpm44: s44.bpm, sig44: s44.timeSig,
             sig34: s34.timeSig, steps34: s34.stepsPerBar,
-            sig68: s68.timeSig, steps68: s68.stepsPerBar, warn68: s68.warnings,
+            sig68: s68.timeSig, steps68: s68.stepsPerBar, warn68: s68.warnings, bpm68: s68.bpm, sig38: s38.timeSig, warn38: s38.warnings,
             sigNone: sNone.timeSig, bpmNone: sNone.bpm,
             warnTempo: twoTempos.warnings, bpmTempo: twoTempos.bpm,
         };
     });
     check(meta.bpm44 === 92 && meta.sig44 === '4/4', `le tempo et la mesure du fichier sont repris tels quels — ${meta.bpm44} BPM, ${meta.sig44}`);
     check(meta.sig34 === '3/4' && meta.steps34 === 12, `une mesure à 3/4 donne 3 temps — obtenu ${meta.sig34} / ${meta.steps34} croches`);
-    // 6/8 : l'appli compte ses temps en noires, une mesure de 6/8 en vaut trois. On garde la DURÉE
-    // juste (les barres tombent au bon endroit) et on annonce l'étiquette différente.
-    check(meta.sig68 === '3/4' && meta.steps68 === 12,
-        `une mesure de 6/8 garde sa vraie durée (3 noires) — obtenu ${meta.sig68} / ${meta.steps68} croches`);
-    check(meta.warn68.some(w => w.includes('6/8')), `...et l'écart d'étiquette est annoncé — obtenu ${JSON.stringify(meta.warn68)}`);
+    // 6/8 (09/12) : dans une mesure en huitièmes le temps de l'appli est une CROCHE (voir signatureEnHuitiemes) : le 6/8 du fichier reste du 6/8, de six temps, et le
+    // tempo de la noire est doublé pour compter des croches (120 la noire = 240 temps par minute). Avant, il se lisait en 3/4, avec un avertissement.
+    check(meta.sig68 === '6/8' && meta.steps68 === 24 && meta.bpm68 === 240 && !meta.warn68.length,
+        `une mesure de 6/8 reste du 6/8 sur six temps, à 240 temps par minute (noire à 120), sans avertissement — obtenu ${meta.sig68} / ${meta.steps68} croches / ${meta.bpm68} BPM / ${JSON.stringify(meta.warn68)}`);
+    // Une mesure que l'appli ne connaît pas (3/8) garde l'ancien repli sur la durée réelle, annoncé.
+    check(meta.sig38 === '2/4' && meta.warn38.some(w => w.includes('3/8')),
+        `une mesure inconnue (3/8) se lit en 2/4 en le disant — obtenu ${meta.sig38} / ${JSON.stringify(meta.warn38)}`);
     check(meta.sigNone === '4/4' && meta.bpmNone === 120, `sans méta-événement, on retombe sur 4/4 à 120 — obtenu ${meta.sigNone} / ${meta.bpmNone}`);
     check(meta.warnTempo.some(w => w.includes('tempo')) && meta.bpmTempo === 120,
         `un changement de tempo est signalé, et c'est le premier qui est retenu — ${meta.bpmTempo} BPM, ${JSON.stringify(meta.warnTempo)}`);

@@ -1295,8 +1295,10 @@ const CLE_TRI_FICHIERS = 'harmohub_tri_fichiers';
 function lireTriFichiers() {
     let t = null;
     try { t = JSON.parse(localStorage.getItem(CLE_TRI_FICHIERS)); } catch (e) { t = null; }
-    const critere = t && ['nom', 'tonalite', 'tempo'].includes(t.critere) ? t.critere : 'date';
-    const sens = t && (t.sens === 'asc' || t.sens === 'desc') ? t.sens : (critere === 'date' ? 'desc' : 'asc');   // A → Z, do → si, lents d'abord, mais récents d'abord
+    // Retour du 09/12 : « pas besoin du tri par tempo, ok pour tonalité ». Un « tempo » déjà retenu sur un appareil (ou arrivé par la synchro) retombe sur « Modifié ».
+    const critere = t && ['nom', 'tonalite'].includes(t.critere) ? t.critere : 'date';
+    const sensRetenu = t && t.critere === critere && (t.sens === 'asc' || t.sens === 'desc') ? t.sens : null;   // le sens d'un critère disparu ne vaut pas pour « Modifié »
+    const sens = sensRetenu || (critere === 'date' ? 'desc' : 'asc');   // A → Z, do → si, mais récents d'abord
     return { critere, sens };
 }
 function ecrireTriFichiers(tri) {
@@ -1304,11 +1306,10 @@ function ecrireTriFichiers(tri) {
 }
 const comparerNoms = (a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true, sensitivity: 'base' });
 // Ordre des morceaux d'une liste. Égalité : l'autre critère, puis l'identifiant (le résultat ne dépend jamais de l'ordre d'arrivée).
-// Tonalité (do → si, majeur avant mineur) et tempo : un morceau sans tonalité ou sans tempo reste TOUJOURS en fin de liste, quel que soit le sens.
+// Tonalité (do → si, majeur avant mineur) : un morceau sans tonalité reste TOUJOURS en fin de liste, quel que soit le sens.
 function trierMorceaux(songs, tri) {
     const signe = tri.sens === 'desc' ? -1 : 1;
     const hauteur = (x) => { const i = NOTES.indexOf(x.root); return i < 0 ? null : i * 2 + (x.mode && x.mode !== 'maj' ? 1 : 0); };
-    const valeur = (x) => tri.critere === 'tonalite' ? hauteur(x) : (x.bpm > 0 ? x.bpm : null);
     return songs.slice().sort((a, b) => {
         const parNom = comparerNoms(a.name || '', b.name || '');
         const parDate = (a.savedAt || 0) - (b.savedAt || 0);
@@ -1316,7 +1317,7 @@ function trierMorceaux(songs, tri) {
         if (tri.critere === 'nom') c = parNom * signe || -parDate;
         else if (tri.critere === 'date') c = parDate * signe || parNom;
         else {
-            const va = valeur(a), vb = valeur(b);
+            const va = hauteur(a), vb = hauteur(b);
             if ((va == null) !== (vb == null)) return va == null ? 1 : -1;
             c = va == null ? 0 : ((va - vb) * signe);
             c = c || parNom;
@@ -1355,7 +1356,7 @@ function trierDossiers(folders, songs, tri) {
     const recent = (nom) => songs.reduce((m, s) => (dossierContient(nom, s.folder) ? Math.max(m, s.savedAt || 0) : m), 0);   // les sous-dossiers comptent
     return folders.slice().sort((a, b) => {
         if (tri.critere === 'nom') return comparerNoms(a, b) * signe;
-        if (tri.critere !== 'date') return comparerNoms(a, b);   // par tonalité ou tempo, les dossiers restent en ordre alphabétique : seuls les morceaux se trient
+        if (tri.critere !== 'date') return comparerNoms(a, b);   // par tonalité, les dossiers restent en ordre alphabétique : seuls les morceaux se trient
         const da = recent(a), db = recent(b);
         if (!da !== !db) return da ? -1 : 1;                              // un dossier vide passe après, quel que soit le sens
         return ((da - db) * signe) || comparerNoms(a, b);
@@ -2999,6 +3000,34 @@ const PDF_TAILLES = [
     { valeur: 'tres-grande', libelle: 'Très grande', k: 2.2 },
 ];
 const PDF_MESURES_CHOIX = [1, 2, 3, 4, 5, 6, 8, 12, 16];
+// Retour de l'utilisateur du 09/12 : « modifier la taille des boîtes (les rectangles contenant les accords) : largeur et hauteur ». La hauteur : « Hauteur des cases ». La largeur
+// s'exprimait seulement en « mesures par ligne », ce qui dépend de la page (paysage ou portrait) : on peut maintenant la donner en MILLIMÈTRES PAR MESURE, le nombre de mesures par
+// ligne en découle (la page entière est toujours remplie, donc une case est au moins aussi large que demandé). « Selon les mesures par ligne » garde le comportement d'avant.
+const PDF_LARGEUR_KEY = 'harmohubPdfLargeur';
+const PDF_LARGEURS = [
+    { valeur: 'auto', libelle: 'Selon les mesures par ligne', mm: 0 },
+    { valeur: 'etroite', libelle: 'Étroite (25 mm par mesure)', mm: 25 },
+    { valeur: 'moyenne', libelle: 'Moyenne (35 mm)', mm: 35 },
+    { valeur: 'large', libelle: 'Large (50 mm)', mm: 50 },
+    { valeur: 'tres-large', libelle: 'Très large (70 mm)', mm: 70 },
+];
+// Diagrammes du PDF (même retour) : « afficher ou non les diagrammes, et modifier leur taille (nombre de diagrammes par ligne, taille, etc.) ». Afficher ou non existait déjà.
+const PDF_DIAG_PAR_LIGNE_KEY = 'harmohubPdfDiagParLigne';
+const PDF_DIAG_PAR_LIGNE_CHOIX = [2, 3, 4, 5, 6];
+const PDF_DIAG_TAILLE_KEY = 'harmohubPdfDiagTaille';
+const PDF_DIAG_TAILLES = [
+    { valeur: 'petits', libelle: 'Petits', k: 0.7 },
+    { valeur: 'normaux', libelle: 'Normaux', k: 1 },
+    { valeur: 'grands', libelle: 'Grands', k: 1.4 },
+];
+// Une page par partie (même retour : « saut de page par partie : ajouter aux options du PDF ») et les paroles « dans des pages à part avec les accords au-dessus ».
+// Redimensionne un diagramme SVG sans toucher à son dessin (le viewBox reste) : multiplie la largeur et la hauteur déclarées sur sa balise racine.
+function echelleSvg(svg, k) {
+    if (k === 1) return svg;
+    return svg.replace(/^<svg([^>]*?)\swidth="([\d.]+)"([^>]*?)\sheight="([\d.]+)"/, (m, a, w, b, h) => `<svg${a} width="${(w * k).toFixed(1)}"${b} height="${(h * k).toFixed(1)}"`);
+}
+const PDF_SAUT_KEY = 'harmohubPdfSautParPartie';
+const PDF_PAROLES_KEY = 'harmohubPdfParoles';
 const PDF_HAUTEURS = [
     { valeur: 'compact', libelle: 'Compacte', px: 28 },
     { valeur: 'normal', libelle: 'Normale', px: 40 },
@@ -3489,12 +3518,18 @@ function parseMidiFile(buffer) {
 // en mesures. C'est cette découpe que l'étape suivante interrogera pour reconnaître des accords.
 
 // Signature du fichier -> ce que la grille de l'appli peut en faire.
-// L'appli compte toujours ses temps en NOIRES (voir beatsPerBar/buildMidiFile : un temps = MIDI_PPQ
-// ticks, quelle que soit la signature choisie). Pour les signatures en /4, la correspondance est
-// exacte. Pour les autres (6/8...), on garde la DURÉE RÉELLE de la mesure plutôt que son étiquette :
-// une mesure de 6/8 vaut trois noires, donc trois temps ici. Les barres de mesure tombent alors au
-// bon endroit — ce qui compte pour découper des accords — même si l'étiquette affichée dira 3/4.
+// Pour les signatures en /4, un temps = une noire (MIDI_PPQ ticks) : la correspondance est exacte. Pour les autres signatures que l'appli ne connaît pas (3/8, 5/8, 2/2...),
+// on garde la DURÉE RÉELLE de la mesure plutôt que son étiquette (3/8 = une noire et demie, arrondie à deux temps) : les barres de mesure tombent presque au bon endroit.
+// MESURES EN HUITIÈMES (6/8, 7/8, 9/8, 12/8 ; retour du 09/12 : « gère au plus logique le x/8 MIDI, je veux que cela fonctionne bien ») : dans ces mesures le « temps » de
+// l'appli est une CROCHE (6/8 = six temps, comme la grille et le métronome les comptent), pas une noire. Le fichier le dit vrai : un temps = une demi-noire, la mesure est
+// écrite 6/8, et le tempo est celui de la NOIRE (la moitié du BPM de l'appli), de sorte que la durée en secondes ne change pas. Avant, un temps valait toujours une noire :
+// une mesure de grille tenait sur DEUX mesures de 6/8 dans un logiciel de musique, et le fichier ne se relisait pas comme il avait été écrit. Les autres signatures
+// (/4) sont inchangées. `croche` = vrai quand le temps du fichier est une croche.
+const signatureEnHuitiemes = (numerator, denominator) => denominator === 8 && !!TIME_SIG_BEATS[`${numerator}/8`];
 function midiTimeSignatureToGrid(numerator, denominator) {
+    if (signatureEnHuitiemes(numerator, denominator)) {
+        return { beatsPerBar: TIME_SIG_BEATS[`${numerator}/8`], label: `${numerator}/8`, exact: true, croche: true };
+    }
     if (denominator === 4 && TIME_SIG_BEATS[`${numerator}/4`]) {
         return { beatsPerBar: numerator, label: `${numerator}/4`, exact: true };
     }
@@ -3521,11 +3556,13 @@ function segmentMidiNotes(parsed) {
         warnings.push('Changements de mesure ignorés : tout le morceau est lu en ' + grid.label);
     }
 
-    const bpm = parsed.tempoMap.length ? Math.round(parsed.tempoMap[0].bpm) : 120;
+    // Le BPM de l'appli compte ses TEMPS : en huitièmes, deux par noire (le tempo du fichier est celui de la noire). L'appli règle le tempo entre 60 et 240.
+    let bpm = parsed.tempoMap.length ? Math.round(parsed.tempoMap[0].bpm * (grid.croche ? 2 : 1)) : (grid.croche ? 240 : 120);
+    if (grid.croche && bpm > 240) { warnings.push(`Tempo ramené à 240 BPM (le fichier va à ${bpm} temps par minute en ${grid.label})`); bpm = 240; }
     if (parsed.tempoMap.length > 1) warnings.push(`Changements de tempo ignorés : tout le morceau est lu à ${bpm} BPM`);
 
     const stepsPerBar = grid.beatsPerBar * SEQ_STEPS_PER_BEAT;
-    const ticksPerStep = parsed.ticksPerQuarter / SEQ_STEPS_PER_BEAT;
+    const ticksPerStep = (grid.croche ? parsed.ticksPerQuarter / 2 : parsed.ticksPerQuarter) / SEQ_STEPS_PER_BEAT;
 
     // Aimantation sur la grille de croches : au plus proche pour l'attaque, au plus proche aussi pour
     // la fin, mais jamais en dessous d'une croche — sinon les notes très brèves (attaques jouées au
@@ -4112,6 +4149,11 @@ class HarmoHubApp {
         this.pdfPages = localStorage.getItem(PDF_PAGES_KEY) === 'reduire' ? 'reduire' : 'couper';
         this.pdfOrientation = localStorage.getItem(PDF_ORIENTATION_KEY) === 'paysage' ? 'paysage' : 'portrait';
         { const t = localStorage.getItem(PDF_TAILLE_KEY); this.pdfTaille = PDF_TAILLES.some(x => x.valeur === t) ? t : 'normale'; }
+        { const t = localStorage.getItem(PDF_LARGEUR_KEY); this.pdfLargeur = PDF_LARGEURS.some(x => x.valeur === t) ? t : 'auto'; }
+        { const n = parseInt(localStorage.getItem(PDF_DIAG_PAR_LIGNE_KEY), 10); this.pdfDiagParLigne = PDF_DIAG_PAR_LIGNE_CHOIX.includes(n) ? n : 3; }
+        { const t = localStorage.getItem(PDF_DIAG_TAILLE_KEY); this.pdfDiagTaille = PDF_DIAG_TAILLES.some(x => x.valeur === t) ? t : 'normaux'; }
+        this.pdfSautParPartie = localStorage.getItem(PDF_SAUT_KEY) === '1';
+        this.pdfParoles = localStorage.getItem(PDF_PAROLES_KEY) === '1';
 
         // Mesures par ligne dans le PDF exporté (voir PDF_MEASURES_PER_LINE_KEY ci-dessus) — 4 par
         // défaut, comme demandé.
@@ -14458,6 +14500,15 @@ class HarmoHubApp {
         if (btn) btn.setAttribute('aria-checked', on);
     }
 
+    // Largeur utile d'une page du PDF, en millimètres, et nombre de mesures par ligne qui en découle : celui du réglage « Mesures par ligne », ou — si l'on a choisi une
+    // largeur de case — autant de mesures de cette largeur que la ligne peut en contenir (au moins une).
+    pdfMesuresEffectives(paysage = this.pdfOrientation === 'paysage', largeur = this.pdfLargeur) {
+        const choix = PDF_LARGEURS.find(x => x.valeur === largeur);
+        if (!choix || !choix.mm) return this.pdfMeasuresPerLine;
+        const utileMm = paysage ? 277 : 190;   // A4 moins les marges de 10 mm, comme exportPdf
+        return Math.max(1, Math.floor(utileMm / choix.mm));
+    }
+
     setPdfMeasuresPerLine(n) {
         this.pdfMeasuresPerLine = n;
         localStorage.setItem(PDF_MEASURES_PER_LINE_KEY, String(n));
@@ -14626,7 +14677,7 @@ class HarmoHubApp {
 
         // Le tri : deux critères (un groupe segmenté, comme les autres choix de la fenêtre) et le sens, dont le libellé dit ce qu'il fait.
         const SENS = { nom: { asc: 'A → Z', desc: 'Z → A' }, date: { desc: 'Récents d\'abord', asc: 'Anciens d\'abord' },
-            tonalite: { asc: 'C → B', desc: 'B → C' }, tempo: { asc: 'Lents d\'abord', desc: 'Rapides d\'abord' } };
+            tonalite: { asc: 'C → B', desc: 'B → C' } };
         const triHtml = `
             <div class="files-tri">
                 <span class="files-tri-label" id="files-tri-label">Trier</span>
@@ -14634,7 +14685,6 @@ class HarmoHubApp {
                     <button type="button" role="radio" data-tri="nom" aria-checked="${tri.critere === 'nom'}" title="Dossiers et morceaux par ordre alphabétique">Nom</button>
                     <button type="button" role="radio" data-tri="date" aria-checked="${tri.critere === 'date'}" title="Dossiers et morceaux par date de dernière modification">Modifié</button>
                     <button type="button" role="radio" data-tri="tonalite" aria-checked="${tri.critere === 'tonalite'}" title="Morceaux par tonalité (C, C#, D… majeur avant mineur) ; les dossiers restent par ordre alphabétique">Tonalité</button>
-                    <button type="button" role="radio" data-tri="tempo" aria-checked="${tri.critere === 'tempo'}" title="Morceaux par tempo ; les dossiers restent par ordre alphabétique">Tempo</button>
                 </div>
                 <button type="button" id="files-tri-sens" class="btn-sec" data-sens="${tri.sens}" title="Inverser l'ordre : ${SENS[tri.critere][tri.sens === 'asc' ? 'desc' : 'asc']}" aria-label="Ordre : ${SENS[tri.critere][tri.sens]}. Inverser">${SENS[tri.critere][tri.sens]}</button>
                 ${requete ? '' : `<span class="files-tri-espace"></span>
@@ -16069,7 +16119,7 @@ class HarmoHubApp {
             // zoom horizontal de la grille à l'écran au moment de l'export (retour utilisateur : avant,
             // l'échelle du PDF variait ligne par ligne, une ligne plus courte s'étirait pour remplir
             // toute la largeur de la page — désormais elle laisse un blanc à la place).
-            const pdfBeatsPerRow = beatsPerBar * this.pdfMeasuresPerLine;
+            const pdfBeatsPerRow = beatsPerBar * this.pdfMesuresEffectives();
             const { cells, rows, beatsPerRow } = this.layoutProgression(sec.chords, beatsPerBar, false, pdfBeatsPerRow);
             for (let r = 0; r < rows; r++) {
                 const rowCells = cells.filter(c => c.row === r);
@@ -16186,16 +16236,17 @@ class HarmoHubApp {
         // masquées, ou si la grille est vide) — voicingsInner vide, exportPdf n'en fait alors pas de
         // page du tout (ni fusionnée, ni séparée).
         const showPiano = this.showPianoViz(), showGuitar = this.showGuitarViz();
+        const kDiag = (PDF_DIAG_TAILLES.find(t => t.valeur === this.pdfDiagTaille) || PDF_DIAG_TAILLES[1]).k;
         let voicingsInner = '';
         if ((showPiano || showGuitar) && uniqueChords.length) {
             voicingsInner = `<h1 class="print-title">Voicings</h1><div class="print-piano-grid">`;
             uniqueChords.forEach(({ chord, sym }) => {
                 const diagrams = [];
-                if (showPiano) diagrams.push(this.buildPianoDiagramSVG(chord));
+                if (showPiano) diagrams.push(echelleSvg(this.buildPianoDiagramSVG(chord), kDiag));
                 if (showGuitar) {
                     const fingerings = guitarFingeringsForChord(chord);
                     diagrams.push(fingerings.length
-                        ? this.buildGuitarDiagramSVG(fingerings[0], true)
+                        ? echelleSvg(this.buildGuitarDiagramSVG(fingerings[0], true), kDiag)
                         : `<div class="print-guitar-unplayable">Non jouable<br>à la guitare</div>`);
                 }
                 // Voicing (même notation compacte que la grille, voir plus haut) à côté du nom de
@@ -16214,7 +16265,43 @@ class HarmoHubApp {
         // Diagrammes désactivés dans la boîte d'export : on renvoie une page de voicings VIDE, ce qui
         // évite aussi la seconde page du PDF (voir exportPdf, qui ne l'ajoute que si elle a du contenu).
         if (!this.pdfDiagrams) voicingsInner = '';
-        return { gridInner, voicingsInner };
+        return { gridInner, voicingsInner, parolesInner: this.pdfParoles ? this.buildPrintParolesHtml() : '' };
+    }
+
+    // Les paroles du morceau OUVERT, partie par partie, avec leurs accords : lues dans la session enregistrée par la page Paroles (clé par identifiant de morceau),
+    // rattachées aux parties de la grille par leur identité (`sid`, sinon leur rang). Le texte est lu dans un document inerte (DOMParser) : rien n'est chargé ni exécuté.
+    parolesPourPdf() {
+        const id = getCurrentSongId();
+        if (!id || typeof lignesAvecAccords !== 'function') return [];
+        this.appelerParoles('writeSessionNow');   // une frappe de moins de 350 ms n'est pas encore écrite
+        let session = null;
+        try { session = JSON.parse(localStorage.getItem('harmohub_lyrics_v1_id-' + id)); } catch (e) { session = null; }
+        if (!session || !Array.isArray(session.sections)) return [];
+        return loadProgressionSections().map((sec, si) => {
+            const s = (sec.sid && session.sections.find(x => x && x.sid === sec.sid)) || session.sections[si];
+            if (!s || !String(s.lyricsHtml || '').trim()) return null;
+            const racine = new DOMParser().parseFromString(`<div>${s.lyricsHtml}</div>`, 'text/html').body.firstChild;
+            const lignes = lignesAvecAccords(racine, s.placements || [], (p) => (s.chordSymbols && s.chordSymbols[p.chordIndex]) || null);
+            if (!lignes.some(l => l.texte.trim())) return null;
+            return { titre: (sec.title && sec.title.trim()) ? sec.title : `Partie ${si + 1}`, lignes };
+        }).filter(Boolean);
+    }
+
+    // Les paroles pour le PDF : une page (ou plusieurs) À PART après la grille, une ligne d'accords au-dessus de chaque ligne de texte, en chasse fixe pour que les colonnes
+    // tombent sous les bons mots. Les lignes trop longues pour la page sont coupées entre deux mots (voir couperLigneAvecAccords), les accords suivant leur mot.
+    buildPrintParolesHtml() {
+        const parties = this.parolesPourPdf();
+        if (!parties.length) return '';
+        const max = this.pdfOrientation === 'paysage' ? 118 : 80;   // à 15 px en chasse fixe : 9 px par caractère, soit 720 px sur les 786 de la page
+        let html = `<h1 class="print-title">${escapeHtml(this.getCurrentSongName())} — Paroles</h1>`;
+        parties.forEach(({ titre, lignes }) => {
+            html += `<h2 class="print-section-title">${escapeHtml(titre)}</h2>`;
+            lignes.flatMap(l => couperLigneAvecAccords(l, max)).forEach(l => {
+                html += `<div class="print-lyric-bloc">${l.accords.length ? `<div class="print-lyric-accords">${escapeHtml(ligneDAccords(l.accords))}</div>` : ''}`
+                    + `<div class="print-lyric-texte">${l.texte.trim() ? escapeHtml(l.texte) : '&nbsp;'}</div></div>`;
+            });
+        });
+        return html;
     }
 
     // Bouton "📄" en bas à droite du piano : génère directement un fichier .pdf téléchargeable (via
@@ -16240,8 +16327,16 @@ class HarmoHubApp {
         };
         bascule('pdf-opt-voicing', this.showVoicingPdf);
         bascule('pdf-opt-diagrams', this.pdfDiagrams);
+        bascule('pdf-opt-saut', this.pdfSautParPartie);
+        bascule('pdf-opt-paroles', this.pdfParoles);
         const sel = document.getElementById('pdf-opt-measures');
         sel.innerHTML = PDF_MESURES_CHOIX.map(n => `<option value="${n}"${n === this.pdfMeasuresPerLine ? ' selected' : ''}>${n}</option>`).join('');
+        const selLargeur = document.getElementById('pdf-opt-largeur');
+        selLargeur.innerHTML = PDF_LARGEURS.map(l => `<option value="${l.valeur}"${l.valeur === this.pdfLargeur ? ' selected' : ''}>${l.libelle}</option>`).join('');
+        const selDiagTaille = document.getElementById('pdf-opt-diag-taille');
+        selDiagTaille.innerHTML = PDF_DIAG_TAILLES.map(t => `<option value="${t.valeur}"${t.valeur === this.pdfDiagTaille ? ' selected' : ''}>${t.libelle}</option>`).join('');
+        const selDiagLigne = document.getElementById('pdf-opt-diag-ligne');
+        selDiagLigne.innerHTML = PDF_DIAG_PAR_LIGNE_CHOIX.map(n => `<option value="${n}"${n === this.pdfDiagParLigne ? ' selected' : ''}>${n}</option>`).join('');
         const selHauteur = document.getElementById('pdf-opt-hauteur');
         selHauteur.innerHTML = PDF_HAUTEURS.map(h => `<option value="${h.valeur}"${h.valeur === this.pdfHauteur ? ' selected' : ''}>${h.libelle}</option>`).join('');
         const selPages = document.getElementById('pdf-opt-pages');
@@ -16250,6 +16345,33 @@ class HarmoHubApp {
         selOrientation.value = this.pdfOrientation;
         const selTaille = document.getElementById('pdf-opt-taille');
         selTaille.innerHTML = PDF_TAILLES.map(t => `<option value="${t.valeur}"${t.valeur === this.pdfTaille ? ' selected' : ''}>${t.libelle}</option>`).join('');
+        // Les réglages qui n'ont pas d'effet sont grisés au lieu d'être laissés trompeurs : sans diagrammes, leur taille et leur nombre par ligne ne servent à rien ;
+        // avec une largeur de case choisie, « Mesures par ligne » en découle (et affiche la valeur qui en résulte) ; les paroles n'existent que si le morceau en a.
+        const aDesParoles = this.parolesPourPdf().length > 0;
+        const interrupteurParoles = document.getElementById('pdf-opt-paroles');
+        interrupteurParoles.disabled = !aDesParoles;
+        interrupteurParoles.title = aDesParoles ? '' : 'Ce morceau n\'a pas de paroles';
+        if (!aDesParoles) interrupteurParoles.setAttribute('aria-checked', 'false');
+        const majGriseage = () => {
+            const diag = document.getElementById('pdf-opt-diagrams').getAttribute('aria-checked') === 'true';
+            selDiagTaille.disabled = selDiagLigne.disabled = !diag;
+            const paysage = selOrientation.value === 'paysage';
+            const auto = selLargeur.value === 'auto';
+            sel.disabled = !auto;
+            sel.querySelectorAll('option[data-derive]').forEach(o => o.remove());
+            if (auto) { sel.value = mesuresChoisies; return; }
+            // La valeur qui découle de la largeur (7 par ligne en étroite, par exemple) n'est pas forcément dans la liste : on l'y ajoute le temps de l'affichage.
+            const derive = String(this.pdfMesuresEffectives(paysage, selLargeur.value));
+            if (![...sel.options].some(o => o.value === derive)) sel.insertAdjacentHTML('beforeend', `<option value="${derive}" data-derive="1">${derive}</option>`);
+            sel.value = derive;
+        };
+        let mesuresChoisies = sel.value;
+        sel.onchange = () => { mesuresChoisies = sel.value; };
+        const diagBtn = document.getElementById('pdf-opt-diagrams');
+        const clicDiag = diagBtn.onclick;
+        diagBtn.onclick = (e) => { clicDiag(e); majGriseage(); };
+        selLargeur.onchange = selOrientation.onchange = majGriseage;
+        majGriseage();
         modal.hidden = false;
         this.lockBodyScroll();
 
@@ -16260,7 +16382,18 @@ class HarmoHubApp {
             this.setShowVoicingPdf(document.getElementById('pdf-opt-voicing').getAttribute('aria-checked') === 'true');
             this.pdfDiagrams = document.getElementById('pdf-opt-diagrams').getAttribute('aria-checked') === 'true';
             localStorage.setItem(PDF_DIAGRAMS_KEY, this.pdfDiagrams ? '1' : '0');
-            this.setPdfMeasuresPerLine(parseInt(sel.value, 10));
+            // « Mesures par ligne » grisé (une largeur de case est choisie) : sa valeur affichée est celle qui en découle, pas un choix à retenir.
+            if (!sel.disabled) this.setPdfMeasuresPerLine(parseInt(sel.value, 10));
+            this.pdfLargeur = PDF_LARGEURS.some(l => l.valeur === selLargeur.value) ? selLargeur.value : 'auto';
+            localStorage.setItem(PDF_LARGEUR_KEY, this.pdfLargeur);
+            this.pdfDiagTaille = selDiagTaille.value;
+            localStorage.setItem(PDF_DIAG_TAILLE_KEY, this.pdfDiagTaille);
+            this.pdfDiagParLigne = parseInt(selDiagLigne.value, 10) || 3;
+            localStorage.setItem(PDF_DIAG_PAR_LIGNE_KEY, String(this.pdfDiagParLigne));
+            this.pdfSautParPartie = document.getElementById('pdf-opt-saut').getAttribute('aria-checked') === 'true';
+            localStorage.setItem(PDF_SAUT_KEY, this.pdfSautParPartie ? '1' : '0');
+            this.pdfParoles = document.getElementById('pdf-opt-paroles').getAttribute('aria-checked') === 'true';
+            localStorage.setItem(PDF_PAROLES_KEY, this.pdfParoles ? '1' : '0');
             this.pdfHauteur = selHauteur.value;
             localStorage.setItem(PDF_HAUTEUR_KEY, this.pdfHauteur);
             this.pdfPages = selPages.value === 'reduire' ? 'reduire' : 'couper';
@@ -16318,7 +16451,7 @@ class HarmoHubApp {
 
         const host = document.getElementById('print-export');
         if (!host) return;
-        const { gridInner, voicingsInner } = this.buildPrintExportHtml();
+        const { gridInner, voicingsInner, parolesInner } = this.buildPrintExportHtml();
 
         // Le bouton désactivé pendant la génération est désormais celui du menu Fichier, seul
         // point d'entrée : sans ça on pouvait relancer un second export par-dessus le premier.
@@ -16338,7 +16471,7 @@ class HarmoHubApp {
         const paysage = this.pdfOrientation === 'paysage';
         const renderWidthPx = paysage ? 1123 : 794;   // A4 à 96 dpi : 794 × 1123 px (portrait), 1123 × 794 px (paysage)
         const tailleK = (PDF_TAILLES.find(t => t.valeur === this.pdfTaille) || PDF_TAILLES[0]).k;
-        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:${renderWidthPx}px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px; --pdf-sym-k:${tailleK};`;
+        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:${renderWidthPx}px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px; --pdf-sym-k:${tailleK}; --pdf-diag-cols:${this.pdfDiagParLigne};`;
 
         try {
             // A4, mêmes marges que le placement final ci-dessous (voir pdf.addImage) : sert ICI à
@@ -16354,29 +16487,78 @@ class HarmoHubApp {
                 + (voicingsInner ? `<div class="print-page" id="__pdf_measure_voicings">${voicingsInner}</div>` : '');
             const gridHeight = document.getElementById('__pdf_measure_grid').getBoundingClientRect().height;
             const voicingsHeight = voicingsInner ? document.getElementById('__pdf_measure_voicings').getBoundingClientRect().height : 0;
-            const fitsTogether = voicingsInner && (gridHeight + voicingsHeight) <= onePageHeightPx;
+            // Grille et diagrammes sur UNE page quand ils y tiennent ensemble — sauf avec « Une page par partie » : chaque partie a alors sa page, les diagrammes aussi.
+            const fitsTogether = voicingsInner && !this.pdfSautParPartie && (gridHeight + voicingsHeight) <= onePageHeightPx;
 
             if (!voicingsInner) {
                 host.innerHTML = `<div class="print-page">${gridInner}</div>`;
             } else if (fitsTogether) {
                 host.innerHTML = `<div class="print-page">${gridInner}${voicingsInner}</div>`;
             } else {
-                host.innerHTML = `<div class="print-page">${gridInner}</div><div class="print-page">${voicingsInner}</div>`;
+                host.innerHTML = `<div class="print-page">${gridInner}</div><div class="print-page" data-pdf="diagrammes">${voicingsInner}</div>`;
+            }
+            if (parolesInner) host.insertAdjacentHTML('beforeend', `<div class="print-page" data-pdf="paroles">${parolesInner}</div>`);
+            const nouvellePage = (enfants, pdf) => {
+                const d = document.createElement('div');
+                d.className = 'print-page';
+                if (pdf) d.dataset.pdf = pdf;
+                enfants.forEach(n => d.appendChild(n));
+                return d;
+            };
+
+            // « Une page par partie » : la grille se coupe avant chaque titre de partie (la première page garde le titre du morceau et sa première partie).
+            if (this.pdfSautParPartie) {
+                const premiere = host.querySelector('.print-page');
+                const groupes = [];
+                let courant = [];
+                [...premiere.children].forEach(el => {
+                    if (el.matches('.print-section-title') && courant.some(x => x.matches('.print-section-title'))) { groupes.push(courant); courant = []; }
+                    courant.push(el);
+                });
+                groupes.push(courant);
+                if (groupes.length > 1) premiere.replaceWith(...groupes.map(g => nouvellePage(g)));
             }
 
-            // Morceau trop long pour une page : on le COUPE à taille constante plutôt que de le réduire (EX-03 : 60 accords à 2 par ligne tombaient à 37 %, illisible).
-            // Le choix « Tout sur une page » garde l'ancien comportement (réduction, ci-dessous au placement).
-            if (this.pdfPages !== 'reduire' && gridHeight > onePageHeightPx) {
-                const premiere = host.querySelector('.print-page');
-                const groupes = this.decouperPageImprimee(premiere, onePageHeightPx);
-                if (groupes.length > 1) {
-                    premiere.replaceWith(...groupes.map(g => {
-                        const d = document.createElement('div');
-                        d.className = 'print-page';
-                        g.forEach(n => d.appendChild(n));
-                        return d;
-                    }));
-                }
+            // Page trop longue : on la COUPE à taille constante plutôt que de la réduire (EX-03 : 60 accords à 2 par ligne tombaient à 37 %, illisible). Les paroles se
+            // coupent toujours (réduites, elles ne se liraient plus) ; le choix « Tout sur une page » garde la réduction pour la grille (ci-dessous au placement).
+            [...host.querySelectorAll('.print-page')].forEach(page => {
+                const genre = page.dataset.pdf;
+                if (genre === 'diagrammes') return;
+                if (genre !== 'paroles' && this.pdfPages === 'reduire') return;
+                if (page.getBoundingClientRect().height <= onePageHeightPx) return;
+                const groupes = this.decouperPageImprimee(page, onePageHeightPx);
+                if (groupes.length > 1) page.replaceWith(...groupes.map(g => nouvellePage(g, genre)));
+            });
+            // Les diagrammes, eux, se répartissent par lots d'accords : une page de plus quand ils (plus grands, ou moins par ligne) ne tiennent plus sur une.
+            const pageDiag = host.querySelector('.print-page[data-pdf="diagrammes"]');
+            if (pageDiag && pageDiag.getBoundingClientRect().height > onePageHeightPx) {
+                const grille = pageDiag.querySelector('.print-piano-grid');
+                const items = [...grille.children];
+                const lots = [];
+                let lot = [];
+                const pageEssai = nouvellePage([]);
+                pageEssai.style.cssText = 'position:absolute; visibility:hidden; left:0; top:0; width:100%;';
+                pageEssai.innerHTML = '<div class="print-piano-grid"></div>';
+                host.appendChild(pageEssai);
+                const grilleEssai = pageEssai.firstChild;
+                const entete = pageDiag.querySelector('.print-title');
+                const hautEntete = entete ? entete.getBoundingClientRect().height + 16 : 0;
+                items.forEach(it => {
+                    grilleEssai.appendChild(it);
+                    const trop = lot.length && grilleEssai.getBoundingClientRect().height + (lots.length ? 0 : hautEntete) > onePageHeightPx;
+                    if (trop) { lots.push(lot); lot = []; grilleEssai.innerHTML = ''; grilleEssai.appendChild(it); }
+                    lot.push(it);
+                });
+                if (lot.length) lots.push(lot);
+                pageEssai.remove();
+                const pagesDiag = lots.map((l, i) => {
+                    const g = document.createElement('div');
+                    g.className = 'print-piano-grid';
+                    l.forEach(n => g.appendChild(n));
+                    const enfants = i === 0 && entete ? [entete, g] : [g];
+                    return nouvellePage(enfants, 'diagrammes');
+                });
+                if (pagesDiag.length > 1) pageDiag.replaceWith(...pagesDiag);
             }
 
             const pages = host.querySelectorAll('.print-page');
@@ -16433,12 +16615,15 @@ class HarmoHubApp {
     buildMidiFile(sectionsOverride) {
         const bpm = parseInt(document.getElementById('bpm').value) || 120;
         const [numerator, denominator] = (document.getElementById('time-sig').value || '4/4').split('/').map(Number);
-        const ticksPerStep = MIDI_PPQ / SEQ_STEPS_PER_BEAT;
+        // Mesure en huitièmes : un temps de l'appli = une croche, le tempo du fichier est celui de la noire (voir signatureEnHuitiemes).
+        const croche = signatureEnHuitiemes(numerator, denominator);
+        const ticksPerBeat = croche ? MIDI_PPQ / 2 : MIDI_PPQ;
+        const ticksPerStep = ticksPerBeat / SEQ_STEPS_PER_BEAT;
         const grooveRatio = this.grooveRatio(); // voir GROOVE_RATIOS/grooveStepOffset
 
         const meta = new MidiTrackBuilder();
         meta.push(0, midiTextEvent(0x03, this.getCurrentSongName()));
-        meta.push(0, midiTempoEvent(bpm));
+        meta.push(0, midiTempoEvent(croche ? bpm / 2 : bpm));
         meta.push(0, midiTimeSigEvent(numerator, denominator));
 
         // Une piste par instrument utilisé (créée à la demande, sur son propre canal) : dans le DAW,
@@ -16503,7 +16688,7 @@ class HarmoHubApp {
                         builder.push(startTick + durTicks, [0x80 | channel, pitch, 0]);
                     }
                 }
-                tick += beats * MIDI_PPQ;
+                tick += beats * ticksPerBeat;
             });
         });
 

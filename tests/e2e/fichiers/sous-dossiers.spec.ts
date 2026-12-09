@@ -1,4 +1,4 @@
-// MODULE « fichiers » — SOUS-DOSSIERS, lignes plus riches et tri par tonalité / tempo dans « Mes morceaux » (retour de l'utilisateur du 03/12 : « si je commence à avoir beaucoup
+// MODULE « fichiers » — SOUS-DOSSIERS, lignes plus riches et tri par tonalité dans « Mes morceaux » (retour de l'utilisateur du 03/12 : « si je commence à avoir beaucoup
 // de morceaux, il faudra que je trie ; aujourd'hui c'est peu lisible et tout gérer par les petits boutons à droite est un peu long »).
 // Un sous-dossier est un dossier dont le nom est un chemin « Rock/Années 80 » : rien ne change dans ce qui est enregistré, seul l'affichage en fait un arbre.
 import { test, expect } from '../support/fixtures';
@@ -194,23 +194,17 @@ test.describe('Tri de « Mes morceaux » par tonalité et par tempo @fichiers', 
     expect(await ordre(page)).toEqual(['Écho', 'Aube', 'Brume', 'Cime', 'Dune']);
   });
 
-  test('Tempo : lents d\'abord, puis rapides d\'abord ; sans tempo en dernier ; le choix est retenu @critique @ordinateur', async ({ ouvrirAppli }) => {
-    const page = await ouvrirAppli({ reglages: MORCEAUX });
+  test('plus de tri par tempo (retour du 09/12) ; un tri « tempo » retenu avant retombe sur Modifié, récents d\'abord @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: { ...MORCEAUX, harmohub_tri_fichiers: JSON.stringify({ critere: 'tempo', sens: 'asc' }) } });
     await ouvrirMesMorceaux(page);
-    await segment(page, 'Tempo').click();
-    expect(await ordre(page)).toEqual(['Brume', 'Cime', 'Écho', 'Aube', 'Dune']);   // à tempo égal (Cime, Écho) : par nom
-    await expect(fenetreMorceaux(page).locator('#files-tri-sens')).toHaveText('Lents d\'abord');
-    await fenetreMorceaux(page).locator('#files-tri-sens').click();
-    expect(await ordre(page)).toEqual(['Aube', 'Cime', 'Écho', 'Brume', 'Dune']);
-    await page.reload();
-    await ouvrirMesMorceaux(page);
-    await expect(segment(page, 'Tempo')).toHaveAttribute('aria-checked', 'true');
-    await expect(fenetreMorceaux(page).locator('#files-tri-sens')).toHaveText('Rapides d\'abord');
+    await expect(segment(page, 'Tempo')).toHaveCount(0);
+    await expect(segment(page, 'Modifié')).toHaveAttribute('aria-checked', 'true');
+    await expect(fenetreMorceaux(page).locator('#files-tri-sens')).toHaveText('Récents d\'abord');
   });
 
-  test('téléphone : les quatre critères de tri sont atteignables au doigt @mobile', async ({ ouvrirAppli }) => {
+  test('téléphone : les trois critères de tri sont atteignables au doigt @mobile', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: MORCEAUX });
     await ouvrirMesMorceaux(page);
-    for (const nom of ['Nom', 'Modifié', 'Tonalité', 'Tempo']) await expect(segment(page, nom)).toBeVisible();
+    for (const nom of ['Nom', 'Modifié', 'Tonalité']) await expect(segment(page, nom)).toBeVisible();
   });
 });
