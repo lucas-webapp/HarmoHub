@@ -239,3 +239,17 @@ export function reglagesMorceauVide(nom = 'Vide'): Record<string, string> {
   const sections = [{ title: 'Couplet', chords: [] }];
   return { harmohubSongs: JSON.stringify([{ id: 'e2e-1', name: nom, savedAt: Date.now(), sections }]), harmohubCurrentSongId: 'e2e-1', myProgression: JSON.stringify({ sections }) };
 }
+
+// ---------- Fenêtre « Exporter en PDF » (22/12) : les réglages sont rangés en onglets par rubrique ----------
+// Chaque réglage vit dans un onglet (Grille, Diagrammes, Paroles, Page) ; seul le panneau de l'onglet actif est visible. Les bancs cliquent donc l'onglet avant de toucher un réglage,
+// comme l'utilisateur.
+const ONGLET_DU_REGLAGE: Record<string, string> = {
+  'Largeur des cases': 'Grille', 'Mesures par ligne': 'Grille', 'Hauteur des cases': 'Grille', 'Taille des accords': 'Grille',
+  'Instruments': 'Diagrammes', 'Taille des diagrammes': 'Diagrammes', 'Diagrammes par ligne': 'Diagrammes',
+  'Taille du texte': 'Paroles', 'Page': 'Page', 'Morceau long': 'Page',
+  'Une page par partie sur le PDF': 'Page', 'Position d\'accord sur le PDF': 'Grille',
+};
+export async function ouvrirOngletPdf(page: Page, reglageOuOnglet: string) {
+  const nom = ONGLET_DU_REGLAGE[reglageOuOnglet] ?? reglageOuOnglet;
+  await page.getByRole('dialog', { name: 'Exporter en PDF' }).getByRole('tab', { name: nom, exact: true }).click();
+}

@@ -3005,8 +3005,8 @@ const PDF_MESURES_CHOIX = [1, 2, 3, 4, 5, 6, 8, 12, 16];
 // ligne en découle (la page entière est toujours remplie, donc une case est au moins aussi large que demandé). « Selon les mesures par ligne » garde le comportement d'avant.
 const PDF_LARGEUR_KEY = 'harmohubPdfLargeur';
 const PDF_LARGEURS = [
-    { valeur: 'auto', libelle: 'Selon les mesures par ligne', mm: 0 },
-    { valeur: 'etroite', libelle: 'Étroite (25 mm par mesure)', mm: 25 },
+    { valeur: 'auto', libelle: 'Adapter', mm: 0, titre: 'Suit le nombre de mesures par ligne' },
+    { valeur: 'etroite', libelle: 'Étroite (25 mm)', mm: 25 },
     { valeur: 'moyenne', libelle: 'Moyenne (35 mm)', mm: 35 },
     { valeur: 'large', libelle: 'Large (50 mm)', mm: 50 },
     { valeur: 'tres-large', libelle: 'Très large (70 mm)', mm: 70 },
@@ -3028,6 +3028,24 @@ function echelleSvg(svg, k) {
 }
 const PDF_SAUT_KEY = 'harmohubPdfSautParPartie';
 const PDF_PAROLES_KEY = 'harmohubPdfParoles';
+// 22/12 : la fenêtre d'export est rangée par RUBRIQUE (Grille / Diagrammes / Paroles / Page) : « des onglets qui apparaissent en cochant / décochant ce que je veux imprimer ».
+// Il faut donc pouvoir décocher la grille aussi (elle seule n'avait pas d'interrupteur), et régler la taille du texte des paroles.
+const PDF_MM_PX = 96 / 25.4;   // un millimètre en pixels CSS (aperçu du PDF)
+// Instruments des diagrammes du PDF (22/12) : « me laisser le choix d'afficher piano, guitare ou les deux dans les paramètres PDF ». Sans choix enregistré, on part de ce que
+// montre l'écran (piano seul par défaut), comme avant ce réglage.
+const PDF_INSTRUMENTS_KEY = 'harmohubPdfInstruments';
+const PDF_INSTRUMENTS = [
+    { valeur: 'piano', libelle: 'Piano' },
+    { valeur: 'guitare', libelle: 'Guitare' },
+    { valeur: 'les-deux', libelle: 'Piano et guitare' },
+];
+const PDF_GRILLE_KEY = 'harmohubPdfGrille';
+const PDF_PAROLES_TAILLE_KEY = 'harmohubPdfParolesTaille';
+const PDF_PAROLES_TAILLES = [
+    { valeur: 'petit', libelle: 'Petit', px: 13 },
+    { valeur: 'normal', libelle: 'Normal', px: 15 },
+    { valeur: 'grand', libelle: 'Grand', px: 18 },
+];
 const PDF_HAUTEURS = [
     { valeur: 'compact', libelle: 'Compacte', px: 28 },
     { valeur: 'normal', libelle: 'Normale', px: 40 },
@@ -4154,6 +4172,11 @@ class HarmoHubApp {
         { const t = localStorage.getItem(PDF_DIAG_TAILLE_KEY); this.pdfDiagTaille = PDF_DIAG_TAILLES.some(x => x.valeur === t) ? t : 'normaux'; }
         this.pdfSautParPartie = localStorage.getItem(PDF_SAUT_KEY) === '1';
         this.pdfParoles = localStorage.getItem(PDF_PAROLES_KEY) === '1';
+        { const t = localStorage.getItem(PDF_INSTRUMENTS_KEY);
+          this.pdfInstruments = PDF_INSTRUMENTS.some(x => x.valeur === t) ? t
+              : (localStorage.getItem('harmohubShowGuitar') === '1' ? (localStorage.getItem('harmohubShowPiano') === '0' ? 'guitare' : 'les-deux') : 'piano'); }
+        this.pdfGrille = localStorage.getItem(PDF_GRILLE_KEY) !== '0';   // cochée par défaut, comme avant ce réglage
+        { const t = localStorage.getItem(PDF_PAROLES_TAILLE_KEY); this.pdfParolesTaille = PDF_PAROLES_TAILLES.some(x => x.valeur === t) ? t : 'normal'; }
 
         // Mesures par ligne dans le PDF exporté (voir PDF_MEASURES_PER_LINE_KEY ci-dessus) — 4 par
         // défaut, comme demandé.
@@ -16259,7 +16282,7 @@ class HarmoHubApp {
         // Piano et/ou guitare selon les bascules de la vue live (aucun bloc voicings si les deux sont
         // masquées, ou si la grille est vide) — voicingsInner vide, exportPdf n'en fait alors pas de
         // page du tout (ni fusionnée, ni séparée).
-        const showPiano = this.showPianoViz(), showGuitar = this.showGuitarViz();
+        const showPiano = this.pdfInstruments !== 'guitare', showGuitar = this.pdfInstruments !== 'piano';   // le choix de la fenêtre d'export, plus l'écran (22/12)
         const kDiag = (PDF_DIAG_TAILLES.find(t => t.valeur === this.pdfDiagTaille) || PDF_DIAG_TAILLES[1]).k;
         let voicingsInner = '';
         if ((showPiano || showGuitar) && uniqueChords.length) {
@@ -16269,8 +16292,11 @@ class HarmoHubApp {
                 if (showPiano) diagrams.push(echelleSvg(this.buildPianoDiagramSVG(chord), kDiag));
                 if (showGuitar) {
                     const fingerings = guitarFingeringsForChord(chord);
+                    // « Si je n'ai pas choisi moi-même les accords guitare, je veux que tu le précises (accords guitare par défaut) » : un doigté verrouillé au cadenas ou pris dans
+                    // Mes doigtés est celui de l'utilisateur ; tout autre est celui que l'appli propose d'office.
+                    const choisi = !!(chord.guitarLock || (fingerings[0] && fingerings[0].mesDoigtesId));
                     diagrams.push(fingerings.length
-                        ? echelleSvg(this.buildGuitarDiagramSVG(fingerings[0], true), kDiag)
+                        ? `<div class="print-guitar-bloc">${echelleSvg(this.buildGuitarDiagramSVG(fingerings[0], true), kDiag)}<div class="print-guitar-origine">${choisi ? 'Mon doigté' : 'Doigté par défaut'}</div></div>`
                         : `<div class="print-guitar-unplayable">Non jouable<br>à la guitare</div>`);
                 }
                 // Voicing (même notation compacte que la grille, voir plus haut) à côté du nom de
@@ -16289,6 +16315,8 @@ class HarmoHubApp {
         // Diagrammes désactivés dans la boîte d'export : on renvoie une page de voicings VIDE, ce qui
         // évite aussi la seconde page du PDF (voir exportPdf, qui ne l'ajoute que si elle a du contenu).
         if (!this.pdfDiagrams) voicingsInner = '';
+        // Rubrique « Grille » décochée dans la fenêtre d'export (22/12) : les diagrammes et les paroles se calculaient plus haut à partir de la grille, on ne retire que ce qui s'imprime.
+        if (!this.pdfGrille) gridInner = '';
         return { gridInner, voicingsInner, parolesInner: this.pdfParoles ? this.buildPrintParolesHtml() : '' };
     }
 
@@ -16316,7 +16344,9 @@ class HarmoHubApp {
     buildPrintParolesHtml() {
         const parties = this.parolesPourPdf();
         if (!parties.length) return '';
-        const max = this.pdfOrientation === 'paysage' ? 118 : 80;   // à 15 px en chasse fixe : 9 px par caractère, soit 720 px sur les 786 de la page
+        // À 15 px en chasse fixe : 9 px par caractère, soit 720 px sur les 786 de la page ; la longueur maximale suit la taille du texte choisie (`--pdf-lyric-px`).
+        const pxParoles = (PDF_PAROLES_TAILLES.find(t => t.valeur === this.pdfParolesTaille) || PDF_PAROLES_TAILLES[1]).px;
+        const max = Math.round((this.pdfOrientation === 'paysage' ? 118 : 80) * 15 / pxParoles);
         let html = `<h1 class="print-title">${escapeHtml(this.getCurrentSongName())} — Paroles</h1>`;
         parties.forEach(({ titre, lignes }) => {
             html += `<h2 class="print-section-title">${escapeHtml(titre)}</h2>`;
@@ -16344,91 +16374,257 @@ class HarmoHubApp {
     async openPdfExportDialog() {
         const modal = document.getElementById('pdf-export-modal');
         if (!modal) return this.exportPdf();
+        const GRILLES = ['pdf-opt-grille', 'pdf-opt-diagrams', 'pdf-opt-paroles'];   // les trois rubriques à cocher
+        const ONGLETS = { grille: 'pdf-tab-grille', diagrammes: 'pdf-tab-diagrammes', paroles: 'pdf-tab-paroles', page: 'pdf-tab-page' };
+        const coche = (id) => document.getElementById(id).getAttribute('aria-checked') === 'true';
+        let planifie = 0;
+        const planifier = () => { if (!planifie) planifie = requestAnimationFrame(() => { planifie = 0; majTout(); }); };
         const bascule = (id, valeur) => {
             const b = document.getElementById(id);
             b.setAttribute('aria-checked', String(valeur));
-            b.onclick = () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
+            b.onclick = () => { if (b.disabled) return; b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); planifier(); };
         };
+        // Instantané des réglages : l'aperçu les applique EN MÉMOIRE à chaque changement, « Annuler » les remet ; seul « Exporter » les enregistre.
+        const avant = this.etatPdf();
+        const aDesParoles = this.parolesPourPdf().length > 0;
         bascule('pdf-opt-voicing', this.showVoicingPdf);
+        bascule('pdf-opt-grille', this.pdfGrille);
         bascule('pdf-opt-diagrams', this.pdfDiagrams);
         bascule('pdf-opt-saut', this.pdfSautParPartie);
-        bascule('pdf-opt-paroles', this.pdfParoles);
-        const sel = document.getElementById('pdf-opt-measures');
-        sel.innerHTML = PDF_MESURES_CHOIX.map(n => `<option value="${n}"${n === this.pdfMeasuresPerLine ? ' selected' : ''}>${n}</option>`).join('');
-        const selLargeur = document.getElementById('pdf-opt-largeur');
-        selLargeur.innerHTML = PDF_LARGEURS.map(l => `<option value="${l.valeur}"${l.valeur === this.pdfLargeur ? ' selected' : ''}>${l.libelle}</option>`).join('');
-        const selDiagTaille = document.getElementById('pdf-opt-diag-taille');
-        selDiagTaille.innerHTML = PDF_DIAG_TAILLES.map(t => `<option value="${t.valeur}"${t.valeur === this.pdfDiagTaille ? ' selected' : ''}>${t.libelle}</option>`).join('');
-        const selDiagLigne = document.getElementById('pdf-opt-diag-ligne');
-        selDiagLigne.innerHTML = PDF_DIAG_PAR_LIGNE_CHOIX.map(n => `<option value="${n}"${n === this.pdfDiagParLigne ? ' selected' : ''}>${n}</option>`).join('');
-        const selHauteur = document.getElementById('pdf-opt-hauteur');
-        selHauteur.innerHTML = PDF_HAUTEURS.map(h => `<option value="${h.valeur}"${h.valeur === this.pdfHauteur ? ' selected' : ''}>${h.libelle}</option>`).join('');
+        bascule('pdf-opt-paroles', this.pdfParoles && aDesParoles);
+        // Au moins une rubrique reste cochée : sans cela il n'y aurait rien à exporter.
+        if (!GRILLES.some(coche)) document.getElementById('pdf-opt-grille').setAttribute('aria-checked', 'true');
+        const liste = (id, items, courant, option) => {
+            const el = document.getElementById(id);
+            el.innerHTML = items.map(x => option(x, courant)).join('');
+            return el;
+        };
+        const sel = liste('pdf-opt-measures', PDF_MESURES_CHOIX, this.pdfMeasuresPerLine, (n, c) => `<option value="${n}"${n === c ? ' selected' : ''}>${n}</option>`);
+        const selLargeur = liste('pdf-opt-largeur', PDF_LARGEURS, this.pdfLargeur, (l, c) => `<option value="${l.valeur}"${l.titre ? ` title="${l.titre}"` : ''}${l.valeur === c ? ' selected' : ''}>${l.libelle}</option>`);
+        const selInstruments = liste('pdf-opt-diag-instruments', PDF_INSTRUMENTS, this.pdfInstruments, (t, c) => `<option value="${t.valeur}"${t.valeur === c ? ' selected' : ''}>${t.libelle}</option>`);
+        const selDiagTaille = liste('pdf-opt-diag-taille', PDF_DIAG_TAILLES, this.pdfDiagTaille, (t, c) => `<option value="${t.valeur}"${t.valeur === c ? ' selected' : ''}>${t.libelle}</option>`);
+        const selDiagLigne = liste('pdf-opt-diag-ligne', PDF_DIAG_PAR_LIGNE_CHOIX, this.pdfDiagParLigne, (n, c) => `<option value="${n}"${n === c ? ' selected' : ''}>${n}</option>`);
+        const selHauteur = liste('pdf-opt-hauteur', PDF_HAUTEURS, this.pdfHauteur, (h, c) => `<option value="${h.valeur}"${h.valeur === c ? ' selected' : ''}>${h.libelle}</option>`);
+        const selTaille = liste('pdf-opt-taille', PDF_TAILLES, this.pdfTaille, (t, c) => `<option value="${t.valeur}"${t.valeur === c ? ' selected' : ''}>${t.libelle}</option>`);
+        const selParoles = liste('pdf-opt-paroles-taille', PDF_PAROLES_TAILLES, this.pdfParolesTaille, (t, c) => `<option value="${t.valeur}"${t.valeur === c ? ' selected' : ''}>${t.libelle}</option>`);
         const selPages = document.getElementById('pdf-opt-pages');
         selPages.value = this.pdfPages;
         const selOrientation = document.getElementById('pdf-opt-orientation');
         selOrientation.value = this.pdfOrientation;
-        const selTaille = document.getElementById('pdf-opt-taille');
-        selTaille.innerHTML = PDF_TAILLES.map(t => `<option value="${t.valeur}"${t.valeur === this.pdfTaille ? ' selected' : ''}>${t.libelle}</option>`).join('');
-        // Les réglages qui n'ont pas d'effet sont grisés au lieu d'être laissés trompeurs : sans diagrammes, leur taille et leur nombre par ligne ne servent à rien ;
-        // avec une largeur de case choisie, « Mesures par ligne » en découle (et affiche la valeur qui en résulte) ; les paroles n'existent que si le morceau en a.
-        const aDesParoles = this.parolesPourPdf().length > 0;
-        const interrupteurParoles = document.getElementById('pdf-opt-paroles');
-        interrupteurParoles.disabled = !aDesParoles;
-        interrupteurParoles.title = aDesParoles ? '' : 'Ce morceau n\'a pas de paroles';
-        if (!aDesParoles) interrupteurParoles.setAttribute('aria-checked', 'false');
-        const majGriseage = () => {
-            const diag = document.getElementById('pdf-opt-diagrams').getAttribute('aria-checked') === 'true';
-            selDiagTaille.disabled = selDiagLigne.disabled = !diag;
-            const paysage = selOrientation.value === 'paysage';
-            const auto = selLargeur.value === 'auto';
-            sel.disabled = !auto;
-            sel.querySelectorAll('option[data-derive]').forEach(o => o.remove());
-            if (auto) { sel.value = mesuresChoisies; return; }
-            // La valeur qui découle de la largeur (7 par ligne en étroite, par exemple) n'est pas forcément dans la liste : on l'y ajoute le temps de l'affichage.
-            const derive = String(this.pdfMesuresEffectives(paysage, selLargeur.value));
-            if (![...sel.options].some(o => o.value === derive)) sel.insertAdjacentHTML('beforeend', `<option value="${derive}" data-derive="1">${derive}</option>`);
-            sel.value = derive;
-        };
+        selLargeur.title = (PDF_LARGEURS.find(l => l.valeur === selLargeur.value) || {}).titre || '';
+
+        // Les valeurs de la fenêtre passent dans `this.pdf*` (en mémoire seulement) : c'est ce que lisent la composition et l'aperçu.
         let mesuresChoisies = sel.value;
         sel.onchange = () => { mesuresChoisies = sel.value; };
-        const diagBtn = document.getElementById('pdf-opt-diagrams');
-        const clicDiag = diagBtn.onclick;
-        diagBtn.onclick = (e) => { clicDiag(e); majGriseage(); };
-        selLargeur.onchange = selOrientation.onchange = majGriseage;
-        majGriseage();
+        const lire = () => {
+            this.showVoicingPdf = coche('pdf-opt-voicing');
+            this.pdfGrille = coche('pdf-opt-grille');
+            this.pdfDiagrams = coche('pdf-opt-diagrams');
+            this.pdfParoles = coche('pdf-opt-paroles') && aDesParoles;
+            this.pdfSautParPartie = coche('pdf-opt-saut');
+            // « Mesures par ligne » grisé (une largeur de case est choisie) : sa valeur affichée est celle qui en découle, pas un choix à retenir.
+            if (!sel.disabled) this.pdfMeasuresPerLine = parseInt(sel.value, 10) || this.pdfMeasuresPerLine;
+            this.pdfLargeur = PDF_LARGEURS.some(l => l.valeur === selLargeur.value) ? selLargeur.value : 'auto';
+            this.pdfInstruments = PDF_INSTRUMENTS.some(t => t.valeur === selInstruments.value) ? selInstruments.value : 'piano';
+            this.pdfDiagTaille = selDiagTaille.value;
+            this.pdfDiagParLigne = parseInt(selDiagLigne.value, 10) || 3;
+            this.pdfHauteur = selHauteur.value;
+            this.pdfPages = selPages.value === 'reduire' ? 'reduire' : 'couper';
+            this.pdfOrientation = selOrientation.value === 'paysage' ? 'paysage' : 'portrait';
+            this.pdfTaille = selTaille.value;
+            this.pdfParolesTaille = selParoles.value;
+        };
+
+        // Rubriques : un onglet par rubrique cochée (plus « Page », toujours là). Si l'onglet actif disparaît, on retombe sur le premier qui reste.
+        const choisirOnglet = (nom) => {
+            this._pdfOnglet = nom;
+            Object.entries(ONGLETS).forEach(([n, id]) => {
+                const actif = n === nom;
+                const b = document.getElementById(id);
+                b.setAttribute('aria-selected', String(actif));
+                b.tabIndex = actif ? 0 : -1;
+                document.getElementById('pdf-pan-' + n).hidden = !actif;
+            });
+        };
+        const majOnglets = () => {
+            const visible = { grille: this.pdfGrille, diagrammes: this.pdfDiagrams, paroles: this.pdfParoles && aDesParoles, page: true };
+            Object.entries(ONGLETS).forEach(([n, id]) => { document.getElementById(id).hidden = !visible[n]; });
+            if (!visible[this._pdfOnglet]) this._pdfOnglet = 'grille';
+            if (!visible[this._pdfOnglet]) this._pdfOnglet = Object.keys(visible).find(n => visible[n]) || 'page';
+            choisirOnglet(this._pdfOnglet);
+        };
+        Object.entries(ONGLETS).forEach(([n, id]) => {
+            const b = document.getElementById(id);
+            b.onclick = () => choisirOnglet(n);
+            b.onkeydown = (e) => {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                const vus = Object.entries(ONGLETS).filter(([, i]) => !document.getElementById(i).hidden);
+                const k = vus.findIndex(([nom]) => nom === n);
+                const suivant = vus[(k + (e.key === 'ArrowRight' ? 1 : vus.length - 1)) % vus.length];
+                choisirOnglet(suivant[0]);
+                document.getElementById(suivant[1]).focus();
+                e.preventDefault();
+            };
+        });
+
+        const majGriseage = () => {
+            // Réglages sans effet : grisés plutôt que laissés trompeurs (sans diagrammes, leur taille ne sert à rien ; avec une largeur choisie, « Mesures par ligne » en découle).
+            selInstruments.disabled = selDiagTaille.disabled = selDiagLigne.disabled = !this.pdfDiagrams;
+            selParoles.disabled = !this.pdfParoles;
+            const paysage = selOrientation.value === 'paysage';
+            const auto = selLargeur.value === 'auto';
+            selLargeur.title = (PDF_LARGEURS.find(l => l.valeur === selLargeur.value) || {}).titre || '';
+            sel.disabled = !auto;
+            sel.querySelectorAll('option[data-derive]').forEach(o => o.remove());
+            if (auto) { sel.value = mesuresChoisies; }
+            else {
+                // La valeur qui découle de la largeur (7 par ligne en étroite, par exemple) n'est pas forcément dans la liste : on l'y ajoute le temps de l'affichage.
+                const derive = String(this.pdfMesuresEffectives(paysage, selLargeur.value));
+                if (![...sel.options].some(o => o.value === derive)) sel.insertAdjacentHTML('beforeend', `<option value="${derive}" data-derive="1">${derive}</option>`);
+                sel.value = derive;
+            }
+            // La dernière rubrique cochée ne se décoche pas ; « Paroles » est grisé quand le morceau n'en a pas.
+            const cochees = GRILLES.filter(coche);
+            GRILLES.forEach(id => {
+                const b = document.getElementById(id);
+                const sansParoles = id === 'pdf-opt-paroles' && !aDesParoles;
+                b.disabled = sansParoles || (cochees.length === 1 && cochees[0] === id);
+                b.title = sansParoles ? 'Ce morceau n\'a pas de paroles' : (b.disabled ? 'Au moins une rubrique doit rester cochée' : '');
+            });
+        };
+        const majTout = () => {
+            lire();
+            majGriseage();
+            lire();   // le grisage peut avoir corrigé « Mesures par ligne »
+            majOnglets();
+            this.dessinerApercuPdf();
+        };
+        modal.onchange = planifier;
         modal.hidden = false;
         this.lockBodyScroll();
+        majTout();
 
-        const fermer = () => { modal.hidden = true; this.unlockBodyScroll(); this._pdfDialogCancel = null; };
-        this._pdfDialogCancel = fermer;
-        document.getElementById('pdf-export-cancel').onclick = fermer;
+        const fermer = () => {
+            modal.hidden = true; this.unlockBodyScroll(); this._pdfDialogCancel = null;
+            if (planifie) { cancelAnimationFrame(planifie); planifie = 0; }
+            document.removeEventListener('keydown', surEchap, true);
+            modal.onchange = null;
+            this.fermerApercuPdf();
+        };
+        const annuler = () => { this.restaurerEtatPdf(avant); fermer(); };
+        const surEchap = (e) => { if (e.key === 'Escape' && !modal.hidden) { e.preventDefault(); e.stopPropagation(); annuler(); } };
+        document.addEventListener('keydown', surEchap, true);
+        this._pdfDialogCancel = annuler;
+        document.getElementById('pdf-export-cancel').onclick = annuler;
         document.getElementById('pdf-export-go').onclick = () => {
-            this.setShowVoicingPdf(document.getElementById('pdf-opt-voicing').getAttribute('aria-checked') === 'true');
-            this.pdfDiagrams = document.getElementById('pdf-opt-diagrams').getAttribute('aria-checked') === 'true';
+            lire();
+            majGriseage();
+            lire();
+            // « Exporter » : seulement maintenant les réglages sont retenus d'une fois sur l'autre.
+            this.setShowVoicingPdf(this.showVoicingPdf);
+            localStorage.setItem(PDF_GRILLE_KEY, this.pdfGrille ? '1' : '0');
             localStorage.setItem(PDF_DIAGRAMS_KEY, this.pdfDiagrams ? '1' : '0');
-            // « Mesures par ligne » grisé (une largeur de case est choisie) : sa valeur affichée est celle qui en découle, pas un choix à retenir.
-            if (!sel.disabled) this.setPdfMeasuresPerLine(parseInt(sel.value, 10));
-            this.pdfLargeur = PDF_LARGEURS.some(l => l.valeur === selLargeur.value) ? selLargeur.value : 'auto';
+            if (!sel.disabled) this.setPdfMeasuresPerLine(this.pdfMeasuresPerLine);
             localStorage.setItem(PDF_LARGEUR_KEY, this.pdfLargeur);
-            this.pdfDiagTaille = selDiagTaille.value;
+            localStorage.setItem(PDF_INSTRUMENTS_KEY, this.pdfInstruments);
             localStorage.setItem(PDF_DIAG_TAILLE_KEY, this.pdfDiagTaille);
-            this.pdfDiagParLigne = parseInt(selDiagLigne.value, 10) || 3;
             localStorage.setItem(PDF_DIAG_PAR_LIGNE_KEY, String(this.pdfDiagParLigne));
-            this.pdfSautParPartie = document.getElementById('pdf-opt-saut').getAttribute('aria-checked') === 'true';
             localStorage.setItem(PDF_SAUT_KEY, this.pdfSautParPartie ? '1' : '0');
-            this.pdfParoles = document.getElementById('pdf-opt-paroles').getAttribute('aria-checked') === 'true';
             localStorage.setItem(PDF_PAROLES_KEY, this.pdfParoles ? '1' : '0');
-            this.pdfHauteur = selHauteur.value;
+            localStorage.setItem(PDF_PAROLES_TAILLE_KEY, this.pdfParolesTaille);
             localStorage.setItem(PDF_HAUTEUR_KEY, this.pdfHauteur);
-            this.pdfPages = selPages.value === 'reduire' ? 'reduire' : 'couper';
             localStorage.setItem(PDF_PAGES_KEY, this.pdfPages);
-            this.pdfOrientation = selOrientation.value === 'paysage' ? 'paysage' : 'portrait';
             localStorage.setItem(PDF_ORIENTATION_KEY, this.pdfOrientation);
-            this.pdfTaille = selTaille.value;
             localStorage.setItem(PDF_TAILLE_KEY, this.pdfTaille);
             fermer();
             this.exportPdf();
         };
+    }
+
+    // Les réglages du PDF, pour les remettre tels quels si l'on annule (l'aperçu les modifie en mémoire à chaque geste).
+    etatPdf() {
+        const champs = ['showVoicingPdf', 'pdfGrille', 'pdfDiagrams', 'pdfInstruments', 'pdfParoles', 'pdfParolesTaille', 'pdfSautParPartie', 'pdfMeasuresPerLine', 'pdfLargeur',
+            'pdfDiagTaille', 'pdfDiagParLigne', 'pdfHauteur', 'pdfPages', 'pdfOrientation', 'pdfTaille'];
+        return Object.fromEntries(champs.map(c => [c, this[c]]));
+    }
+    restaurerEtatPdf(etat) { Object.assign(this, etat); }
+
+    // ---------- Aperçu en direct du PDF (22/12) : « un aperçu en temps réel, pour ajuster avant export » ----------
+    // Le MÊME code compose les pages de l'aperçu et celles de l'export (composerPagesPdf) : ce qu'on voit est ce qui part. Chaque page est posée sur une « feuille » A4 à l'échelle,
+    // avec les marges de 10 mm et le placement de pdf.addImage (voir exportPdf) ; on y met la page composée elle-même (du HTML), pas une image : rien à rastériser pour regarder.
+    dessinerApercuPdf() {
+        const feuilles = document.getElementById('pdf-apercu-feuilles');
+        const etat = document.getElementById('pdf-apercu-etat');
+        if (!feuilles) return;
+        if (!this._bancPdf || !this._bancPdf.isConnected) {
+            this._bancPdf = document.createElement('div');
+            this._bancPdf.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(this._bancPdf);
+        }
+        const g = this.geometriePdf();
+        const vars = this.varsPdf();
+        const pages = this.composerPagesPdf(this._bancPdf);
+        this._pagesApercuPdf = pages;
+        feuilles.innerHTML = '';
+        pages.forEach((page, i) => {
+            const haut = page.getBoundingClientRect().height || 1;
+            const ratio = g.largeurPx / haut;
+            let imgW = g.maxWmm, imgH = imgW / ratio;
+            if (imgH > g.maxHmm) { imgH = g.maxHmm; imgW = imgH * ratio; }
+            const k = imgW * PDF_MM_PX / g.largeurPx;
+            const boite = document.createElement('div');
+            boite.className = 'pdf-feuille-boite';
+            boite.dataset.w = String(g.feuilleW * PDF_MM_PX);
+            boite.dataset.h = String(g.feuilleH * PDF_MM_PX);
+            const feuille = document.createElement('div');
+            feuille.className = 'pdf-feuille';
+            feuille.style.cssText = `width:${g.feuilleW * PDF_MM_PX}px; height:${g.feuilleH * PDF_MM_PX}px;`;
+            const contenu = document.createElement('div');
+            contenu.className = 'pdf-feuille-page';
+            contenu.style.cssText = `left:${g.marge * PDF_MM_PX}px; top:${g.marge * PDF_MM_PX}px; width:${g.largeurPx}px; transform:scale(${k}); ${vars}`;
+            contenu.appendChild(page.cloneNode(true));
+            feuille.appendChild(contenu);
+            // Même repère que dans le PDF : « 2 / 3 » en bas à droite dès qu'il y a plusieurs pages.
+            if (pages.length > 1) {
+                const pied = document.createElement('span');
+                pied.className = 'pdf-feuille-pied';
+                pied.textContent = `${i + 1} / ${pages.length}`;
+                feuille.appendChild(pied);
+            }
+            boite.appendChild(feuille);
+            feuilles.appendChild(boite);
+        });
+        this.ajusterApercuPdf();
+        if (!this._observePdf && window.ResizeObserver) {
+            this._observePdf = new ResizeObserver(() => this.ajusterApercuPdf());
+            this._observePdf.observe(feuilles.parentElement);
+        }
+        if (etat) etat.textContent = pages.length ? `${pages.length} page${pages.length > 1 ? 's' : ''} A4 · ${g.paysage ? 'paysage' : 'portrait'}` : 'Rien à imprimer avec ces réglages';
+        this.planifierPrerasterisationPdf();
+    }
+
+    // Réduit les feuilles à la largeur de la scène (jamais au-delà de leur taille réelle).
+    ajusterApercuPdf() {
+        const feuilles = document.getElementById('pdf-apercu-feuilles');
+        if (!feuilles || !feuilles.parentElement) return;
+        const dispo = feuilles.parentElement.clientWidth - 24;
+        feuilles.querySelectorAll('.pdf-feuille-boite').forEach(b => {
+            const w = parseFloat(b.dataset.w), h = parseFloat(b.dataset.h);
+            const e = Math.max(0.1, Math.min(1, dispo > 0 ? dispo / w : 1));
+            b.style.width = `${w * e}px`;
+            b.style.height = `${h * e}px`;
+            b.firstChild.style.transform = `scale(${e})`;
+        });
+    }
+
+    fermerApercuPdf() {
+        clearTimeout(this._minuteurPdf);
+        this._genPdf = (this._genPdf || 0) + 1;   // une pré-rastérisation en cours s'arrête après sa page
+        if (this._observePdf) { this._observePdf.disconnect(); this._observePdf = null; }
+        if (this._bancPdf) { this._bancPdf.remove(); this._bancPdf = null; }
+        this._pagesApercuPdf = [];
+        const feuilles = document.getElementById('pdf-apercu-feuilles');
+        if (feuilles) feuilles.innerHTML = '';
     }
 
     // Répartit les éléments d'une page imprimée en plusieurs groupes qui tiennent chacun dans `hauteurMax` (pixels), sans jamais séparer une ligne d'accords de sa règle
@@ -16460,6 +16656,189 @@ class HarmoHubApp {
         return groupes;
     }
 
+    // Dimensions du PDF, en un seul endroit : l'aperçu, la composition des pages et l'export ne peuvent plus se contredire. Page A4 (portrait ou paysage), marges de 10 mm ;
+    // la page est composée à 794 × 1123 px (A4 à 96 dpi) ou 1123 × 794.
+    geometriePdf() {
+        const paysage = this.pdfOrientation === 'paysage';
+        const feuilleW = paysage ? 297 : 210, feuilleH = paysage ? 210 : 297, marge = 10;
+        const maxWmm = feuilleW - marge * 2, maxHmm = feuilleH - marge * 2;
+        const largeurPx = paysage ? 1123 : 794;
+        return { paysage, feuilleW, feuilleH, marge, maxWmm, maxHmm, largeurPx, hauteurPagePx: largeurPx * (maxHmm / maxWmm) };
+    }
+
+    // Variables CSS de la feuille : posées sur l'hôte de composition et sur chaque feuille de l'aperçu.
+    varsPdf() {
+        const k = (PDF_TAILLES.find(t => t.valeur === this.pdfTaille) || PDF_TAILLES[0]).k;
+        const px = (PDF_PAROLES_TAILLES.find(t => t.valeur === this.pdfParolesTaille) || PDF_PAROLES_TAILLES[1]).px;
+        const haut = (PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px;
+        return `--pdf-cell-h:${haut}px; --pdf-sym-k:${k}; --pdf-diag-cols:${this.pdfDiagParLigne}; --pdf-lyric-px:${px}px;`;
+    }
+
+    // Compose les pages du PDF dans `hote` (un élément mis en page, hors écran) et les renvoie. Sert à l'export ET à l'aperçu : même code, même résultat.
+    composerPagesPdf(hote) {
+        const doc = hote.ownerDocument;
+        const g = this.geometriePdf();
+        const { gridInner, voicingsInner, parolesInner } = this.buildPrintExportHtml();
+        // .print-export est display:none par défaut (voir style.css), réservé à l'impression navigateur (@media print) : html2canvas ne peut rastériser qu'un élément réellement mis en
+        // page, donc affiché hors écran ici plutôt que masqué. Largeur fixe ~ une page A4 à 96dpi.
+        hote.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:${g.largeurPx}px; background:#fff; ${this.varsPdf()}`;
+        const nouvellePage = (enfants, pdf) => {
+            const d = doc.createElement('div');
+            d.className = 'print-page';
+            if (pdf) d.dataset.pdf = pdf;
+            enfants.forEach(n => d.appendChild(n));
+            return d;
+        };
+        // Grille et voicings tiennent-ils ensemble sur UNE page ? On le décide AVANT de rastériser, en mesurant la hauteur RÉELLE de chaque bloc rendu à la largeur cible, contre la hauteur
+        // d'une page pleine à cette même largeur (le même ratio maxW/maxH que le placement final).
+        hote.innerHTML = (gridInner ? `<div class="print-page" id="__pdf_measure_grid">${gridInner}</div>` : '')
+            + (voicingsInner ? `<div class="print-page" id="__pdf_measure_voicings">${voicingsInner}</div>` : '');
+        const gridHeight = gridInner ? hote.querySelector('#__pdf_measure_grid').getBoundingClientRect().height : 0;
+        const voicingsHeight = voicingsInner ? hote.querySelector('#__pdf_measure_voicings').getBoundingClientRect().height : 0;
+        // Grille et diagrammes sur UNE page quand ils y tiennent ensemble — sauf avec « Une page par partie » : chaque partie a alors sa page, les diagrammes aussi.
+        const fitsTogether = gridInner && voicingsInner && !this.pdfSautParPartie && (gridHeight + voicingsHeight) <= g.hauteurPagePx;
+        hote.innerHTML = fitsTogether ? `<div class="print-page">${gridInner}${voicingsInner}</div>`
+            : (gridInner ? `<div class="print-page">${gridInner}</div>` : '')
+              + (voicingsInner ? `<div class="print-page" data-pdf="diagrammes">${voicingsInner}</div>` : '');
+        if (parolesInner) hote.insertAdjacentHTML('beforeend', `<div class="print-page" data-pdf="paroles">${parolesInner}</div>`);
+
+        // « Une page par partie » : la grille se coupe avant chaque titre de partie (la première page garde le titre du morceau et sa première partie).
+        if (this.pdfSautParPartie && gridInner) {
+            const premiere = hote.querySelector('.print-page');
+            const groupes = [];
+            let courant = [];
+            [...premiere.children].forEach(el => {
+                if (el.matches('.print-section-title') && courant.some(x => x.matches('.print-section-title'))) { groupes.push(courant); courant = []; }
+                courant.push(el);
+            });
+            groupes.push(courant);
+            if (groupes.length > 1) premiere.replaceWith(...groupes.map(gr => nouvellePage(gr)));
+        }
+
+        // Page trop longue : on la COUPE à taille constante plutôt que de la réduire (EX-03 : 60 accords à 2 par ligne tombaient à 37 %, illisible). Les paroles se
+        // coupent toujours (réduites, elles ne se liraient plus) ; le choix « Tout sur une page » garde la réduction pour la grille (au placement).
+        [...hote.querySelectorAll('.print-page')].forEach(page => {
+            const genre = page.dataset.pdf;
+            if (genre === 'diagrammes') return;
+            if (genre !== 'paroles' && this.pdfPages === 'reduire') return;
+            if (page.getBoundingClientRect().height <= g.hauteurPagePx) return;
+            const groupes = this.decouperPageImprimee(page, g.hauteurPagePx);
+            if (groupes.length > 1) page.replaceWith(...groupes.map(gr => nouvellePage(gr, genre)));
+        });
+        // Les diagrammes, eux, se répartissent par lots d'accords : une page de plus quand ils (plus grands, ou moins par ligne) ne tiennent plus sur une.
+        const pageDiag = hote.querySelector('.print-page[data-pdf="diagrammes"]');
+        if (pageDiag && pageDiag.getBoundingClientRect().height > g.hauteurPagePx) {
+            const grille = pageDiag.querySelector('.print-piano-grid');
+            const items = [...grille.children];
+            const lots = [];
+            let lot = [];
+            const pageEssai = nouvellePage([]);
+            pageEssai.style.cssText = 'position:absolute; visibility:hidden; left:0; top:0; width:100%;';
+            pageEssai.innerHTML = '<div class="print-piano-grid"></div>';
+            hote.appendChild(pageEssai);
+            const grilleEssai = pageEssai.firstChild;
+            const entete = pageDiag.querySelector('.print-title');
+            const hautEntete = entete ? entete.getBoundingClientRect().height + 16 : 0;
+            items.forEach(it => {
+                grilleEssai.appendChild(it);
+                const trop = lot.length && grilleEssai.getBoundingClientRect().height + (lots.length ? 0 : hautEntete) > g.hauteurPagePx;
+                if (trop) { lots.push(lot); lot = []; grilleEssai.innerHTML = ''; grilleEssai.appendChild(it); }
+                lot.push(it);
+            });
+            if (lot.length) lots.push(lot);
+            pageEssai.remove();
+            const pagesDiag = lots.map((l, i) => {
+                const gd = doc.createElement('div');
+                gd.className = 'print-piano-grid';
+                l.forEach(n => gd.appendChild(n));
+                return nouvellePage(i === 0 && entete ? [entete, gd] : [gd], 'diagrammes');
+            });
+            if (pagesDiag.length > 1) pageDiag.replaceWith(...pagesDiag);
+        }
+        return [...hote.querySelectorAll('.print-page')];
+    }
+
+    // ---------- Vitesse de l'export (22/12) : « la génération du PDF a été trop lente » ----------
+    // Mesuré (3 parties de 24 accords + diagrammes, Chromium) : html2canvas coûte ~2,7 s PAR PAGE quel que soit `scale`, parce qu'il clone TOUT le document de l'appli ; la mise en page (6 ms)
+    // et le JPEG (30 ms) ne comptent pas. Trois gains : (a) rastériser dans une iframe qui ne charge que la feuille de style (~1,5 s la page) ; (b) garder les pages déjà rastérisées
+    // (même HTML, mêmes réglages = même image) ; (c) rastériser pendant que l'utilisateur regarde l'aperçu, pour que « Exporter » n'ait presque plus rien à faire.
+    iframeRasterPdf() {
+        if (this._iframePdf) return this._iframePdf;
+        this._iframePdf = new Promise(resolve => {
+            const lien = document.querySelector('link[rel="stylesheet"][href*="style.css"]');
+            if (!lien) return resolve(null);
+            const f = document.createElement('iframe');
+            f.setAttribute('aria-hidden', 'true');
+            f.tabIndex = -1;
+            // Plus large que la page : sous ~900 px les règles « téléphone » de la feuille de style s'appliqueraient aux pages imprimées.
+            f.style.cssText = 'position:fixed; left:-10000px; top:0; width:1400px; height:1400px; border:0; pointer-events:none;';
+            let fini = false;
+            const fin = async () => {
+                if (fini) return;
+                fini = true;
+                try { await f.contentDocument.fonts.ready; } catch (e) { /* l'iframe a servi quand même */ }
+                resolve(f.contentDocument && f.contentDocument.body ? f : null);
+            };
+            f.onload = fin;
+            setTimeout(fin, 1500);   // plafond : une feuille de style qui tarde ne bloque pas l'export
+            f.srcdoc = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="${lien.href}"></head><body style="margin:0;background:#fff"><div id="hote"></div></body></html>`;
+            document.body.appendChild(f);
+        });
+        return this._iframePdf;
+    }
+
+    // File unique : l'iframe et html2canvas ne font qu'une chose à la fois. L'export attend donc la pré-rastérisation en cours (une page au plus), puis ne fait que ce qui manque.
+    enFilePdf(tache) {
+        const suite = (this._filePdf || Promise.resolve()).then(tache, tache);
+        this._filePdf = suite.catch(() => {});
+        return suite;
+    }
+
+    // Une page → { url (JPEG), ratio }. Cache de 12 pages : la clé est tout ce qui fait l'image (le HTML de la page, sa largeur, les variables de la feuille).
+    async rasteriserPagePdf(page, g) {
+        const cle = `${g.largeurPx}|${this.varsPdf()}|${page.outerHTML}`;
+        if (!this._cachePdf) this._cachePdf = new Map();
+        if (!this.statsPdf) this.statsPdf = { cache: 0, rastres: 0 };   // lu par les bancs : combien de pages sorties du cache / vraiment rastérisées
+        const connu = this._cachePdf.get(cle);
+        if (connu) { this._cachePdf.delete(cle); this._cachePdf.set(cle, connu); this.statsPdf.cache++; return connu; }
+        let canvas = null;
+        const f = await this.iframeRasterPdf();
+        if (f) {
+            try {
+                const d = f.contentDocument;
+                const hote = d.getElementById('hote');
+                hote.style.cssText = `display:block; position:fixed; left:0; top:0; width:${g.largeurPx}px; background:#fff; ${this.varsPdf()}`;
+                hote.innerHTML = page.outerHTML;
+                hote.getBoundingClientRect();
+                try { await d.fonts.ready; } catch (e) { /* idem */ }
+                canvas = await window.html2canvas(hote.firstElementChild, { scale: 2, backgroundColor: '#ffffff' });
+            } catch (err) { console.warn('Rastérisation isolée impossible, repli sur la page principale', err); canvas = null; }
+        }
+        if (!canvas) canvas = await window.html2canvas(page, { scale: 2, backgroundColor: '#ffffff' });
+        const res = { url: canvas.toDataURL('image/jpeg', 0.92), ratio: canvas.width / canvas.height };
+        this.statsPdf.rastres++;
+        this._cachePdf.set(cle, res);
+        while (this._cachePdf.size > 12) this._cachePdf.delete(this._cachePdf.keys().next().value);
+        return res;
+    }
+
+    // Quand l'aperçu ne bouge plus depuis ~1,2 s, on rastérise ses pages en tâche de fond, une à une ; un nouveau réglage (ou la fermeture) arrête la suite.
+    planifierPrerasterisationPdf() {
+        clearTimeout(this._minuteurPdf);
+        const gen = this._genPdf = (this._genPdf || 0) + 1;
+        const pages = this._pagesApercuPdf || [];
+        if (!pages.length || !window.html2canvas) return;
+        const g = this.geometriePdf();
+        this._minuteurPdf = setTimeout(() => {
+            (async () => {
+                for (const page of pages) {
+                    if (gen !== this._genPdf || !page.isConnected) return;
+                    try { await this.enFilePdf(() => (gen === this._genPdf ? this.rasteriserPagePdf(page, g) : null)); } catch (err) { console.warn(err); return; }
+                }
+            })();
+        }, 1200);
+    }
+
     // `racineFournie` : passée par l'export intégral, qui a déjà obtenu la permission dans SON clic.
     // Sans ça, chaque fichier d'un export intégral la redemanderait — et les demandes suivantes,
     // tombant hors du geste, seraient refusées en silence : les fichiers partiraient dans
@@ -16475,7 +16854,6 @@ class HarmoHubApp {
 
         const host = document.getElementById('print-export');
         if (!host) return;
-        const { gridInner, voicingsInner, parolesInner } = this.buildPrintExportHtml();
 
         // Le bouton désactivé pendant la génération est désormais celui du menu Fichier, seul
         // point d'entrée : sans ça on pouvait relancer un second export par-dessus le premier.
@@ -16487,120 +16865,27 @@ class HarmoHubApp {
         // Téléchargements alors qu'un dossier est bel et bien configuré.
         const racine = racineFournie !== undefined ? racineFournie : await preparerRangement();
         this.flashHint('Génération du PDF…', 60000);
+        this._genPdf = (this._genPdf || 0) + 1;   // l'export passe avant toute pré-rastérisation de l'aperçu
 
-        // .print-export est display:none par défaut (voir style.css), réservé jusqu'ici à l'impression
-        // navigateur (@media print) : html2canvas ne peut rastériser qu'un élément réellement mis en
-        // page, donc affiché hors écran ici plutôt que masqué. Largeur fixe ~ une page A4 à 96dpi.
         const prevStyle = host.getAttribute('style') || '';
-        const paysage = this.pdfOrientation === 'paysage';
-        const renderWidthPx = paysage ? 1123 : 794;   // A4 à 96 dpi : 794 × 1123 px (portrait), 1123 × 794 px (paysage)
-        const tailleK = (PDF_TAILLES.find(t => t.valeur === this.pdfTaille) || PDF_TAILLES[0]).k;
-        host.style.cssText = `display:block; position:fixed; left:-10000px; top:0; width:${renderWidthPx}px; background:#fff; --pdf-cell-h:${(PDF_HAUTEURS.find(h => h.valeur === this.pdfHauteur) || PDF_HAUTEURS[1]).px}px; --pdf-sym-k:${tailleK}; --pdf-diag-cols:${this.pdfDiagParLigne};`;
-
         try {
-            // A4, mêmes marges que le placement final ci-dessous (voir pdf.addImage) : sert ICI à
-            // décider, AVANT de rastériser quoi que ce soit, si grille et voicings tiennent ensemble
-            // sur UNE SEULE page plutôt que sur deux (retour utilisateur) — mesure la hauteur RÉELLE de
-            // chaque bloc rendu à la largeur cible, comparée à la hauteur qu'occuperait une page
-            // pleine à cette même largeur (le même ratio maxW/maxH que le redimensionnement final).
-            const A4_W_MM = paysage ? 297 : 210, A4_H_MM = paysage ? 210 : 297, margin = 10;
-            const maxWmm = A4_W_MM - margin * 2, maxHmm = A4_H_MM - margin * 2;
-            const onePageHeightPx = renderWidthPx * (maxHmm / maxWmm);
-
-            host.innerHTML = `<div class="print-page" id="__pdf_measure_grid">${gridInner}</div>`
-                + (voicingsInner ? `<div class="print-page" id="__pdf_measure_voicings">${voicingsInner}</div>` : '');
-            const gridHeight = document.getElementById('__pdf_measure_grid').getBoundingClientRect().height;
-            const voicingsHeight = voicingsInner ? document.getElementById('__pdf_measure_voicings').getBoundingClientRect().height : 0;
-            // Grille et diagrammes sur UNE page quand ils y tiennent ensemble — sauf avec « Une page par partie » : chaque partie a alors sa page, les diagrammes aussi.
-            const fitsTogether = voicingsInner && !this.pdfSautParPartie && (gridHeight + voicingsHeight) <= onePageHeightPx;
-
-            if (!voicingsInner) {
-                host.innerHTML = `<div class="print-page">${gridInner}</div>`;
-            } else if (fitsTogether) {
-                host.innerHTML = `<div class="print-page">${gridInner}${voicingsInner}</div>`;
-            } else {
-                host.innerHTML = `<div class="print-page">${gridInner}</div><div class="print-page" data-pdf="diagrammes">${voicingsInner}</div>`;
-            }
-            if (parolesInner) host.insertAdjacentHTML('beforeend', `<div class="print-page" data-pdf="paroles">${parolesInner}</div>`);
-            const nouvellePage = (enfants, pdf) => {
-                const d = document.createElement('div');
-                d.className = 'print-page';
-                if (pdf) d.dataset.pdf = pdf;
-                enfants.forEach(n => d.appendChild(n));
-                return d;
-            };
-
-            // « Une page par partie » : la grille se coupe avant chaque titre de partie (la première page garde le titre du morceau et sa première partie).
-            if (this.pdfSautParPartie) {
-                const premiere = host.querySelector('.print-page');
-                const groupes = [];
-                let courant = [];
-                [...premiere.children].forEach(el => {
-                    if (el.matches('.print-section-title') && courant.some(x => x.matches('.print-section-title'))) { groupes.push(courant); courant = []; }
-                    courant.push(el);
-                });
-                groupes.push(courant);
-                if (groupes.length > 1) premiere.replaceWith(...groupes.map(g => nouvellePage(g)));
-            }
-
-            // Page trop longue : on la COUPE à taille constante plutôt que de la réduire (EX-03 : 60 accords à 2 par ligne tombaient à 37 %, illisible). Les paroles se
-            // coupent toujours (réduites, elles ne se liraient plus) ; le choix « Tout sur une page » garde la réduction pour la grille (ci-dessous au placement).
-            [...host.querySelectorAll('.print-page')].forEach(page => {
-                const genre = page.dataset.pdf;
-                if (genre === 'diagrammes') return;
-                if (genre !== 'paroles' && this.pdfPages === 'reduire') return;
-                if (page.getBoundingClientRect().height <= onePageHeightPx) return;
-                const groupes = this.decouperPageImprimee(page, onePageHeightPx);
-                if (groupes.length > 1) page.replaceWith(...groupes.map(g => nouvellePage(g, genre)));
-            });
-            // Les diagrammes, eux, se répartissent par lots d'accords : une page de plus quand ils (plus grands, ou moins par ligne) ne tiennent plus sur une.
-            const pageDiag = host.querySelector('.print-page[data-pdf="diagrammes"]');
-            if (pageDiag && pageDiag.getBoundingClientRect().height > onePageHeightPx) {
-                const grille = pageDiag.querySelector('.print-piano-grid');
-                const items = [...grille.children];
-                const lots = [];
-                let lot = [];
-                const pageEssai = nouvellePage([]);
-                pageEssai.style.cssText = 'position:absolute; visibility:hidden; left:0; top:0; width:100%;';
-                pageEssai.innerHTML = '<div class="print-piano-grid"></div>';
-                host.appendChild(pageEssai);
-                const grilleEssai = pageEssai.firstChild;
-                const entete = pageDiag.querySelector('.print-title');
-                const hautEntete = entete ? entete.getBoundingClientRect().height + 16 : 0;
-                items.forEach(it => {
-                    grilleEssai.appendChild(it);
-                    const trop = lot.length && grilleEssai.getBoundingClientRect().height + (lots.length ? 0 : hautEntete) > onePageHeightPx;
-                    if (trop) { lots.push(lot); lot = []; grilleEssai.innerHTML = ''; grilleEssai.appendChild(it); }
-                    lot.push(it);
-                });
-                if (lot.length) lots.push(lot);
-                pageEssai.remove();
-                const pagesDiag = lots.map((l, i) => {
-                    const g = document.createElement('div');
-                    g.className = 'print-piano-grid';
-                    l.forEach(n => g.appendChild(n));
-                    const enfants = i === 0 && entete ? [entete, g] : [g];
-                    return nouvellePage(enfants, 'diagrammes');
-                });
-                if (pagesDiag.length > 1) pageDiag.replaceWith(...pagesDiag);
-            }
-
-            const pages = host.querySelectorAll('.print-page');
-            if (!pages.length) { this.flashHint('Grille vide — rien à exporter'); return; }
+            const g = this.geometriePdf();
+            const pages = this.composerPagesPdf(host);
+            if (!pages.length) { this.flashHint('Rien à exporter avec ces réglages'); return; }
 
             const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: paysage ? 'landscape' : 'portrait' });
+            const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: g.paysage ? 'landscape' : 'portrait' });
             const pageW = pdf.internal.pageSize.getWidth();
             const pageH = pdf.internal.pageSize.getHeight();
-            const maxW = pageW - margin * 2, maxH = pageH - margin * 2;
+            const maxW = pageW - g.marge * 2, maxH = pageH - g.marge * 2;
 
             for (let i = 0; i < pages.length; i++) {
-                const canvas = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff' });
-                const ratio = canvas.width / canvas.height;
-                let imgW = maxW, imgH = imgW / ratio;
-                if (imgH > maxH) { imgH = maxH; imgW = imgH * ratio; } // page très longue (grille copieuse) : borne par la hauteur plutôt que la largeur
+                const page = pages[i];
+                const img = await this.enFilePdf(() => this.rasteriserPagePdf(page, g));
+                let imgW = maxW, imgH = imgW / img.ratio;
+                if (imgH > maxH) { imgH = maxH; imgW = imgH * img.ratio; } // page très longue (grille copieuse) : borne par la hauteur plutôt que la largeur
                 if (i > 0) pdf.addPage();
-                pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, imgH);
+                pdf.addImage(img.url, 'JPEG', g.marge, g.marge, imgW, imgH);
             }
             // Plusieurs pages : « 2 / 3 » en bas à droite, pour que le groupe se retrouve (« reprenez page 2 »). Chiffres seuls : la police de base de jsPDF ne connaît pas tous les caractères.
             if (pages.length > 1) {
@@ -16608,7 +16893,7 @@ class HarmoHubApp {
                 pdf.setTextColor(120);
                 for (let i = 0; i < pages.length; i++) {
                     pdf.setPage(i + 1);
-                    pdf.text(`${i + 1} / ${pages.length}`, pageW - margin, pageH - 4, { align: 'right' });
+                    pdf.text(`${i + 1} / ${pages.length}`, pageW - g.marge, pageH - 4, { align: 'right' });
                 }
             }
 

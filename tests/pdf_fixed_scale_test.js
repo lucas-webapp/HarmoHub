@@ -14,7 +14,7 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
 // question qu'on ne se pose qu'au moment d'exporter ». Le banc cliquait donc un onglet qui n'existe
 // plus : expiration au bout de 30 secondes, et ses deux dernières vérifications jamais atteintes.
 const { check, exiger, plan, bilan } = require('./_harness')('échelle fixe du PDF');
-plan(9);
+plan(11);
 
 (async () => {
     const browser = await chromium.launch({
@@ -119,19 +119,30 @@ plan(9);
     check(reglage.valeur === '4', `il reflète la valeur mémorisée (4 mesures par ligne) — « ${reglage.valeur} »`);
     check(reglage.plusDansParametres, "et il n'existe plus en double dans les Paramètres");
 
-    console.log('--- Le passer à 2 remodèle vraiment les lignes du PDF ---');
+    console.log('--- Le passer à 2 remodèle vraiment les lignes du PDF (et l\'aperçu le montre tout de suite) ---');
     await page.selectOption('#pdf-opt-measures', '2');
+    await page.waitForTimeout(400);
+    // 22/12 : la fenêtre applique chaque choix EN MÉMOIRE et le montre dans l'aperçu ; seul « Exporter » le retient d'une fois sur l'autre.
+    const apercu = await page.evaluate(() => [...document.querySelectorAll('#pdf-apercu-feuilles .print-chord-row')].map(row => row.querySelectorAll('.print-chord-wrap').length));
+    console.log('accords par ligne dans l\'aperçu à 2 mesures/ligne :', JSON.stringify(apercu));
+    // 7 mesures d'1 accord chacune, 2 mesures/ligne -> lignes de 2, 2, 2, 1 accords.
+    check(JSON.stringify(apercu) === JSON.stringify([2, 2, 2, 1]),
+        `le réglage remodèle bien les lignes de l'aperçu — ${JSON.stringify(apercu)}, attendu [2,2,2,1]`);
+    // Annuler remet tout en l'état : rien n'est retenu.
+    await page.click('#pdf-export-cancel');
     await page.waitForTimeout(200);
-    // Le choix n'est appliqué qu'à la validation (voir openPdfExportDialog) : c'est la fenêtre qui
-    // pose le réglage, pas le <select> lui-même. On appelle donc setPdfMeasuresPerLine comme le fait
-    // « Exporter », sans déclencher le vrai export (qui rastériserait toutes les pages).
-    await page.evaluate(() => {
-        window.app.setPdfMeasuresPerLine(parseInt(document.getElementById('pdf-opt-measures').value, 10));
-        if (window.app._pdfDialogCancel) window.app._pdfDialogCancel();
-    });
+    const apresAnnuler = await page.evaluate(() => ({ memoire: window.app.pdfMeasuresPerLine, stocke: localStorage.getItem('harmohubPdfMeasuresPerLine') }));
+    check(apresAnnuler.memoire === 4 && apresAnnuler.stocke === '4', `« Annuler » ne retient rien — mémoire ${apresAnnuler.memoire}, stocké ${apresAnnuler.stocke} (4 attendus)`);
+
+    // « Exporter » retient le choix : le vrai clic, sans lancer la rastérisation des pages (hors sujet ici).
+    await page.evaluate(() => { window.app.exportPdf = () => { window.__exportLance = true; }; });
+    await page.evaluate(() => window.app.openPdfExportDialog());
+    await page.waitForTimeout(300);
+    await page.selectOption('#pdf-opt-measures', '2');
+    await page.click('#pdf-export-go');
     await page.waitForTimeout(200);
     const memorise = await page.evaluate(() => localStorage.getItem('harmohubPdfMeasuresPerLine'));
-    check(memorise === '2', `le nouveau choix est mémorisé — « ${memorise} »`);
+    check(memorise === '2', `le nouveau choix est mémorisé à « Exporter » — « ${memorise} »`);
 
     html = await page.evaluate(() => window.app.buildPrintExportHtml().gridInner);
     const lignes = await page.evaluate((html) => {
@@ -140,9 +151,8 @@ plan(9);
         return [...host.querySelectorAll('.print-chord-row')].map(row => row.querySelectorAll('.print-chord-wrap').length);
     }, html);
     console.log('accords par ligne à 2 mesures/ligne :', JSON.stringify(lignes));
-    // 7 mesures d'1 accord chacune, 2 mesures/ligne -> lignes de 2, 2, 2, 1 accords.
     check(JSON.stringify(lignes) === JSON.stringify([2, 2, 2, 1]),
-        `le réglage remodèle bien les lignes — ${JSON.stringify(lignes)}, attendu [2,2,2,1]`);
+        `le réglage remodèle bien les lignes du PDF — ${JSON.stringify(lignes)}, attendu [2,2,2,1]`);
 
     console.log('Errors:', JSON.stringify(errors));
     check(errors.length === 0, 'aucune erreur JavaScript pendant tout le scénario');

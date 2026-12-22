@@ -59,10 +59,11 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
     console.log('--- Measure numbers still correct ---');
     r = await page.evaluate(() => {
         const host = document.getElementById('print-export');
-        return Array.from(host.querySelectorAll('.print-chord-measure')).map(m => m.textContent);
+        // 22/12 : le numéro de mesure n'est plus écrit en petit dans chaque case (« je n'en ai pas besoin ») ; il reste sur la RÈGLE graduée, qui le porte déjà.
+        return { regle: Array.from(host.querySelectorAll('.print-measure-ruler .ruler-num')).map(m => m.textContent), dansLesCases: host.querySelectorAll('.print-chord-measure').length };
     });
     console.log(JSON.stringify(r));
-    console.log((JSON.stringify(r) === JSON.stringify(['1', '2'])) ? 'PASS (measure numbers correct)' : 'FAIL');
+    console.log((JSON.stringify(r.regle) === JSON.stringify(['1', '2']) && r.dansLesCases === 0) ? 'PASS (measure numbers correct)' : 'FAIL');
 
     console.log('--- Les options PDF ont quitté les Paramètres pour la boîte d\'export ---');
     // Retour utilisateur : « ça prend trop de place dans les paramètres ». On se pose la question

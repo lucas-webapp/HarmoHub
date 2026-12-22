@@ -3,7 +3,7 @@
 // On compte les pages du vrai PDF téléchargé ; les diagrammes sont coupés pour que seules les pages de grille comptent.
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
-import { choisirDansMenuFichiers, telecharger, Telechargement } from './aide-fichiers';
+import { choisirDansMenuFichiers, telecharger, Telechargement, ouvrirOngletPdf } from './aide-fichiers';
 import { reglagesMorceau } from '../grille/aide-grille';
 
 const ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -17,9 +17,9 @@ async function exporter(page: Page, o: { hauteur?: string; pages?: string; mesur
   const f = fenetre(page);
   const diag = f.getByRole('switch', { name: 'Diagrammes des accords sur le PDF' });
   if ((await diag.getAttribute('aria-checked')) === 'true') await diag.click();
-  if (o.hauteur) await f.getByRole('combobox', { name: 'Hauteur des cases' }).selectOption(o.hauteur);
-  if (o.pages) await f.getByRole('combobox', { name: 'Morceau long' }).selectOption(o.pages);
-  if (o.mesures) await f.getByRole('combobox', { name: 'Mesures par ligne' }).selectOption(o.mesures);
+  if (o.hauteur) { await ouvrirOngletPdf(page, 'Hauteur des cases'); await f.getByRole('combobox', { name: 'Hauteur des cases' }).selectOption(o.hauteur); }
+  if (o.pages) { await ouvrirOngletPdf(page, 'Morceau long'); await f.getByRole('combobox', { name: 'Morceau long' }).selectOption(o.pages); }
+  if (o.mesures) { await ouvrirOngletPdf(page, 'Mesures par ligne'); await f.getByRole('combobox', { name: 'Mesures par ligne' }).selectOption(o.mesures); }
   return telecharger(page, () => f.getByRole('button', { name: 'Exporter' }).click());
 }
 
@@ -32,8 +32,11 @@ test.describe('Taille du PDF de la grille @fichiers', () => {
     const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: accordsN(4) }], 'Demo') });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
     const f = fenetre(page);
+    await ouvrirOngletPdf(page, 'Hauteur des cases');
     await expect(f.getByRole('combobox', { name: 'Hauteur des cases' })).toHaveValue('normal');
+    await ouvrirOngletPdf(page, 'Hauteur des cases');
     await expect(f.getByRole('combobox', { name: 'Hauteur des cases' }).locator('option')).toHaveText(['Compacte', 'Normale', 'Aérée', 'Grande']);
+    await ouvrirOngletPdf(page, 'Morceau long');
     await expect(f.getByRole('combobox', { name: 'Morceau long' })).toHaveValue('couper');
   });
 
@@ -57,14 +60,18 @@ test.describe('Taille du PDF de la grille @fichiers', () => {
     const page = await ouvrirAppli({ reglages: longMorceau() });
     await exporter(page, { hauteur: 'aere', pages: 'reduire' });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
+    await ouvrirOngletPdf(page, 'Hauteur des cases');
     await expect(fenetre(page).getByRole('combobox', { name: 'Hauteur des cases' })).toHaveValue('aere');
+    await ouvrirOngletPdf(page, 'Morceau long');
     await expect(fenetre(page).getByRole('combobox', { name: 'Morceau long' })).toHaveValue('reduire');
   });
 
   test('téléphone : la fenêtre a les mêmes choix, atteignables au doigt @mobile', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: accordsN(4) }], 'Demo') });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
+    await ouvrirOngletPdf(page, 'Hauteur des cases');
     await expect(fenetre(page).getByRole('combobox', { name: 'Hauteur des cases' })).toBeVisible();
+    await ouvrirOngletPdf(page, 'Morceau long');
     await expect(fenetre(page).getByRole('combobox', { name: 'Morceau long' })).toBeVisible();
   });
 });

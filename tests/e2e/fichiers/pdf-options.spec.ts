@@ -3,7 +3,7 @@
 // On compte les pages du vrai PDF téléchargé ; pour la taille des diagrammes et le texte des paroles, on relit ce que la page a construit (`buildPrintExportHtml`).
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
-import { choisirDansMenuFichiers, telecharger, Telechargement } from './aide-fichiers';
+import { choisirDansMenuFichiers, telecharger, Telechargement, ouvrirOngletPdf } from './aide-fichiers';
 import { reglagesMorceau } from '../grille/aide-grille';
 
 const ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -16,15 +16,15 @@ const interrupteur = (page: Page, nom: string) => fenetre(page).getByRole('switc
 type Reglages = { largeur?: string; mesures?: string; diagrammes?: boolean; diagTaille?: string; diagLigne?: string; saut?: boolean; paroles?: boolean; page?: string };
 async function regler(page: Page, o: Reglages) {
   const f = fenetre(page);
-  const poser = async (nom: string, voulu: boolean) => { const s = interrupteur(page, nom); if ((await s.getAttribute('aria-checked')) !== String(voulu)) await s.click(); };
+  const poser = async (nom: string, voulu: boolean) => { if (nom.startsWith('Une page')) await ouvrirOngletPdf(page, nom); const s = interrupteur(page, nom); if ((await s.getAttribute('aria-checked')) !== String(voulu)) await s.click(); };
   await poser('Diagrammes des accords sur le PDF', o.diagrammes ?? false);
   await poser('Une page par partie sur le PDF', o.saut ?? false);
   if (o.paroles !== undefined) await poser('Paroles sur le PDF', o.paroles);
-  if (o.page) await liste(page, 'Page').selectOption(o.page);
-  if (o.largeur) await liste(page, 'Largeur des cases').selectOption(o.largeur);
-  if (o.mesures) await liste(page, 'Mesures par ligne').selectOption(o.mesures);
-  if (o.diagTaille) await liste(page, 'Taille des diagrammes').selectOption(o.diagTaille);
-  if (o.diagLigne) await liste(page, 'Diagrammes par ligne').selectOption(o.diagLigne);
+  if (o.page) { await ouvrirOngletPdf(page, 'Page'); await liste(page, 'Page').selectOption(o.page); }
+  if (o.largeur) { await ouvrirOngletPdf(page, 'Largeur des cases'); await liste(page, 'Largeur des cases').selectOption(o.largeur); }
+  if (o.mesures) { await ouvrirOngletPdf(page, 'Mesures par ligne'); await liste(page, 'Mesures par ligne').selectOption(o.mesures); }
+  if (o.diagTaille) { await ouvrirOngletPdf(page, 'Taille des diagrammes'); await liste(page, 'Taille des diagrammes').selectOption(o.diagTaille); }
+  if (o.diagLigne) { await ouvrirOngletPdf(page, 'Diagrammes par ligne'); await liste(page, 'Diagrammes par ligne').selectOption(o.diagLigne); }
   return f;
 }
 async function exporter(page: Page, o: Reglages = {}) {
@@ -56,12 +56,19 @@ test.describe('Options du PDF de la grille @fichiers', () => {
   test('la boîte propose la largeur des cases, la taille et le nombre des diagrammes, une page par partie et les paroles @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: troisParties() });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await expect(liste(page, 'Largeur des cases')).toHaveValue('auto');
-    await expect(liste(page, 'Largeur des cases').locator('option')).toHaveText(['Selon les mesures par ligne', 'Étroite (25 mm par mesure)', 'Moyenne (35 mm)', 'Large (50 mm)', 'Très large (70 mm)']);
+    await ouvrirOngletPdf(page, 'Largeur des cases');
+    await expect(liste(page, 'Largeur des cases').locator('option')).toHaveText(['Adapter', 'Étroite (25 mm)', 'Moyenne (35 mm)', 'Large (50 mm)', 'Très large (70 mm)']);
+    await ouvrirOngletPdf(page, 'Taille des diagrammes');
     await expect(liste(page, 'Taille des diagrammes')).toHaveValue('normaux');
+    await ouvrirOngletPdf(page, 'Taille des diagrammes');
     await expect(liste(page, 'Taille des diagrammes').locator('option')).toHaveText(['Petits', 'Normaux', 'Grands']);
+    await ouvrirOngletPdf(page, 'Diagrammes par ligne');
     await expect(liste(page, 'Diagrammes par ligne')).toHaveValue('3');
+    await ouvrirOngletPdf(page, 'Diagrammes par ligne');
     await expect(liste(page, 'Diagrammes par ligne').locator('option')).toHaveText(['2', '3', '4', '5', '6']);
+    await ouvrirOngletPdf(page, 'Une page par partie sur le PDF');
     await expect(interrupteur(page, 'Une page par partie sur le PDF')).toHaveAttribute('aria-checked', 'false');
     await expect(interrupteur(page, 'Paroles sur le PDF')).toBeDisabled();   // ce morceau n'a pas de paroles
   });
@@ -69,15 +76,25 @@ test.describe('Options du PDF de la grille @fichiers', () => {
   test('largeur des cases : « Mesures par ligne » se grise et affiche ce qui en découle (page portrait : 3 à 50 mm, 5 à 35 mm ; paysage : 5 et 7) @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: troisParties() });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toBeEnabled();
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await liste(page, 'Largeur des cases').selectOption('large');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toBeDisabled();
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toHaveValue('3');
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await liste(page, 'Largeur des cases').selectOption('moyenne');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toHaveValue('5');
+    await ouvrirOngletPdf(page, 'Page');
     await liste(page, 'Page').selectOption('paysage');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toHaveValue('7');
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await liste(page, 'Largeur des cases').selectOption('auto');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toBeEnabled();
   });
 
@@ -93,8 +110,11 @@ test.describe('Options du PDF de la grille @fichiers', () => {
     await exporter(page, { mesures: '2' });
     await exporter(page, { largeur: 'etroite' });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await expect(liste(page, 'Largeur des cases')).toHaveValue('etroite');
+    await ouvrirOngletPdf(page, 'Largeur des cases');
     await liste(page, 'Largeur des cases').selectOption('auto');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(liste(page, 'Mesures par ligne')).toHaveValue('2');   // le choix de « 2 » n'a pas été écrasé par la valeur qui découlait de « étroite »
   });
 
@@ -112,10 +132,12 @@ test.describe('Options du PDF de la grille @fichiers', () => {
   test('diagrammes : sans eux, taille et nombre par ligne sont grisés ; avec eux, plus grands et moins par ligne = plus de pages @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: accordsN(14) }], 'Diag') });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
-    await interrupteur(page, 'Diagrammes des accords sur le PDF').click();   // éteint (il était allumé)
-    await expect(liste(page, 'Taille des diagrammes')).toBeDisabled();
-    await expect(liste(page, 'Diagrammes par ligne')).toBeDisabled();
+    await interrupteur(page, 'Diagrammes des accords sur le PDF').click();   // éteint (il était allumé) : l'onglet disparaît et ses réglages sont grisés
+    await expect(fenetre(page).getByRole('tab', { name: 'Diagrammes', exact: true })).toBeHidden();
+    await expect(page.locator('#pdf-opt-diag-taille')).toBeDisabled();
+    await expect(page.locator('#pdf-opt-diag-ligne')).toBeDisabled();
     await interrupteur(page, 'Diagrammes des accords sur le PDF').click();   // rallumé
+    await ouvrirOngletPdf(page, 'Taille des diagrammes');
     await expect(liste(page, 'Taille des diagrammes')).toBeEnabled();
     await expect(liste(page, 'Diagrammes par ligne')).toBeEnabled();
     await fenetre(page).getByRole('button', { name: 'Annuler' }).click();
@@ -192,7 +214,8 @@ test.describe('Options du PDF de la grille @fichiers', () => {
   test('téléphone : la boîte a les mêmes choix, atteignables au doigt @mobile', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: troisParties() });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
-    for (const nom of ['Largeur des cases', 'Taille des diagrammes', 'Diagrammes par ligne']) await expect(liste(page, nom)).toBeVisible();
+    for (const nom of ['Largeur des cases', 'Taille des diagrammes', 'Diagrammes par ligne']) { await ouvrirOngletPdf(page, nom); await expect(liste(page, nom)).toBeVisible(); }
+    await ouvrirOngletPdf(page, 'Une page par partie sur le PDF');
     await expect(interrupteur(page, 'Une page par partie sur le PDF')).toBeVisible();
     await expect(interrupteur(page, 'Paroles sur le PDF')).toBeVisible();
   });

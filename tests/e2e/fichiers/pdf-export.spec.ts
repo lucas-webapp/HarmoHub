@@ -3,8 +3,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  C_AM_F_G, bibliotheque, toast, choisirDansMenuFichiers, boutonFichiers, telecharger, telechargerPlusieurs, lireMidi, jsonDe, Telechargement,
-} from './aide-fichiers';
+  C_AM_F_G, bibliotheque, toast, choisirDansMenuFichiers, boutonFichiers, telecharger, telechargerPlusieurs, lireMidi, jsonDe, Telechargement, ouvrirOngletPdf } from './aide-fichiers';
 
 const MORCEAU = () => bibliotheque([{ id: 'e2e-1', nom: 'Demo', accords: C_AM_F_G }], 'e2e-1');   // nom sans accent : limite du navigateur de test, voir le rapport
 const fenetrePdf = (page: Page) => page.getByRole('dialog', { name: 'Exporter en PDF' });
@@ -18,8 +17,10 @@ test.describe('Export PDF @fichiers', () => {
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
     const f = fenetrePdf(page);
     await expect(f).toBeVisible();
+    await ouvrirOngletPdf(page, 'Position d\'accord sur le PDF');
     await expect(f.getByRole('switch', { name: 'Position d\'accord sur le PDF' })).toHaveAttribute('aria-checked', 'true');
     await expect(f.getByRole('switch', { name: 'Diagrammes des accords sur le PDF' })).toHaveAttribute('aria-checked', 'true');
+    await ouvrirOngletPdf(page, 'Mesures par ligne');
     await expect(f.getByRole('combobox', { name: 'Mesures par ligne' })).toHaveValue('4');
     await expect(f.getByRole('button', { name: 'Exporter' })).toBeVisible();
     await expect(f.getByRole('button', { name: 'Annuler' })).toBeVisible();
@@ -60,8 +61,11 @@ test.describe('Export PDF @fichiers', () => {
     const sobre = await exporter(async (f) => {
       await f.getByRole('switch', { name: 'Diagrammes des accords sur le PDF' }).click();
       await expect(f.getByRole('switch', { name: 'Diagrammes des accords sur le PDF' })).toHaveAttribute('aria-checked', 'false');
+      await ouvrirOngletPdf(page, 'Position d\'accord sur le PDF');
       await f.getByRole('switch', { name: 'Position d\'accord sur le PDF' }).click();
+      await ouvrirOngletPdf(page, 'Position d\'accord sur le PDF');
       await expect(f.getByRole('switch', { name: 'Position d\'accord sur le PDF' })).toHaveAttribute('aria-checked', 'false');
+      await ouvrirOngletPdf(page, 'Mesures par ligne');
       await f.getByRole('combobox', { name: 'Mesures par ligne' }).selectOption('2');
     });
     expect(estUnPdf(complet) && estUnPdf(sobre)).toBe(true);
