@@ -3039,6 +3039,11 @@ const PDF_INSTRUMENTS = [
     { valeur: 'guitare', libelle: 'Guitare' },
     { valeur: 'les-deux', libelle: 'Piano et guitare' },
 ];
+// « Structure » comme rubrique du même PDF (22/12, sur la proposition faite à l'utilisateur : « oui, tu peux ajouter structure dans une rubrique du même PDF, c'est plus logique »).
+// Ses pages sont celles de la feuille de structure (fabriquerPagesFeuille), mises à la page du PDF (A4, portrait ou paysage selon l'onglet Page) et placées EN TÊTE : la feuille de route
+// avant les grilles. Ses réglages sont ceux de la feuille de structure (clé `harmohub_feuille_structure`) : on les règle d'un côté, l'autre les reprend.
+const PDF_STRUCTURE_KEY = 'harmohubPdfStructure';
+const PDF_STRUCTURE_OPTIONS = ['ajuster', 'infos', 'deroule', 'accords', 'commentaires', 'temps', 'accordsUtilises', 'couleurs'];
 const PDF_GRILLE_KEY = 'harmohubPdfGrille';
 const PDF_PAROLES_TAILLE_KEY = 'harmohubPdfParolesTaille';
 const PDF_PAROLES_TAILLES = [
@@ -4175,6 +4180,8 @@ class HarmoHubApp {
         { const t = localStorage.getItem(PDF_INSTRUMENTS_KEY);
           this.pdfInstruments = PDF_INSTRUMENTS.some(x => x.valeur === t) ? t
               : (localStorage.getItem('harmohubShowGuitar') === '1' ? (localStorage.getItem('harmohubShowPiano') === '0' ? 'guitare' : 'les-deux') : 'piano'); }
+        this.pdfStructure = localStorage.getItem(PDF_STRUCTURE_KEY) === '1';   // décochée par défaut : le PDF reste celui d'avant
+        this.pdfStructureReg = {};   // réglages de la feuille changés dans la fenêtre d'export, pas encore enregistrés (voir openPdfExportDialog)
         this.pdfGrille = localStorage.getItem(PDF_GRILLE_KEY) !== '0';   // cochée par défaut, comme avant ce réglage
         { const t = localStorage.getItem(PDF_PAROLES_TAILLE_KEY); this.pdfParolesTaille = PDF_PAROLES_TAILLES.some(x => x.valeur === t) ? t : 'normal'; }
 
@@ -16374,8 +16381,8 @@ class HarmoHubApp {
     async openPdfExportDialog() {
         const modal = document.getElementById('pdf-export-modal');
         if (!modal) return this.exportPdf();
-        const GRILLES = ['pdf-opt-grille', 'pdf-opt-diagrams', 'pdf-opt-paroles'];   // les trois rubriques à cocher
-        const ONGLETS = { grille: 'pdf-tab-grille', diagrammes: 'pdf-tab-diagrammes', paroles: 'pdf-tab-paroles', page: 'pdf-tab-page' };
+        const GRILLES = ['pdf-opt-structure', 'pdf-opt-grille', 'pdf-opt-diagrams', 'pdf-opt-paroles'];   // les trois rubriques à cocher
+        const ONGLETS = { structure: 'pdf-tab-structure', grille: 'pdf-tab-grille', diagrammes: 'pdf-tab-diagrammes', paroles: 'pdf-tab-paroles', page: 'pdf-tab-page' };
         const coche = (id) => document.getElementById(id).getAttribute('aria-checked') === 'true';
         let planifie = 0;
         const planifier = () => { if (!planifie) planifie = requestAnimationFrame(() => { planifie = 0; majTout(); }); };
@@ -16388,7 +16395,13 @@ class HarmoHubApp {
         const avant = this.etatPdf();
         const aDesParoles = this.parolesPourPdf().length > 0;
         bascule('pdf-opt-voicing', this.showVoicingPdf);
+        bascule('pdf-opt-structure', this.pdfStructure);
         bascule('pdf-opt-grille', this.pdfGrille);
+        // Réglages de la feuille de structure : ceux enregistrés, avec par-dessus ce qu'on a déjà changé ici.
+        const regStruct = Object.assign(lireReglagesFeuille(), this.pdfStructureReg);
+        PDF_STRUCTURE_OPTIONS.forEach(nom => bascule('pdf-struct-' + nom, !!regStruct[nom]));
+        const selColonnes = document.getElementById('pdf-opt-struct-colonnes');
+        selColonnes.value = String(regStruct.colonnes);
         bascule('pdf-opt-diagrams', this.pdfDiagrams);
         bascule('pdf-opt-saut', this.pdfSautParPartie);
         bascule('pdf-opt-paroles', this.pdfParoles && aDesParoles);
@@ -16418,6 +16431,9 @@ class HarmoHubApp {
         sel.onchange = () => { mesuresChoisies = sel.value; };
         const lire = () => {
             this.showVoicingPdf = coche('pdf-opt-voicing');
+            this.pdfStructure = coche('pdf-opt-structure');
+            this.pdfStructureReg = Object.fromEntries(PDF_STRUCTURE_OPTIONS.map(nom => [nom, coche('pdf-struct-' + nom)]));
+            this.pdfStructureReg.colonnes = selColonnes.value === '2' ? 2 : 1;
             this.pdfGrille = coche('pdf-opt-grille');
             this.pdfDiagrams = coche('pdf-opt-diagrams');
             this.pdfParoles = coche('pdf-opt-paroles') && aDesParoles;
@@ -16447,7 +16463,7 @@ class HarmoHubApp {
             });
         };
         const majOnglets = () => {
-            const visible = { grille: this.pdfGrille, diagrammes: this.pdfDiagrams, paroles: this.pdfParoles && aDesParoles, page: true };
+            const visible = { structure: this.pdfStructure, grille: this.pdfGrille, diagrammes: this.pdfDiagrams, paroles: this.pdfParoles && aDesParoles, page: true };
             Object.entries(ONGLETS).forEach(([n, id]) => { document.getElementById(id).hidden = !visible[n]; });
             if (!visible[this._pdfOnglet]) this._pdfOnglet = 'grille';
             if (!visible[this._pdfOnglet]) this._pdfOnglet = Object.keys(visible).find(n => visible[n]) || 'page';
@@ -16522,6 +16538,9 @@ class HarmoHubApp {
             lire();
             // « Exporter » : seulement maintenant les réglages sont retenus d'une fois sur l'autre.
             this.setShowVoicingPdf(this.showVoicingPdf);
+            localStorage.setItem(PDF_STRUCTURE_KEY, this.pdfStructure ? '1' : '0');
+            ecrireReglagesFeuille(Object.assign(lireReglagesFeuille(), this.pdfStructureReg));   // la feuille de structure reprend ces réglages
+            this.pdfStructureReg = {};
             localStorage.setItem(PDF_GRILLE_KEY, this.pdfGrille ? '1' : '0');
             localStorage.setItem(PDF_DIAGRAMS_KEY, this.pdfDiagrams ? '1' : '0');
             if (!sel.disabled) this.setPdfMeasuresPerLine(this.pdfMeasuresPerLine);
@@ -16541,11 +16560,21 @@ class HarmoHubApp {
         };
     }
 
+    // Les réglages de la feuille de structure tels qu'ils servent au PDF : ceux enregistrés, par-dessus ceux changés dans la fenêtre d'export, sur le papier du PDF (A4, même orientation).
+    regStructurePdf() {
+        const reg = Object.assign(lireReglagesFeuille(), this.pdfStructureReg);
+        reg.format = 'a4';
+        reg.orientation = this.pdfOrientation === 'paysage' ? 'landscape' : 'portrait';
+        return reg;
+    }
+
     // Les réglages du PDF, pour les remettre tels quels si l'on annule (l'aperçu les modifie en mémoire à chaque geste).
     etatPdf() {
-        const champs = ['showVoicingPdf', 'pdfGrille', 'pdfDiagrams', 'pdfInstruments', 'pdfParoles', 'pdfParolesTaille', 'pdfSautParPartie', 'pdfMeasuresPerLine', 'pdfLargeur',
+        const champs = ['showVoicingPdf', 'pdfGrille', 'pdfStructure', 'pdfDiagrams', 'pdfInstruments', 'pdfParoles', 'pdfParolesTaille', 'pdfSautParPartie', 'pdfMeasuresPerLine', 'pdfLargeur',
             'pdfDiagTaille', 'pdfDiagParLigne', 'pdfHauteur', 'pdfPages', 'pdfOrientation', 'pdfTaille'];
-        return Object.fromEntries(champs.map(c => [c, this[c]]));
+        const etat = Object.fromEntries(champs.map(c => [c, this[c]]));
+        etat.pdfStructureReg = { ...this.pdfStructureReg };
+        return etat;
     }
     restaurerEtatPdf(etat) { Object.assign(this, etat); }
 
@@ -16567,11 +16596,14 @@ class HarmoHubApp {
         this._pagesApercuPdf = pages;
         feuilles.innerHTML = '';
         pages.forEach((page, i) => {
+            const plein = page.classList.contains('sf-page');   // page de structure : la feuille entière, sans marge de plus
             const haut = page.getBoundingClientRect().height || 1;
             const ratio = g.largeurPx / haut;
             let imgW = g.maxWmm, imgH = imgW / ratio;
             if (imgH > g.maxHmm) { imgH = g.maxHmm; imgW = imgH * ratio; }
-            const k = imgW * PDF_MM_PX / g.largeurPx;
+            const largeurPage = plein ? page.getBoundingClientRect().width : g.largeurPx;
+            const k = plein ? g.feuilleW * PDF_MM_PX / largeurPage : imgW * PDF_MM_PX / g.largeurPx;
+            const marge = plein ? 0 : g.marge;
             const boite = document.createElement('div');
             boite.className = 'pdf-feuille-boite';
             boite.dataset.w = String(g.feuilleW * PDF_MM_PX);
@@ -16581,7 +16613,7 @@ class HarmoHubApp {
             feuille.style.cssText = `width:${g.feuilleW * PDF_MM_PX}px; height:${g.feuilleH * PDF_MM_PX}px;`;
             const contenu = document.createElement('div');
             contenu.className = 'pdf-feuille-page';
-            contenu.style.cssText = `left:${g.marge * PDF_MM_PX}px; top:${g.marge * PDF_MM_PX}px; width:${g.largeurPx}px; transform:scale(${k}); ${vars}`;
+            contenu.style.cssText = `left:${marge * PDF_MM_PX}px; top:${marge * PDF_MM_PX}px; width:${largeurPage}px; transform:scale(${k}); ${vars}`;
             contenu.appendChild(page.cloneNode(true));
             feuille.appendChild(contenu);
             // Même repère que dans le PDF : « 2 / 3 » en bas à droite dès qu'il y a plusieurs pages.
@@ -16755,7 +16787,9 @@ class HarmoHubApp {
             });
             if (pagesDiag.length > 1) pageDiag.replaceWith(...pagesDiag);
         }
-        return [...hote.querySelectorAll('.print-page')];
+        // Structure : ses pages vont en tête, déjà à la taille d'une feuille entière (marges comprises, voir geometrieFeuille).
+        if (this.pdfStructure) hote.prepend(...this.fabriquerPagesFeuille(this.regStructurePdf()).pages.children);
+        return [...hote.querySelectorAll('.print-page, .sf-page')];
     }
 
     // ---------- Vitesse de l'export (22/12) : « la génération du PDF a été trop lente » ----------
@@ -16882,9 +16916,10 @@ class HarmoHubApp {
             for (let i = 0; i < pages.length; i++) {
                 const page = pages[i];
                 const img = await this.enFilePdf(() => this.rasteriserPagePdf(page, g));
+                if (i > 0) pdf.addPage();
+                if (page.classList.contains('sf-page')) { pdf.addImage(img.url, 'JPEG', 0, 0, pageW, pageH); continue; }   // une page de structure est déjà une feuille entière, marges comprises
                 let imgW = maxW, imgH = imgW / img.ratio;
                 if (imgH > maxH) { imgH = maxH; imgW = imgH * img.ratio; } // page très longue (grille copieuse) : borne par la hauteur plutôt que la largeur
-                if (i > 0) pdf.addPage();
                 pdf.addImage(img.url, 'JPEG', g.marge, g.marge, imgW, imgH);
             }
             // Plusieurs pages : « 2 / 3 » en bas à droite, pour que le groupe se retrouve (« reprenez page 2 »). Chiffres seuls : la police de base de jsPDF ne connaît pas tous les caractères.

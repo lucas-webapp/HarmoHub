@@ -3,7 +3,7 @@
 // par défaut » dit comme tel), export plus rapide (pages déjà rastérisées gardées). Les gestes sont ceux de l'utilisateur ; `window.app` ne sert qu'à relire l'état.
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
-import { choisirDansMenuFichiers, telecharger, ouvrirOngletPdf } from './aide-fichiers';
+import { choisirDansMenuFichiers, telecharger, ouvrirOngletPdf, Telechargement } from './aide-fichiers';
 import { reglagesMorceau } from '../grille/aide-grille';
 
 const ROOTS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -14,7 +14,7 @@ const onglet = (page: Page, nom: string) => fenetre(page).getByRole('tab', { nam
 const feuilles = (page: Page) => page.locator('#pdf-apercu-feuilles .pdf-feuille');
 const etat = (page: Page) => page.locator('#pdf-apercu-etat');
 const liste = (page: Page, nom: string) => fenetre(page).getByRole('combobox', { name: nom, exact: true });
-const GRILLE = 'Grille des accords sur le PDF', DIAG = 'Diagrammes des accords sur le PDF', PAROLES = 'Paroles sur le PDF';
+const STRUCTURE = 'Structure du morceau sur le PDF', GRILLE = 'Grille des accords sur le PDF', DIAG = 'Diagrammes des accords sur le PDF', PAROLES = 'Paroles sur le PDF';
 
 const troisParties = () => reglagesMorceau([
   { titre: 'Couplet', accords: accordsN(4) }, { titre: 'Refrain', accords: accordsN(4) }, { titre: 'Pont', accords: accordsN(4) },
@@ -164,6 +164,104 @@ test.describe('Fenêtre d\'export PDF : onglets et aperçu en direct @fichiers',
     const avant = dernier;
     await telecharger(page, () => fenetre(page).getByRole('button', { name: 'Exporter', exact: true }).click());
     expect(await page.evaluate(() => (window as any).app.statsPdf.rastres)).toBe(avant);
+  });
+});
+
+const pagesPdf = (t: Telechargement) => (t.contenu.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+const pagesStructure = (page: Page) => page.locator('#pdf-apercu-feuilles .sf-page');
+
+test.describe('Structure du morceau : une rubrique du même PDF @fichiers', () => {
+  test('« Structure » est décochée au départ ; la cocher ajoute son onglet EN TÊTE et sa page avant la grille @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: troisParties() });
+    await ouvrir(page);
+    await interrupteur(page, DIAG).click();
+    await expect(interrupteur(page, STRUCTURE)).toHaveAttribute('aria-checked', 'false');
+    await expect(onglet(page, 'Structure')).toBeHidden();
+    await expect(pagesStructure(page)).toHaveCount(0);
+    await expect(feuilles(page)).toHaveCount(1);
+    await interrupteur(page, STRUCTURE).click();
+    await expect(fenetre(page).getByRole('tab')).toHaveText(['Structure', 'Grille', 'Page']);
+    await expect(feuilles(page)).toHaveCount(2);
+    await expect(etat(page)).toHaveText('2 pages A4 · portrait');
+    await expect(pagesStructure(page)).toHaveCount(1);
+    // la page de structure vient avant la grille, et dit le nom du morceau et ses parties
+    await expect(feuilles(page).first().locator('.sf-page')).toHaveCount(1);
+    await expect(feuilles(page).first()).toContainText('Couplet');
+    await expect(feuilles(page).first()).toContainText('Trois');
+    await expect(feuilles(page).nth(1).locator('.print-chord-row').first()).toBeVisible();
+  });
+
+  test('la page de structure suit l\'orientation de l\'onglet Page, sur le même papier A4 @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: troisParties() });
+    await ouvrir(page);
+    await interrupteur(page, STRUCTURE).click();
+    await interrupteur(page, DIAG).click();
+    await interrupteur(page, GRILLE).click();                     // la structure seule
+    await expect(interrupteur(page, STRUCTURE)).toBeDisabled();   // la dernière rubrique cochée reste
+    const portrait = (await feuilles(page).first().boundingBox())!;
+    await ouvrirOngletPdf(page, 'Page');
+    await liste(page, 'Page').selectOption('paysage');
+    await expect(etat(page)).toHaveText('1 page A4 · paysage');
+    const paysage = (await feuilles(page).first().boundingBox())!;
+    expect(portrait.width / portrait.height).toBeLessThan(1);
+    expect(paysage.width / paysage.height).toBeGreaterThan(1);
+    await expect(pagesStructure(page)).toHaveCount(1);
+    const contenu = (await pagesStructure(page).first().boundingBox())!;   // et la page de structure elle-même passe en paysage, pas seulement la feuille
+    expect(contenu.width / contenu.height).toBeGreaterThan(1);
+  });
+
+  test('les réglages de la structure changent l\'aperçu, et seul Exporter les confie à la feuille de structure @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: troisParties() });
+    const stocke = () => page.evaluate(() => JSON.parse(localStorage.getItem('harmohub_feuille_structure') || '{}'));
+    await ouvrir(page);
+    await interrupteur(page, DIAG).click();
+    await interrupteur(page, STRUCTURE).click();
+    await onglet(page, 'Structure').click();
+    const deroule = page.locator('#pdf-apercu-feuilles .sf-deroule');
+    await expect(deroule).toHaveCount(1);
+    await fenetre(page).getByRole('switch', { name: 'Déroulé (structure)' }).click();
+    await expect(deroule).toHaveCount(0);                         // l'aperçu suit
+    await fenetre(page).getByRole('combobox', { name: 'Colonnes', exact: true }).selectOption('2');
+    await expect(page.locator('#pdf-apercu-feuilles .sf-col2')).toHaveCount(1);
+    await fenetre(page).getByRole('button', { name: 'Annuler' }).click();
+    expect((await stocke()).deroule).toBeUndefined();             // rien n'est retenu
+    expect(await page.evaluate(() => (window as any).app.pdfStructure)).toBe(false);
+    await ouvrir(page);
+    await interrupteur(page, STRUCTURE).click();
+    await onglet(page, 'Structure').click();
+    await expect(fenetre(page).getByRole('switch', { name: 'Déroulé (structure)' })).toHaveAttribute('aria-checked', 'true');
+    await fenetre(page).getByRole('switch', { name: 'Déroulé (structure)' }).click();
+    await telecharger(page, () => fenetre(page).getByRole('button', { name: 'Exporter', exact: true }).click());
+    expect((await stocke()).deroule).toBe(false);                 // la feuille de structure reprend le réglage
+    expect(await page.evaluate(() => localStorage.getItem('harmohubPdfStructure'))).toBe('1');
+    await ouvrir(page);
+    await expect(interrupteur(page, STRUCTURE)).toHaveAttribute('aria-checked', 'true');   // retenu d'un export au suivant
+  });
+
+  test('le vrai PDF compte la page de structure en plus, et sans la rubrique il est celui d\'avant @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: troisParties() });
+    await ouvrir(page);
+    await interrupteur(page, DIAG).click();
+    const sans = await telecharger(page, () => fenetre(page).getByRole('button', { name: 'Exporter', exact: true }).click());
+    await ouvrir(page);
+    await interrupteur(page, STRUCTURE).click();
+    const avec = await telecharger(page, () => fenetre(page).getByRole('button', { name: 'Exporter', exact: true }).click());
+    expect(pagesPdf(avec)).toBe(pagesPdf(sans) + 1);
+    // Où chaque image est posée (matrice « cm » de la page) : la structure occupe la feuille ENTIÈRE (marges comprises), la grille garde les marges de 10 mm.
+    const images = [...avec.contenu.toString('latin1').matchAll(/([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm/g)].map(m => ({ largeur: parseFloat(m[1]), x: parseFloat(m[3]) }));
+    expect(images.length).toBeGreaterThanOrEqual(2);
+    expect(images[0].largeur).toBeCloseTo(595.28, 0);
+    expect(images[0].x).toBe(0);
+    expect(images[1].x).toBeGreaterThan(20);
+  });
+
+  test('téléphone : la rubrique Structure s\'atteint et se règle au doigt @mobile', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: troisParties() });
+    await ouvrir(page);
+    await interrupteur(page, STRUCTURE).click();
+    await onglet(page, 'Structure').click();
+    await expect(fenetre(page).getByRole('switch', { name: 'Déroulé (structure)' })).toBeVisible();
+    await expect(pagesStructure(page)).toHaveCount(1);
   });
 });
 

@@ -8124,8 +8124,8 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 #pdf-export-modal .pdf-modal { width: min(1100px, 96vw); max-width: none; height: min(900px, 94vh); max-height: 94vh; display: flex; flex-direction: column; }
 #pdf-export-modal .pdf-corps { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 14px 10px; }
 #pdf-export-modal .pdf-reglages { flex: 0 0 320px; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
-#pdf-export-modal .pdf-contenu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-#pdf-export-modal .pdf-puce { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 7px 10px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: var(--fs-sm); font-weight: 600; }
+#pdf-export-modal .pdf-contenu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#pdf-export-modal .pdf-puce { min-width: 0; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: var(--fs-sm); font-weight: 600; }
 #pdf-export-modal .pdf-puce .switch:disabled { opacity: .5; cursor: not-allowed; }
 #pdf-export-modal .pdf-onglets { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
 #pdf-export-modal .pdf-onglet { flex: 0 0 auto; min-width: 0; height: 32px; padding: 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; background: transparent; color: var(--text-muted); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }

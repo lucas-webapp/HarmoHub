@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612221100">
+    <link rel="stylesheet" href="style.css?v=202612221500">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612221100">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612221500">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -371,6 +371,12 @@
                 <div class="pdf-reglages">
                     <div class="pdf-contenu" role="group" aria-label="Ce qui figure sur le PDF">
                         <div class="pdf-puce">
+                            <label for="pdf-opt-structure">Structure</label>
+                            <button type="button" id="pdf-opt-structure" class="switch" role="switch" aria-checked="false" aria-label="Structure du morceau sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="pdf-puce">
                             <label for="pdf-opt-grille">Grille</label>
                             <button type="button" id="pdf-opt-grille" class="switch" role="switch" aria-checked="true" aria-label="Grille des accords sur le PDF">
                                 <span class="switch-thumb"></span>
@@ -390,10 +396,65 @@
                         </div>
                     </div>
                     <div class="pdf-onglets" role="tablist" aria-label="Réglages du PDF">
+                        <button type="button" id="pdf-tab-structure" class="pdf-onglet" role="tab" aria-controls="pdf-pan-structure" aria-selected="false">Structure</button>
                         <button type="button" id="pdf-tab-grille" class="pdf-onglet" role="tab" aria-controls="pdf-pan-grille" aria-selected="true">Grille</button>
                         <button type="button" id="pdf-tab-diagrammes" class="pdf-onglet" role="tab" aria-controls="pdf-pan-diagrammes" aria-selected="false">Diagrammes</button>
                         <button type="button" id="pdf-tab-paroles" class="pdf-onglet" role="tab" aria-controls="pdf-pan-paroles" aria-selected="false">Paroles</button>
                         <button type="button" id="pdf-tab-page" class="pdf-onglet" role="tab" aria-controls="pdf-pan-page" aria-selected="false">Page</button>
+                    </div>
+                    <div id="pdf-pan-structure" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-structure" hidden>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-struct-colonnes">Colonnes</label>
+                            <select id="pdf-opt-struct-colonnes"><option value="1">1</option><option value="2">2</option></select>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-ajuster" title="Réduit la taille si besoin pour que la structure tienne sur une page">Tout sur une page</label>
+                            <button type="button" id="pdf-struct-ajuster" class="switch" role="switch" aria-checked="false" aria-label="Tout sur une page (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-infos">Tonalité, tempo, durée</label>
+                            <button type="button" id="pdf-struct-infos" class="switch" role="switch" aria-checked="false" aria-label="Tonalité, tempo, durée (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-deroule">Déroulé</label>
+                            <button type="button" id="pdf-struct-deroule" class="switch" role="switch" aria-checked="false" aria-label="Déroulé (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-accords">Accords de chaque partie</label>
+                            <button type="button" id="pdf-struct-accords" class="switch" role="switch" aria-checked="false" aria-label="Accords de chaque partie (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-commentaires">Commentaires</label>
+                            <button type="button" id="pdf-struct-commentaires" class="switch" role="switch" aria-checked="false" aria-label="Commentaires (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-temps" title="« à 1:32 »">Repère de temps</label>
+                            <button type="button" id="pdf-struct-temps" class="switch" role="switch" aria-checked="false" aria-label="Repère de temps (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-accordsUtilises">Liste des accords utilisés</label>
+                            <button type="button" id="pdf-struct-accordsUtilises" class="switch" role="switch" aria-checked="false" aria-label="Liste des accords utilisés (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-struct-couleurs">Couleurs</label>
+                            <button type="button" id="pdf-struct-couleurs" class="switch" role="switch" aria-checked="false" aria-label="Couleurs (structure)">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
                     </div>
                     <div id="pdf-pan-grille" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-grille">
                         <div class="settings-select-row">
@@ -2265,19 +2326,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612221100"></script>
+    <script src="synchro-cloud.js?v=202612221500"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612221100"></script>
-    <script src="sequenceur.js?v=202612221100"></script>
+    <script src="synchro-doigtes.js?v=202612221500"></script>
+    <script src="sequenceur.js?v=202612221500"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612221100"></script>
+    <script src="script.js?v=202612221500"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612221100"></script>
+    <script src="synchro-harmohub.js?v=202612221500"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>
