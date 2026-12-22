@@ -4583,15 +4583,6 @@ select.song-select-narrow {
     padding: 6px 8px;
     text-align: center;
 }
-/* Numéro de mesure : coin haut-droit, une seule fois par mesure (pas à chaque accord) */
-.print-chord-measure {
-    position: absolute;
-    top: 4px;
-    right: 6px;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    color: #777;
-}
 .print-chord-sym {
     display: block;
     font-size: calc(var(--fs-md) * var(--pdf-sym-k, 1)); /* « Taille des accords » de la boîte d'export PDF (voir PDF_TAILLES) */
@@ -8109,3 +8100,19 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 .print-lyric-accords, .print-lyric-texte { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; line-height: 1.35; white-space: pre; }
 .print-lyric-accords { font-weight: 700; color: #1a5fb4; min-height: 1.35em; }
 .print-lyric-texte { color: #111; }
+
+/* ---- PDF : plusieurs accords dans une même mesure = UN rectangle, séparés par un trait fin (22/12). Bloc en FIN de fichier (cascade). ----
+   Retour utilisateur : « des rectangles complètement séparés… un grand rectangle avec un rideau entre les accords ». Chaque accord garde sa part
+   proportionnelle (flex = son nombre de temps) ; le trait est celui des graduations de la règle, en plus clair que la bordure de la case. */
+.print-chord-cell-groupe { padding: 6px 0; align-items: stretch; justify-content: stretch; }
+.print-chord-part {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 4px;
+    box-sizing: border-box;
+}
+.print-chord-part + .print-chord-part { border-left: 1px solid #c4c4c4; }
+.print-chord-above-part { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.print-chord-groupe .print-chord-above { gap: 0; }

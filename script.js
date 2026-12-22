@@ -16130,7 +16130,8 @@ class HarmoHubApp {
                 const rowBeatsUsed = rowCells.reduce((sum, c) => sum + c.span, 0);
                 const rowBeatsDenom = beatsPerRow;
                 gridInner += `<div class="print-chord-row">`;
-                rowCells.forEach(s => {
+                // Ce que porte UNE case d'accord : son nom, et le bandeau (degré, position, fonction) qui la surmonte.
+                const contenuCase = (s) => {
                     const data = sec.chords[s.index];
                     const chord = new Chord(data.root, data.quality, beatsFromData(data), data.inversion, data.drop, octaveFromData(data), data.bass, data.guitarLock, data.extraNotes);
                     const chordUseFlats = useFlatsForChordRoot(NOTES.indexOf(data.root), NOTES.indexOf(gRoot), gMode, useFlats);
@@ -16146,33 +16147,56 @@ class HarmoHubApp {
                     // Fonction harmonique (voir chordFunction) : même réglage que la grille à l'écran
                     // (this.showChordFunction), "?" en zone grise plutôt qu'absente sans explication.
                     const fn = (s.isFirst && this.showChordFunction) ? this.chordFunction(gRoot, gMode, data.root, data.quality) : null;
-                    const measureEl = s.barStart ? `<span class="print-chord-measure">${s.barNumber}</span>` : '';
                     const romanEl = roman ? `<span class="print-chord-roman">${roman}</span>` : '';
                     const voicingEl = voicingBadge ? `<span class="print-chord-voicing-badge">${voicingBadge}</span>` : '';
                     const functionEl = this.showChordFunction ? `<span class="print-chord-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}">${fn || '?'}</span>` : '';
                     const aboveParts = [romanEl, voicingEl, functionEl].filter(Boolean);
                     const aboveHtml = aboveParts.join('<span class="print-chord-above-sep">·</span>');
-                    // Bandeau degré/voicing AU-DESSUS de la case bordée (jamais dedans, voir
-                    // .print-chord-above) — toujours présent, même vide, pour que toutes les cases
-                    // d'une même ligne démarrent à la même hauteur. La case elle-même ne contient plus
-                    // que le numéro de mesure + le symbole : plus de 2e ligne optionnelle dedans, donc
-                    // plus plus de hauteurs incohérentes d'une case à l'autre sur la même ligne (retour
-                    // utilisateur).
+                    if (s.isFirst) allChords.push({ chord, sym });
+                    return { sym, aboveHtml };
+                };
+                // Les accords d'une même MESURE se rangent dans UN rectangle, séparés par un trait fin (retour
+                // utilisateur du 22/12 : « des rectangles complètement séparés… un grand rectangle d'un temps avec
+                // un rideau entre les accords »). Seuls se regroupent les accords entièrement contenus dans une
+                // mesure : un accord qui la déborde (ou coupé en fin de ligne) garde son rectangle. Une mesure qui
+                // n'a qu'un accord est un rectangle comme avant. Le numéro de mesure n'est plus dans les cases (la
+                // règle en dessous le porte déjà : « je n'en ai pas besoin »).
+                const mesureDe = (c) => (c.split || c.col % beatsPerBar + c.span > beatsPerBar) ? null : Math.floor(c.col / beatsPerBar);
+                const unites = [];
+                rowCells.forEach(c => {
+                    const m = mesureDe(c), derniere = unites[unites.length - 1];
+                    if (m !== null && derniere && derniere.mesure === m) derniere.cases.push(c);
+                    else unites.push({ mesure: m, cases: [c] });
+                });
+                unites.forEach(u => {
+                    const contenus = u.cases.map(contenuCase);
+                    const span = u.cases.reduce((t, c) => t + c.span, 0);
                     // Largeur en % EXACTE du nombre de temps (voir rowBeatsUsed plus haut), pas du
                     // flex-grow : gap/largeur mini éventuels sur .print-chord-wrap ne réduisent alors
                     // plus l'espace dispo pour la répartition, contrairement au flex-grow d'avant, qui
                     // pouvait légèrement désaligner les cases par rapport à la règle graduée en dessous
                     // (elle, sans gap ni largeur mini) — retour utilisateur, la règle doit coller
                     // PARFAITEMENT à la largeur des cases.
-                    const wPct = (s.span / rowBeatsDenom * 100).toFixed(4);
-                    gridInner += `<div class="print-chord-wrap" style="width:${wPct}%;">
-                        <div class="print-chord-above">${aboveHtml}</div>
+                    const wPct = (span / rowBeatsDenom * 100).toFixed(4);
+                    // Bandeau degré/voicing AU-DESSUS de la case bordée (jamais dedans, voir
+                    // .print-chord-above) — toujours présent, même vide, pour que toutes les cases
+                    // d'une même ligne démarrent à la même hauteur.
+                    if (u.cases.length === 1) {
+                        gridInner += `<div class="print-chord-wrap" style="width:${wPct}%;">
+                        <div class="print-chord-above">${contenus[0].aboveHtml}</div>
                         <div class="print-chord-cell">
-                            ${measureEl}
-                            <span class="print-chord-sym">${flatTight(escapeHtml(sym))}</span>
+                            <span class="print-chord-sym">${flatTight(escapeHtml(contenus[0].sym))}</span>
                         </div>
                     </div>`;
-                    if (s.isFirst) allChords.push({ chord, sym });
+                    } else {
+                        const flex = (i) => `style="flex:${u.cases[i].span} 1 0;"`;
+                        gridInner += `<div class="print-chord-wrap print-chord-groupe" style="width:${wPct}%;">
+                        <div class="print-chord-above">${contenus.map((c, i) => `<div class="print-chord-above-part" ${flex(i)}>${c.aboveHtml}</div>`).join('')}</div>
+                        <div class="print-chord-cell print-chord-cell-groupe">
+                            ${contenus.map((c, i) => `<div class="print-chord-part" ${flex(i)}><span class="print-chord-sym">${flatTight(escapeHtml(c.sym))}</span></div>`).join('')}
+                        </div>
+                    </div>`;
+                    }
                 });
                 gridInner += `</div>`;
 

@@ -361,80 +361,109 @@
          répéter n'a pas besoin des mêmes détails que celle qu'on donne à quelqu'un d'autre. Les choix
          sont mémorisés d'un export au suivant, donc réexporter à l'identique reste un simple aller. -->
     <div id="pdf-export-modal" class="settings-overlay" hidden>
-        <div class="settings-modal unsaved-modal" role="dialog" aria-modal="true" aria-labelledby="pdf-export-modal-title">
+        <div class="settings-modal apercu-modal pdf-modal" role="dialog" aria-modal="true" aria-labelledby="pdf-export-modal-title">
             <div class="settings-header">
                 <h2 id="pdf-export-modal-title">Exporter en PDF</h2>
             </div>
-            <div class="settings-body">
-                <div class="settings-content unsaved-modal-body">
-                    <p>Que faire figurer sur le PDF&nbsp;?</p>
-                    <div class="settings-toggle-row">
-                        <label for="pdf-opt-voicing">Position d'accord (O3-R1)</label>
-                        <button type="button" id="pdf-opt-voicing" class="switch" role="switch" aria-checked="false" aria-label="Position d'accord sur le PDF">
-                            <span class="switch-thumb"></span>
-                        </button>
+            <!-- 22/12 : les réglages sont rangés par RUBRIQUE (Grille, Diagrammes, Paroles, Page) et l'aperçu de la feuille se met à jour à chaque
+                 changement. On coche ce qu'on veut imprimer ; l'onglet d'une rubrique décochée disparaît. -->
+            <div class="pdf-corps">
+                <div class="pdf-reglages">
+                    <div class="pdf-contenu" role="group" aria-label="Ce qui figure sur le PDF">
+                        <div class="pdf-puce">
+                            <label for="pdf-opt-grille">Grille</label>
+                            <button type="button" id="pdf-opt-grille" class="switch" role="switch" aria-checked="true" aria-label="Grille des accords sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="pdf-puce">
+                            <label for="pdf-opt-diagrams">Diagrammes</label>
+                            <button type="button" id="pdf-opt-diagrams" class="switch" role="switch" aria-checked="true" aria-label="Diagrammes des accords sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="pdf-puce">
+                            <label for="pdf-opt-paroles">Paroles</label>
+                            <button type="button" id="pdf-opt-paroles" class="switch" role="switch" aria-checked="false" aria-label="Paroles sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="settings-toggle-row">
-                        <label for="pdf-opt-diagrams">Diagrammes des accords</label>
-                        <button type="button" id="pdf-opt-diagrams" class="switch" role="switch" aria-checked="true" aria-label="Diagrammes des accords sur le PDF">
-                            <span class="switch-thumb"></span>
-                        </button>
+                    <div class="pdf-onglets" role="tablist" aria-label="Réglages du PDF">
+                        <button type="button" id="pdf-tab-grille" class="pdf-onglet" role="tab" aria-controls="pdf-pan-grille" aria-selected="true">Grille</button>
+                        <button type="button" id="pdf-tab-diagrammes" class="pdf-onglet" role="tab" aria-controls="pdf-pan-diagrammes" aria-selected="false">Diagrammes</button>
+                        <button type="button" id="pdf-tab-paroles" class="pdf-onglet" role="tab" aria-controls="pdf-pan-paroles" aria-selected="false">Paroles</button>
+                        <button type="button" id="pdf-tab-page" class="pdf-onglet" role="tab" aria-controls="pdf-pan-page" aria-selected="false">Page</button>
                     </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-diag-taille">Taille des diagrammes</label>
-                        <select id="pdf-opt-diag-taille"></select>
+                    <div id="pdf-pan-grille" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-grille">
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-largeur">Largeur des cases</label>
+                            <select id="pdf-opt-largeur"></select>
+                        </div>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-measures">Mesures par ligne</label>
+                            <select id="pdf-opt-measures"></select>
+                        </div>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-hauteur">Hauteur des cases</label>
+                            <select id="pdf-opt-hauteur"></select>
+                        </div>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-taille">Taille des accords</label>
+                            <select id="pdf-opt-taille"></select>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-opt-voicing">Position d'accord (O3-R1)</label>
+                            <button type="button" id="pdf-opt-voicing" class="switch" role="switch" aria-checked="false" aria-label="Position d'accord sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-diag-ligne">Diagrammes par ligne</label>
-                        <select id="pdf-opt-diag-ligne"></select>
+                    <div id="pdf-pan-diagrammes" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-diagrammes" hidden>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-diag-taille">Taille des diagrammes</label>
+                            <select id="pdf-opt-diag-taille"></select>
+                        </div>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-diag-ligne">Diagrammes par ligne</label>
+                            <select id="pdf-opt-diag-ligne"></select>
+                        </div>
                     </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-largeur">Largeur des cases</label>
-                        <select id="pdf-opt-largeur"></select>
+                    <div id="pdf-pan-paroles" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-paroles" hidden>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-paroles-taille">Taille du texte</label>
+                            <select id="pdf-opt-paroles-taille"></select>
+                        </div>
                     </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-measures">Mesures par ligne</label>
-                        <select id="pdf-opt-measures"></select>
-                    </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-orientation">Page</label>
-                        <select id="pdf-opt-orientation">
-                            <option value="portrait">Portrait</option>
-                            <option value="paysage">Paysage</option>
-                        </select>
-                    </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-taille">Taille des accords</label>
-                        <select id="pdf-opt-taille"></select>
-                    </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-hauteur">Hauteur des cases</label>
-                        <select id="pdf-opt-hauteur"></select>
-                    </div>
-                    <div class="settings-toggle-row">
-                        <label for="pdf-opt-saut">Une page par partie</label>
-                        <button type="button" id="pdf-opt-saut" class="switch" role="switch" aria-checked="false" aria-label="Une page par partie sur le PDF">
-                            <span class="switch-thumb"></span>
-                        </button>
-                    </div>
-                    <div class="settings-toggle-row">
-                        <label for="pdf-opt-paroles">Paroles, sur des pages à part</label>
-                        <button type="button" id="pdf-opt-paroles" class="switch" role="switch" aria-checked="false" aria-label="Paroles sur le PDF">
-                            <span class="switch-thumb"></span>
-                        </button>
-                    </div>
-                    <div class="settings-select-row">
-                        <label for="pdf-opt-pages">Morceau long</label>
-                        <select id="pdf-opt-pages">
-                            <option value="couper">Couper en pages</option>
-                            <option value="reduire">Tout sur une page</option>
-                        </select>
-                    </div>
-                    <div class="unsaved-modal-actions">
-                        <button type="button" id="pdf-export-go" class="btn-blue">Exporter</button>
-                        <button type="button" id="pdf-export-cancel" class="btn-sec">Annuler</button>
+                    <div id="pdf-pan-page" class="pdf-panneau" role="tabpanel" aria-labelledby="pdf-tab-page" hidden>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-orientation">Page</label>
+                            <select id="pdf-opt-orientation">
+                                <option value="portrait">Portrait</option>
+                                <option value="paysage">Paysage</option>
+                            </select>
+                        </div>
+                        <div class="settings-toggle-row">
+                            <label for="pdf-opt-saut">Une page par partie</label>
+                            <button type="button" id="pdf-opt-saut" class="switch" role="switch" aria-checked="false" aria-label="Une page par partie sur le PDF">
+                                <span class="switch-thumb"></span>
+                            </button>
+                        </div>
+                        <div class="settings-select-row">
+                            <label for="pdf-opt-pages">Morceau long</label>
+                            <select id="pdf-opt-pages">
+                                <option value="couper">Couper en pages</option>
+                                <option value="reduire">Tout sur une page</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
+                <div class="apercu-scene pdf-scene"><div id="pdf-apercu-feuilles" aria-label="Aperçu du PDF"></div></div>
+            </div>
+            <div class="apercu-pied">
+                <span id="pdf-apercu-etat" class="apercu-etat" role="status"></span>
+                <button type="button" id="pdf-export-cancel" class="btn-sec">Annuler</button>
+                <button type="button" id="pdf-export-go" class="btn-blue">Exporter</button>
             </div>
         </div>
     </div>
