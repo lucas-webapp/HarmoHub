@@ -264,4 +264,52 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
       await page.evaluate(() => { (window as any).app.loopRange = null; (window as any).app.loadProgression(); });
     }
   });
+
+  test('grille : Échap pendant le tracé l\'abandonne et remet la plage d\'avant ; bouger encore ne la ranime pas @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: accordsN(4) });
+    // une plage posée : accords 0 à 1
+    const a = await centre(regle(page, 0), 0.7), b = await centre(caseN(page, 0, 1));
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, a.y, { steps: 5 }); await page.mouse.up();
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
+    // un nouveau tracé 2 → 3, interrompu par Échap
+    const d = await centre(regle(page, 2), 0.7), e = await centre(caseN(page, 0, 3));
+    await page.mouse.move(d.x, d.y); await page.mouse.down(); await page.mouse.move(e.x, d.y, { steps: 6 });
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 2, endSection: 0, endIndex: 3 });
+    await page.keyboard.press('Escape');
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });   // la plage d'avant, pas « aucune »
+    await page.mouse.move(e.x - 10, d.y, { steps: 3 });
+    await page.mouse.up();
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
+    await expect(bandesGrille(page)).toHaveCount(1);
+    await page.keyboard.press('Escape');                       // hors tracé, Échap garde son sens du 02/12 : il efface la plage
+    expect(await plage(page)).toBeNull();
+  });
+
+  test('séquenceur : Échap pendant le tracé de la bande la retire, ou remet celle d\'avant @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await ouvrirSequenceur(page);
+    const t0 = (await grille(page).locator('.sq-temps[data-c="0"][data-k="0"]').boundingBox())!;
+    const t1 = (await grille(page).locator('.sq-temps[data-c="1"][data-k="4"]').boundingBox())!;
+    const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="4"]').boundingBox())!;
+    const y = t0.y + 8;
+    // 1) sans plage avant : Échap en plein tracé, et plus rien
+    await page.mouse.move(t0.x + 8, y); await page.mouse.down(); await page.mouse.move(t1.x + 4, y, { steps: 6 });
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
+    await page.keyboard.press('Escape');
+    expect(await plage(page)).toBeNull();
+    await page.mouse.move(t3.x + 4, y, { steps: 4 });
+    await page.mouse.up();
+    expect(await plage(page)).toBeNull();
+    await expect(bandeSeq(page)).toHaveCount(0);
+    // 2) avec une plage 0 → 1 : un nouveau tracé abandonné la laisse intacte
+    await page.mouse.move(t0.x + 8, y); await page.mouse.down(); await page.mouse.move(t1.x + 4, y, { steps: 6 }); await page.mouse.up();
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
+    const t2 = (await grille(page).locator('.sq-temps[data-c="2"][data-k="2"]').boundingBox())!;
+    await page.mouse.move(t2.x + 4, y); await page.mouse.down(); await page.mouse.move(t3.x + 4, y, { steps: 6 });
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 2, endSection: 0, endIndex: 3 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
+    await expect(bandeSeq(page)).toHaveCount(1);
+  });
 });

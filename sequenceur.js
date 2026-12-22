@@ -1567,10 +1567,33 @@
                     this.annulerGeste();
                     return;
                 }
+                if (g.type === 'boucle' && g.avant) {
+                    // Un tracé de la plage orange : Échap l'abandonne et remet la plage d'avant (essai du 23/12 ; avant, il l'effaçait et le tracé la refaisait aussitôt).
+                    e.stopPropagation(); e.preventDefault();
+                    const bande = this.grille.querySelector('.sq-boucle'); if (bande) bande.style.clipPath = '';
+                    this._geste = null; this.retirerTrace();
+                    this.app.restaurerPlage(g.avant);
+                    return;
+                }
+                if (g.trace && !g.annulationPosee) {
+                    // Un tracé au pixel (création ou étirement d'une note) n'a RIEN écrit avant le relâchement : Échap retire la barre et oublie le geste (essai du 23/12 :
+                    // la touche ne faisait rien, la note était posée au lâcher malgré Échap).
+                    e.stopPropagation(); e.preventDefault();
+                    this.annulerGeste();
+                    return;
+                }
                 if (!g.annulationPosee) return;
                 e.stopPropagation(); e.preventDefault();
                 this.annulerGeste();
                 this.app.undo();
+            }, true);
+            // La grille défile PENDANT un tracé (molette, barre de défilement) : la barre est posée sur la page, elle ne suit pas toute seule. On remesure les cases et on la repose
+            // sous le pointeur, sinon elle resterait à l'ancienne hauteur, loin de la ligne où la note sera posée (essai du 23/12).
+            document.addEventListener('scroll', () => {
+                const g = this._geste;
+                if (!g || !g.trace || !g.cases || g.xTrace == null || !this.estOuvert() || this.modeTel()) return;
+                g.cases.forEach(q => { q.rect = q.el.getBoundingClientRect(); });
+                if (g.etire) this.tracerEtirement(g, g.xTrace); else this.tracerPeinture(g, g.xTrace);
             }, true);
             // FLÈCHES (amélioration 6) : les notes choisies bougent d'une croche (← →) ou d'une ligne (↑ ↓), comme avec la souris, sous une annulation.
             document.addEventListener('keydown', (e) => {
@@ -2414,9 +2437,9 @@
                 const bord = t.closest('.sq-boucle-bord');
                 if (bord && r) {
                     const gauche = bord.dataset.bord === 'gauche';
-                    this._geste = { type: 'boucle', mode: gauche ? 'bord-gauche' : 'bord-droit', retire: true, fixe: gauche ? r.endIndex : r.startIndex, c0: c, c1: c, bouge: false, x0: e.clientX };
+                    this._geste = { type: 'boucle', mode: gauche ? 'bord-gauche' : 'bord-droit', retire: true, fixe: gauche ? r.endIndex : r.startIndex, c0: c, c1: c, bouge: false, x0: e.clientX, avant: this.app.instantanePlage() };
                 } else {
-                    this._geste = { type: 'boucle', mode: 'corps', retire: true, c0: c, c1: c, bouge: false, x0: e.clientX };
+                    this._geste = { type: 'boucle', mode: 'corps', retire: true, c0: c, c1: c, bouge: false, x0: e.clientX, avant: this.app.instantanePlage() };
                 }
                 return;
             }
@@ -2424,7 +2447,7 @@
             if (temps) {
                 e.preventDefault();
                 const c = +temps.dataset.c;
-                this._geste = { type: 'boucle', mode: 'nouvelle', c0: c, c1: c, bouge: false, x0: e.clientX };
+                this._geste = { type: 'boucle', mode: 'nouvelle', c0: c, c1: c, bouge: false, x0: e.clientX, avant: this.app.instantanePlage() };
                 // Dès l'appui : la plage existe, et la suite du glisser l'étire sous les yeux.
                 this.app.setLoopRange(this._s, c, this._s, c, true);
                 return;
@@ -2773,7 +2796,12 @@
             if (g.faites.has(id)) return;
             g.faites.add(id);
             const m = this.enCours(g, c);
-            const v = this.voixDuGeste(m, c, g.r, g.mode === 'on');
+            // La ligne visée se retrouve par sa HAUTEUR, pas par son rang : poser la première croche d'une note libre fait redessiner le séquenceur, et en vue Piano la fenêtre
+            // des lignes suit la note la plus aiguë, donc le rang `g.r` désigne alors une autre hauteur (essai du 23/12 : un tracé de quatre croches en F4 posait F4, F#4, G4, G#4).
+            if (g.midiLigne === undefined) { const L0 = this._lignes[g.r]; g.midiLigne = L0 && L0.type !== 'voix' ? L0.midi : null; }
+            let r = g.r;
+            if (g.midiLigne != null) { const j = this._lignes.findIndex(L => L.type !== 'voix' && L.midi === g.midiLigne); if (j >= 0) r = j; }
+            const v = this.voixDuGeste(m, c, r, g.mode === 'on');
             if (v == null) return;
             const d = g.derniere;
             if (!poserCroche(m.etat, v, k, g.mode === 'on')) { g.derniere = null; return; }

@@ -13,7 +13,7 @@ const { estBruitReseau } = require('./_harness');
 const V = require('./_verre_commun');
 const R = require('./_retrait_ancien');
 
-plan(41);
+plan(42);
 
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const mk = (r, q) => ({ root: r, quality: q, beats: 4, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' });
@@ -201,10 +201,12 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
     // ======================================================================================================
-    console.log('\n=== F. Intensité : un clic règle la force, il ne sélectionne pas ===');
+    console.log('\n=== F. Intensité : un clic règle la force ET choisit cette note seule (pour le groupe p · mf · f, depuis le 23/12) ===');
     await p.click('#sq-intensite'); await p.waitForTimeout(200);
     await cliquer(p, caseSel(0, 1));
-    check((await sel(p)).n === 0 && await p.evaluate(() => document.querySelector('#sq-grille .sq-case.on.niv-fort') !== null), 'en mode Intensité, le clic change la force de la note et ne la sélectionne pas');
+    // Réécrit le 23/12 (le banc disait « ne la sélectionne pas ») : le clic choisit la note touchée, seule, pour que p · mf · f en affiche et en règle le niveau.
+    check((await sel(p)).n === 1 && await p.evaluate(() => document.querySelector('#sq-grille .sq-case.on.niv-fort') !== null), 'en mode Intensité, le clic change la force de la note ET la choisit, seule (le groupe p · mf · f agit dessus)');
+    check(await p.evaluate(() => !document.getElementById('sq-niveau-fort').disabled && document.getElementById('sq-niveau-fort').getAttribute('aria-pressed') === 'true'), 'et le groupe p · mf · f montre « f » enfoncé pour cette note');
     await p.click('#sq-intensite'); await p.waitForTimeout(200);
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
     check(erreurs.length === 0, `aucune erreur de page (${erreurs.slice(0, 2).join(' | ')})`);

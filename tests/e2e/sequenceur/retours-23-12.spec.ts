@@ -4,7 +4,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  C_AM_F_G, reglagesMorceau, ouvrirSurAccord, ouvrirSequenceur, grille, cellule, croches, boutonIntensite, boutonEffacer, nombreAllume, rythme, poigneeDroite, poigneeGauche, motifStocke,
+  C_AM_F_G, reglagesMorceau, ouvrirSurAccord, ouvrirSequenceur, grille, cellule, croches, boutonIntensite, boutonEffacer, nombreAllume, rythme, poigneeDroite, poigneeGauche, motifStocke, vuePiano, celluleNote,
 } from './aide-sequenceur';
 
 const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
@@ -176,6 +176,84 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     expect(Math.abs((await traceGauche(page)) - xg)).toBeLessThan(1.5);
     await page.mouse.up();
     await expect.poll(() => croches(page, 1, 1)).toEqual([2, 3, 4, 5]);
+  });
+
+  // ── Essai Playwright du 23/12 (suite) : Échap, vue Piano, défilement pendant le tracé ─────────────────────────────────────────────────────────────────────
+  test('5. Échap pendant le tracé d\'une nouvelle note l\'abandonne : la barre disparaît, rien n\'est posé au relâché', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    const depart = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="0"]'));
+    const k4 = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="4"]'));
+    const y = depart.y + depart.height / 2;
+    await page.mouse.move(depart.x + depart.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(k4.x + k4.width / 2, y, { steps: 8 });
+    await expect(page.locator('#sq-trace')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sq-trace')).toHaveCount(0);
+    await page.mouse.move(k4.x + k4.width, y, { steps: 4 });   // bouger encore ne ranime pas le geste
+    await expect(page.locator('#sq-trace')).toHaveCount(0);
+    await page.mouse.up();
+    expect(await nombreAllume(page, 1)).toBe(0);
+  });
+
+  test('5. Échap pendant l\'étirement d\'une note la laisse comme elle était', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    const depart = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="1"]'));
+    const k2 = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="2"]'));
+    const y = depart.y + depart.height / 2;
+    await page.mouse.move(depart.x + depart.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(k2.x + k2.width * 0.8, y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(() => croches(page, 1, 1)).toEqual([1, 2]);
+    const p = await box(poigneeDroite(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="2"]')));
+    const k6 = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="6"]'));
+    await page.mouse.move(p.x + p.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(k6.x + k6.width / 2, y, { steps: 8 });
+    await expect(page.locator('#sq-trace')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sq-trace')).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(() => croches(page, 1, 1)).toEqual([1, 2]);
+    await page.keyboard.press('Control+z');                   // l'annulation défait la CRÉATION (un seul geste a écrit), pas un étirement fantôme
+    await expect.poll(() => nombreAllume(page, 1)).toBe(0);
+  });
+
+  test('5. vue Piano : tracer une note en dehors de l\'accord la pose sur UNE seule hauteur, malgré le décalage des lignes qu\'elle provoque', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    await vuePiano(page).click();
+    const a = await box(celluleNote(page, 1, 'F4', 2)), z = await box(celluleNote(page, 1, 'F4', 5));
+    const y = a.y + a.height / 2;
+    await page.mouse.move(a.x + a.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(z.x + z.width * 0.8, y, { steps: 8 });
+    await page.mouse.up();
+    // ajouter F4 (plus aiguë que tout l'accord) déplace la fenêtre des lignes : les quatre croches doivent pourtant rester sur F4
+    await expect(grille(page).locator('.sq-case.on[data-c="1"]')).toHaveCount(4);
+    for (const nom of await grille(page).locator('.sq-case.on[data-c="1"]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))) expect(nom).toContain(', F4, croche');
+  });
+
+  test('5. la grille défile pendant le tracé : la barre suit sa ligne au lieu de rester à l\'ancienne hauteur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    await vuePiano(page).click();
+    const a = await box(celluleNote(page, 1, 'F4', 2));
+    const y = a.y + a.height / 2;
+    await page.mouse.move(a.x + a.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width * 3, y, { steps: 6 });
+    const hautAvant = await page.locator('#sq-trace').evaluate(e => e.getBoundingClientRect().top);
+    const caseAvant = await celluleNote(page, 1, 'F4', 2).evaluate(e => e.getBoundingClientRect().top);
+    await grille(page).evaluate(e => { e.scrollTop += 40; });   // la molette n'existe pas dans WebKit mobile : on fait défiler la grille elle-même (même événement « scroll »)
+    await expect.poll(async () => (await celluleNote(page, 1, 'F4', 2).evaluate(e => e.getBoundingClientRect().top)) !== caseAvant).toBe(true);   // la grille a bien défilé
+    const caseApres = await celluleNote(page, 1, 'F4', 2).evaluate(e => e.getBoundingClientRect().top);
+    // la barre a défilé comme la ligne (l'événement « scroll » arrive à l'image suivante : on attend qu'elle ait rattrapé la grille)
+    await expect.poll(async () => Math.abs((await page.locator('#sq-trace').evaluate(e => e.getBoundingClientRect().top) - hautAvant) - (caseApres - caseAvant))).toBeLessThan(1.5);
+    await page.mouse.up();
   });
 
   test('6. le nom de la partie est dit au-dessus des notes, aux largeurs où la barre d\'outils le masque ; le morceau garde ses lignes @critique', async ({ ouvrirAppli }) => {

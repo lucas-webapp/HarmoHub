@@ -19122,6 +19122,7 @@ class HarmoHubApp {
         e.stopImmediatePropagation();
         const section = +gridEl.dataset.section;
         const range = this.loopRange;
+        const avantTrace = this.instantanePlage();   // pour qu'Échap en cours de tracé puisse tout remettre comme avant
 
         if (handle) {
             // Une poignée n'apparaît que sur le VRAI bord de la plage (voir buildLoopRangeBars) : pas
@@ -19153,6 +19154,7 @@ class HarmoHubApp {
             }
         }
 
+        this.loopRangeDrag.avant = avantTrace;
         this.loopRangeDragStart = { x: e.clientX, y: e.clientY };
         this._loopPointeur = { x: e.clientX, y: e.clientY };
         document.getElementById('progression-sections').classList.add('plage-en-trace');
@@ -19161,6 +19163,35 @@ class HarmoHubApp {
         window.addEventListener('pointermove', this._onLoopRangeMove);
         window.addEventListener('pointerup', this._onLoopRangeUp);
         window.addEventListener('pointercancel', this._onLoopRangeUp);
+    }
+
+    // La plage à boucler telle qu'elle est (avec l'état de la boucle) : ce qu'Échap remet si l'on abandonne un tracé en cours.
+    instantanePlage() {
+        return { plage: this.loopRange ? { ...this.loopRange } : null, boucle: this.bouclerLecture };
+    }
+    // Échap PENDANT un tracé de la plage (essai du 23/12) : le geste est abandonné et la plage redevient celle d'avant. Avant, la touche effaçait la plage mais le tracé
+    // continuait : la moindre bougeotte la refaisait apparaître. Hors tracé, Échap garde son sens du 02/12 (il efface la plage).
+    restaurerPlage(avant) {
+        this.loopRange = avant && avant.plage ? { ...avant.plage } : null;
+        if (avant) this.bouclerLecture = avant.boucle;
+        this._plageEnAttente = false;
+        this.syncAnneauBoucle();
+        this.loadProgression();
+        if (this._playMode === 'progression') this.liveRestartForGlobalChange();
+    }
+    annulerTracePlage() {
+        const d = this.loopRangeDrag;
+        if (!d) return false;
+        window.removeEventListener('pointermove', this._onLoopRangeMove);
+        window.removeEventListener('pointerup', this._onLoopRangeUp);
+        window.removeEventListener('pointercancel', this._onLoopRangeUp);
+        this.loopRangeDrag = null;
+        this.loopRangeDragStart = null;
+        if (this._loopRaf) { cancelAnimationFrame(this._loopRaf); this._loopRaf = null; }
+        const hote = document.getElementById('progression-sections');
+        if (hote) hote.classList.remove('plage-en-trace');
+        this.restaurerPlage(d.avant);
+        return true;
     }
 
     onLoopRangeMove(e) {
@@ -22111,6 +22142,8 @@ class HarmoHubApp {
             if (e.key === 'Escape' && this.filesOpen) { this.closeFilesWindow(); return; }
             if (e.key === 'Escape' && this.settingsOpen) { this.closeSettings(); return; }
             if (e.key === 'Escape' && this.guitarEditOpen) { this.closeGuitarEditor(); return; }
+            // Un tracé de plage en cours (grille) : Échap l'abandonne et remet la plage d'avant (essai du 23/12).
+            if (e.key === 'Escape' && this.loopRangeDrag && this.annulerTracePlage()) { e.preventDefault(); e.stopPropagation(); return; }
             // Essai neutre du 02/12 (LE-06) : « le seul moyen trouvé pour effacer la plage est de cliquer dessus, Échap ne fait rien ».
             // Après les fenêtres et la multi-sélection (qui gardent la priorité) : Échap efface la plage à boucler, et une lecture en cours
             // reprend sans la plage (voir liveRestartForGlobalChange).
