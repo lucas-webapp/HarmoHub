@@ -19220,6 +19220,76 @@ class HarmoHubApp {
         } else {
             this.setLoopRange(d.anchor.section, d.anchor.index, cur.section, cur.index, true);
         }
+        this.rognerPlagePixel(cur);
+    }
+
+    // LE BORD LIBRE DE LA PLAGE SUIT LE POINTEUR AU PIXEL (23/12, « la barre orange s'accroche au plus proche, mais ça saccade le geste »). La plage est faite d'accords entiers : pendant
+    // le glissé on la dessine donc jusqu'à l'accord sous le pointeur, puis on rogne la bande exactement à l'abscisse du pointeur (clip-path : aucun recalcul de mise en page).
+    // L'accrochage à l'accord le plus proche n'a lieu qu'au relâchement (accrocherPlage).
+    // Quel bord de la plage est libre ? 'fin' ou 'debut', selon le geste et la position du pointeur par rapport à l'ancre.
+    bordLibrePlage(d, cur) {
+        if (d.mode === 'edge-left') return 'debut';
+        if (d.mode === 'edge-right') return 'fin';
+        return this.compareChordPos(cur, d.anchor) >= 0 ? 'fin' : 'debut';
+    }
+    // Le segment (case) de l'accord `pos` le plus proche du pointeur : un accord tenu sur deux lignes en a un par ligne.
+    segmentAccordProche(pos, x, y) {
+        const gridEl = document.querySelector(`#progression-sections .chord-grid[data-section="${pos.section}"]`);
+        if (!gridEl) return null;
+        let meilleur = null, dMin = Infinity;
+        gridEl.querySelectorAll(`.grid-cell[data-index="${pos.index}"]:not(.grid-cell-add)`).forEach(el => {
+            const r = el.getBoundingClientRect();
+            const dx = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0);
+            const dy = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0);
+            if (dx + dy * 3 < dMin) { dMin = dx + dy * 3; meilleur = el; }
+        });
+        return meilleur ? { gridEl, el: meilleur, nb: gridEl.querySelectorAll(`.grid-cell[data-index="${pos.index}"]:not(.grid-cell-add)`).length } : null;
+    }
+    rognerPlagePixel(cur) {
+        const d = this.loopRangeDrag, p = this._loopPointeur;
+        document.querySelectorAll('#progression-sections .loop-range-bar').forEach(b => { b.style.clipPath = ''; });
+        if (!d || !d.moved || !p || !cur) return;
+        const seg = this.segmentAccordProche(cur, p.x, p.y);
+        if (!seg) return;
+        const cr = seg.el.getBoundingClientRect(), libre = this.bordLibrePlage(d, cur);
+        // la bande de la ligne de cet accord : la plus proche, sous la case, dans la même grille
+        let bande = null, dMin = Infinity;
+        seg.gridEl.querySelectorAll('.loop-range-bar').forEach(b => { const r = b.getBoundingClientRect(), dd = Math.abs(r.top - cr.bottom); if (dd < dMin) { dMin = dd; bande = b; } });
+        if (!bande) return;
+        const br = bande.getBoundingClientRect();
+        if (libre === 'fin') { const x = Math.max(br.left, Math.min(br.right, p.x)); bande.style.clipPath = `inset(0 ${br.right - x}px 0 0 round 5px)`; }
+        else { const x = Math.max(br.left, Math.min(br.right, p.x)); bande.style.clipPath = `inset(0 0 0 ${x - br.left}px round 5px)`; }
+    }
+    // L'accord voisin d'une position (dans la partie, ou à cheval sur la partie d'à côté) ; null au bout du morceau.
+    accordVoisin(pos, sens) {
+        const parties = loadProgressionSections();
+        let { section, index } = pos;
+        index += sens;
+        while (section >= 0 && section < parties.length) {
+            const n = ((parties[section] || {}).chords || []).length;
+            if (index >= 0 && index < n) return { section, index };
+            section += sens;
+            index = sens > 0 ? 0 : ((parties[section] || {}).chords || []).length - 1;
+        }
+        return null;
+    }
+    // Au relâchement : le bord libre s'accroche à l'accord le plus proche (le pointeur dans la moitié de l'accord qui touche la plage l'inclut, sinon l'accord d'avant).
+    accrocherPlage(d) {
+        const p = this._loopPointeur;
+        const cur = p ? this.positionPlageSousPointeur(p.x, p.y) : null;
+        if (!cur) return;
+        const seg = this.segmentAccordProche(cur, p.x, p.y);
+        if (!seg || seg.nb !== 1) return;   // un accord coupé sur deux lignes : il reste compris en entier
+        const libre = this.bordLibrePlage(d, cur), r = seg.el.getBoundingClientRect(), milieu = r.left + r.width / 2;
+        const fixe = d.mode === 'edge-left' || d.mode === 'edge-right' ? d.fixed : d.anchor;
+        if (this.compareChordPos(cur, fixe) === 0) return;
+        if ((libre === 'fin' && this.compareChordPos(cur, fixe) < 0) || (libre === 'debut' && this.compareChordPos(cur, fixe) > 0)) return;   // le bord a été bloqué contre l'autre bord   // l'accord de l'ancre reste toujours dans la plage
+        const inclus = libre === 'fin' ? p.x >= milieu - 1.5 : p.x <= milieu + 1.5;
+        if (inclus) return;
+        const voisin = this.accordVoisin(cur, libre === 'fin' ? -1 : 1);
+        if (!voisin) return;
+        if (libre === 'fin') this.setLoopRange(fixe.section, fixe.index, voisin.section, voisin.index, true);
+        else this.setLoopRange(voisin.section, voisin.index, fixe.section, fixe.index, true);
     }
 
     // La zone qui défile sous la grille (en séquenceur ouvert elle se réduit à une fenêtre d'environ 400 px, qu'on ne
@@ -19269,6 +19339,8 @@ class HarmoHubApp {
         if (this._loopRaf) { cancelAnimationFrame(this._loopRaf); this._loopRaf = null; }
         const hote = document.getElementById('progression-sections');
         if (hote) hote.classList.remove('plage-en-trace');
+        if (d && d.moved) this.accrocherPlage(d);   // l'accrochage à l'accord le plus proche, seulement ici
+        document.querySelectorAll('#progression-sections .loop-range-bar').forEach(b => { b.style.clipPath = ''; });
         this.validerPlage(); // le tracé « léger » n'a touché que les bandes : un seul redessin complet, ici
         // Tap (sans glisser) pile sur une bande déjà là, pas sur une poignée : la supprime — sans ça,
         // aucun moyen tactile d'annuler une plage à boucler une fois posée.

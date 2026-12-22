@@ -132,7 +132,7 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });   // dès l'appui
     await expect(bandeSeq(page)).toHaveCount(1);
     const l1 = (await bandeSeq(page).boundingBox())!.width;
-    const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="0"]').boundingBox())!;
+    const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="6"]').boundingBox())!;   // passé le milieu de l'accord 3 : au relâchement il compte
     await page.mouse.move(t3.x + 8, y, { steps: 10 });
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 3 });
     expect((await bandeSeq(page).boundingBox())!.width).toBeGreaterThan(l1 * 2.5);   // la bande du séquenceur a grandi sous la main
@@ -171,7 +171,7 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
     // on appuie au milieu de la bande (sur l'accord 1) et on glisse vers l'accord 3 : nouvelle plage 1 → 3, la bande n'est pas supprimée
     const b = (await bandeSeq(page).boundingBox())!;
-    const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="0"]').boundingBox())!;
+    const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="6"]').boundingBox())!;
     await page.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2);
     await page.mouse.down();
     await page.mouse.move(t3.x + 8, b.y + b.height / 2, { steps: 8 });
@@ -217,5 +217,51 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await expect(page.locator('#progression-sections .chord-grid .row-measure').first()).toBeVisible();
     await expect(page.locator('#progression-sections .row-regle')).toHaveCount(0);
+  });
+
+  // 23/12 : « la barre orange s'accroche au plus proche, mais ça saccade le geste » — le bord libre suit le pointeur AU PIXEL, l'accord le plus proche n'est choisi qu'au relâché.
+  // Le bord se lit dans le rognage de la bande (clip-path) : sa position à l'écran = bord droit de la bande moins ce qu'on a rogné.
+  const bordDroitRogne = (loc: ReturnType<Page['locator']>) => loc.evaluate(e => {
+    const m = /inset\(\s*[\d.]+(?:px)?\s+([\d.]+)px/.exec((e as HTMLElement).style.clipPath);
+    return m ? e.getBoundingClientRect().right - parseFloat(m[1]) : null;
+  });
+
+  test('grille : le bord de la plage suit le pointeur au pixel, puis s\'accroche à l\'accord le plus proche au relâché @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    const a = await centre(regle(page, 0), 0.5);
+    const c2 = (await caseN(page, 0, 2).boundingBox())!;
+    const y = a.y;
+    for (const [fraction, fin] of [[0.7, 2], [0.3, 1]] as const) {
+      await page.mouse.move(a.x, y);
+      await page.mouse.down();
+      const x = c2.x + c2.width * fraction;
+      await page.mouse.move(x, y, { steps: 12 });
+      expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 2 });   // pendant le glisser, l'accord touché est dans la plage
+      expect(Math.abs((await bordDroitRogne(bandesGrille(page).first()))! - x)).toBeLessThan(1.5);   // et la bande s'arrête pile sous le pointeur
+      await page.mouse.up();
+      expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: fin });
+      await expect.poll(() => bandesGrille(page).first().evaluate(e => (e as HTMLElement).style.clipPath)).toBe('');   // plus de rognage : la bande est de nouveau faite d'accords entiers
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { (window as any).app.loopRange = null; (window as any).app.loadProgression(); });
+    }
+  });
+
+  test('séquenceur : la bande de la règle suit aussi le pointeur au pixel et s\'accroche au relâché @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await ouvrirSequenceur(page);
+    const t0 = (await grille(page).locator('.sq-temps[data-c="0"][data-k="2"]').boundingBox())!;
+    const k0 = (await grille(page).locator('.sq-temps[data-c="2"][data-k="0"]').boundingBox())!;
+    const k7 = (await grille(page).locator('.sq-temps[data-c="2"][data-k="7"]').boundingBox())!;
+    const largeur = k7.x + k7.width - k0.x, y = t0.y + t0.height / 2;
+    for (const [fraction, fin] of [[0.75, 2], [0.25, 1]] as const) {
+      await page.mouse.move(t0.x + 8, y);
+      await page.mouse.down();
+      const x = k0.x + largeur * fraction;
+      await page.mouse.move(x, y, { steps: 12 });
+      expect(Math.abs((await bordDroitRogne(bandeSeq(page)))! - x)).toBeLessThan(1.5);
+      await page.mouse.up();
+      expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: fin });
+      await page.evaluate(() => { (window as any).app.loopRange = null; (window as any).app.loadProgression(); });
+    }
   });
 });

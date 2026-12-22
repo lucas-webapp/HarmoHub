@@ -145,7 +145,8 @@ test.describe('Menu d\'un rythme (clic droit) — ordinateur @sequenceur @ordina
     await page.getByRole('menuitem', { name: 'Masquer ce rythme' }).or(page.getByText('Masquer ce rythme')).first().click();
     await expect(rythme(page, 'ballade')).toBeHidden();
     await expect(retablir).toBeVisible();
-    await expect(retablir).toContainText('(1)');
+    await expect(page.locator('#sq-n-masques')).toHaveText('1');   // le nombre de rythmes masqués, en petit dans le coin du bouton (23/12 : plus de « (1) », le bouton est un carré)
+    await expect(retablir).toHaveAttribute('title', 'Rétablir les rythmes masqués');
     await retablir.click();
     await expect(rythme(page, 'ballade')).toBeVisible();
     await expect(retablir).toBeHidden();

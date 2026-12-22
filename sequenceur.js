@@ -489,6 +489,19 @@
         return true;
     }
 
+    // Jusqu'où une poignée peut aller (même règle que etirerNote : une note ne passe ni sur la suivante de sa voix ni hors de l'accord) : [plus petite, plus grande] croche de SON bord.
+    function limitesEtirement(etat, v, fixe, cote, croches) {
+        const [d, f] = bornesBarre(etat, v, fixe);
+        if (cote === 'd') {
+            let haut = croches - 1;
+            for (let j = f + 1; j < croches; j++) if (etat.on.has(cle(v, j))) { haut = j - 1; break; }
+            return [d, haut];
+        }
+        let bas = 0;
+        for (let j = d - 1; j >= 0; j--) if (etat.on.has(cle(v, j))) { bas = j + 1; break; }
+        return [bas, f];
+    }
+
     // Efface une note ENTIÈRE (de la croche d à la croche f de la voix v) : ses croches, leurs soudures et son niveau.
     function retirerCroches(etat, v, d, f) {
         for (let j = d; j <= f; j++) { const x = cle(v, j); etat.on.delete(x); etat.soude.delete(x); etat.niveaux.delete(x); }
@@ -799,7 +812,7 @@
                 const nomHtml = (L.type === 'libre' && !this.modeTel())
                     ? `<span class="sq-libre-nom" data-midi="${L.midi}" role="button" tabindex="0" title="Renommer cette note : taper son nom (D4, Eb3…)">${escapeHtml(nomSel)}</span>` : escapeHtml(nomSel);
                 const rang = L.type === 'voix' && vSel != null && !this.modeTel() ? eSel.info.positions.indexOf(vSel) + 1 : 0;   // 1 = la voix la plus grave de l'accord choisi (amélioration 10 du 2e essai)
-                html.push(`<div class="sq-etiq${cl}"${rang > 0 ? ` data-voix="${rang}"` : ''} style="grid-row:${row};grid-column:1"${touche ? ` data-midi="${L.midi}" title="Jouer ${escapeHtml(nomSel)}"` : (L.type === 'voix' ? ` title="${escapeHtml(vSel != null ? `Note de l’accord choisi (${nomChoisi}) : les autres accords ont leurs propres notes sur cette ligne` : `L’accord choisi (${nomChoisi}) n’a pas de note sur cette ligne : un autre accord de la ligne en a une`)}"` : '')}>${retirer}${L.type === 'voix' && vSel == null ? '–' : nomHtml}</div>`);
+                html.push(`<div class="sq-etiq${cl}" data-r="${ri}"${rang > 0 ? ` data-voix="${rang}"` : ''} style="grid-row:${row};grid-column:1"${touche ? ` data-midi="${L.midi}" title="Jouer ${escapeHtml(nomSel)}"` : (L.type === 'voix' ? ` title="${escapeHtml(vSel != null ? `Note de l’accord choisi (${nomChoisi}) : les autres accords ont leurs propres notes sur cette ligne` : `L’accord choisi (${nomChoisi}) n’a pas de note sur cette ligne : un autre accord de la ligne en a une`)}"` : '')}>${retirer}${L.type === 'voix' && vSel == null ? '–' : nomHtml}</div>`);
                 montres.forEach((c) => {
                     const d = accords[c];
                     const e = etats[c], v = voixLigne(e, L), col = colDebut[c];
@@ -813,6 +826,7 @@
                         if (c === i) cls.push('choisi');
                         if (boucle && c >= boucle[0] && c <= boucle[1]) cls.push('dans-boucle');
                         if (ri % 2 === 1) cls.push('pair');
+                        if (touche && diese) cls.push('noire');   // vue Piano : la ligne d'une touche noire est plus sombre, comme dans un piano-roll
                         if (v == null && L.type === 'voix') {
                             html.push(`<div class="${cls.join(' ')} sans-voix" style="grid-row:${row};grid-column:${col + k}"></div>`);
                             continue;
@@ -979,6 +993,15 @@
             if (n.textContent !== num) n.textContent = num;
             const tip = rang >= 0 ? `${titre} : ligne ${rang + 1} sur ${L.length} — les flèches changent de ligne dans la grille` : 'Ligne de la grille montrée par le séquenceur';
             if (txt.title !== tip) txt.title = tip;
+            // Le bandeau « où suis-je » au-dessus des notes (23/12, « je ne sais pas dans quelle partie je me situe ») : le nom de la partie et sa ligne, à toute largeur.
+            const ban = document.getElementById('sq-partie');
+            if (ban) {
+                ban.hidden = !ok || !titre;
+                const bn = ban.querySelector('.sq-partie-nom'), bl = ban.querySelector('.sq-partie-n');
+                const ligne = rang >= 0 && L.length > 1 ? `ligne ${rang + 1} sur ${L.length}` : '';
+                if (bn.textContent !== titre) bn.textContent = titre;
+                if (bl.textContent !== ligne) bl.textContent = ligne;
+            }
         }
         // LE TRAIT sous la ligne montrée, dans la grille (« un trait continu avec une lumière un petit peu diffuse », S1) : un seul élément, posé dans le .chord-grid de la partie, de
         // la première à la dernière case de la ligne ; il glisse d'une ligne à l'autre quand c'est la même grille (▲ ▼). Retiré si le séquenceur est fermé ou au téléphone.
@@ -1053,6 +1076,7 @@
             if (pp) pp.setAttribute('aria-pressed', String(this.portee === 'partie'));
             if (pa) pa.setAttribute('aria-pressed', String(this.portee === 'accord'));
             this.majDessin();
+            this.majNiveaux();
             const bi = document.getElementById('sq-intensite');
             if (bi) {
                 bi.setAttribute('aria-pressed', String(this.intensite));
@@ -1407,9 +1431,22 @@
             }
         }
         accord(c) { const { accords } = this.cible(); return accords[c] || {}; }
+        survolerLigne(r) {
+            if (this._ligneSurvolee === r) return;
+            this.grille.querySelectorAll('.sq-survol').forEach(x => x.classList.remove('sq-survol'));
+            this._ligneSurvolee = r;
+            if (r != null) this.grille.querySelectorAll(`[data-r="${r}"]`).forEach(x => x.classList.add('sq-survol'));
+        }
 
         // ---- Gestes -------------------------------------------------------------------------------------------------------------
         brancher() {
+            // Suivre la ligne sous la souris (23/12, « du mal à me raccorder au piano roll sur la gauche ») : la touche à gauche et toute la ligne s'éclairent ensemble. Ordinateur seulement.
+            this.grille.addEventListener('pointerover', (e) => {
+                if (this.modeTel() || e.pointerType === 'touch') return;
+                const el = e.target.closest && e.target.closest('[data-r]');
+                this.survolerLigne(el ? el.dataset.r : null);
+            });
+            this.grille.addEventListener('pointerleave', () => this.survolerLigne(null));
             this.racine.addEventListener('click', (e) => this.surClic(e));
             this.grille.addEventListener('pointerdown', (e) => this.surAppui(e));
             // La souris est-elle sur les cases ? (la lecture ne change alors pas la ligne montrée, voir tete). Souris seulement : le « survol » d'un doigt reste collé après le toucher.
@@ -1636,6 +1673,7 @@
                 case 'sq-vue-voix': this.changerVue('voix'); break;
                 case 'sq-vue-notes': this.changerVue('notes'); break;
                 case 'sq-intensite': this.intensite = !this.intensite; this.rafraichir(); break;
+                case 'sq-niveau-doux': case 'sq-niveau-normal': case 'sq-niveau-fort': this.appliquerNiveau(b.dataset.niveau); break;
                 case 'sq-dessin': this.basculerDessin(); break;
                 case 'sq-copier': this.copier(); break;
                 case 'sq-coller': this.coller(); break;
@@ -2308,6 +2346,40 @@
             if (boucle && this._etats[boucle[1]]) this.grille.insertAdjacentHTML('beforeend', this.htmlBoucle(boucle, this._colDebut, this._etats));
         }
 
+        // La plage suit le pointeur AU PIXEL pendant le tracé (23/12, comme dans la grille) : la bande est rognée à l'abscisse du pointeur, l'accord le plus proche n'est choisi qu'au relâchement.
+        libreBoucle(g, c) {
+            if (g.mode === 'bord-gauche') return 'debut';
+            if (g.mode === 'bord-droit') return 'fin';
+            return c >= g.c0 ? 'fin' : 'debut';
+        }
+        rectAccordRegle(c) {
+            const cs = [...this.grille.querySelectorAll(`.sq-temps[data-c="${c}"]`)];
+            if (!cs.length) return null;
+            return { left: cs[0].getBoundingClientRect().left, right: cs[cs.length - 1].getBoundingClientRect().right };
+        }
+        rognerBoucle(g, x) {
+            const b = this.grille.querySelector('.sq-boucle');
+            if (!b) return;
+            b.style.clipPath = '';
+            const c = this.accordDeRegleSous(x);
+            if (c == null) return;
+            const br = b.getBoundingClientRect(), px = Math.max(br.left, Math.min(br.right, x));
+            b.style.clipPath = this.libreBoucle(g, c) === 'fin' ? `inset(0 ${br.right - px}px 0 0 round 4px)` : `inset(0 0 0 ${px - br.left}px round 4px)`;
+        }
+        accrocherBoucle(g, x) {
+            const c = this.accordDeRegleSous(x);
+            if (c == null) return;
+            const libre = this.libreBoucle(g, c), fixe = g.mode === 'bord-gauche' || g.mode === 'bord-droit' ? g.fixe : g.c0;
+            if (c === fixe || (libre === 'fin' && c < fixe) || (libre === 'debut' && c > fixe)) return;
+            const r = this.rectAccordRegle(c);
+            if (!r) return;
+            const milieu = r.left + (r.right - r.left) / 2;
+            if (libre === 'fin' ? x >= milieu - 1.5 : x <= milieu + 1.5) return;   // passé le milieu de l'accord, il compte
+            const voisin = c + (libre === 'fin' ? -1 : 1);
+            if (!this._montres.includes(voisin)) return;
+            this.app.setLoopRange(this._s, fixe, this._s, voisin, true);
+        }
+
         // L'accord de la règle sous l'abscisse `x`, borné aux accords montrés : le pointeur peut quitter la règle (vers le bas, vers les côtés) sans
         // que la plage se fige. Le plus proche gagne, les deux bouts compris.
         accordDeRegleSous(x) {
@@ -2382,7 +2454,7 @@
             const touch = e.pointerType === 'touch' && this.modeTel();
             // LASSO (essai du 20/11, amélioration 6) : Maj + glisser dans le VIDE trace un rectangle ; les notes qu'il touche sont choisies (Maj + clic sur une note
             // ou une case garde son sens ordinaire quand on ne glisse pas : le clic simple n'a rien choisi, la sélection n'est donc pas touchée).
-            if (!touch && e.shiftKey && !this.modeTel() && !this.intensite && !t.closest('.sq-note')) {
+            if (!touch && e.shiftKey && !this.modeTel() && (this.intensite || !t.closest('.sq-note'))) {   // en mode Intensité le lasso part aussi d'une note (rien d'autre n'y est à saisir)
                 e.preventDefault();
                 this._geste = { type: 'lasso', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, ajout: e.ctrlKey || e.metaKey };
                 return;
@@ -2398,6 +2470,17 @@
             // ses poignées étirent toutes les notes choisies, Suppr les supprime ; une case VIDE pose une croche, comme avant. Au doigt et au téléphone rien ne change (le clic
             // sur une note l'enlève encore) ; en mode Intensité un clic règle la force de la note.
             const geste = !touch && !this.modeTel() && !this.intensite;
+            // Mode Intensité : Ctrl / Cmd + clic sur une note la cumule à la sélection (le niveau se choisit ensuite dans le groupe p · mf · f).
+            if (this.intensite && !touch && !this.modeTel() && allume && v != null && (e.ctrlKey || e.metaKey)) {
+                const n = this.noteDe({ c, k, midi: this.midiDeLigne(c, r) });
+                if (n) {
+                    const it = { c, k: n.d, midi: n.midi };
+                    if (this.dansSel(n)) this.sel = this.sel.filter(x => !this.memeNote(x, n)); else this.sel.push(it);
+                    this.choisirSansJouer(c);
+                    this.marquerSelection();
+                    return;
+                }
+            }
             const note = geste && allume && v != null ? this.noteDe({ c, k, midi: this.midiDeLigne(c, r) }) : null;
             if (geste && !note && !(e.ctrlKey || e.metaKey) && this.sel.length) { this.sel = []; this.marquerSelection(); }
             if (note) {
@@ -2478,6 +2561,7 @@
 
         annulerGeste() {
             const lasso = document.getElementById('sq-lasso'); if (lasso) lasso.remove();
+            this.retirerTrace();
             const g = this._geste;
             if (g && g.minuteur) clearTimeout(g.minuteur);
             this._geste = null;
@@ -2537,10 +2621,18 @@
                 if (g.mode === 'bord-gauche') this.app.setLoopRange(s, Math.min(c, g.fixe), s, g.fixe, true);
                 else if (g.mode === 'bord-droit') this.app.setLoopRange(s, g.fixe, s, Math.max(c, g.fixe), true);
                 else this.app.setLoopRange(s, g.c0, s, c, true);
-                g.c1 = c;
+                g.c1 = c; g.x = e.clientX;
+                this.rognerBoucle(g, e.clientX);
                 return;
             }
             if (g.type !== 'peinture') return;
+            // Création à la souris : la barre suit le pointeur au pixel (seule la ligne de départ compte, la hauteur du pointeur est libre) ; les croches sont posées au relâchement.
+            if (g.mode === 'on' && !g.touch && !this.modeTel()) {
+                if (!g.trace && Math.abs(e.clientX - g.x0) < 4) return;
+                g.trace = true; g.bouge = true;
+                this.tracerPeinture(g, e.clientX);
+                return;
+            }
             const el = document.elementFromPoint(e.clientX, e.clientY);
             const caseEl = el && el.closest && el.closest('#sq-grille .sq-case[data-r]');
             if (!caseEl || +caseEl.dataset.r !== g.r) return; // on peint sur la ligne de départ seulement
@@ -2569,11 +2661,96 @@
             if (!g.bouge && ecart < 4) return;   // pas encore un glissé : un clic sur le bord enlève toujours la note
             if (!g.bouge) { g.bouge = true; document.body.classList.add('sq-etire'); } // le curseur reste « ⇔ » même si le pointeur quitte la poignée
             const { c } = g.depart;
+            if (!g.touch && !this.modeTel()) g.trace = true;
+            // À la souris, la barre suit le pointeur AU PIXEL ; la croche la plus proche n'est choisie qu'au relâchement (23/12, « le geste est saccadé »). Au doigt, comme avant.
+            if (!g.touch && !this.modeTel()) { this.tracerEtirement(g, e.clientX); return; }
             const k = this.crocheSous(c, g.r, e.clientX);
             if (k == null) return;
             const m = this.enCours(g, c);
             if (!etirerNote(m.etat, g.etire.v, g.etire.fixe, g.etire.cote, k, m.etat.info.croches)) return;
             if (!g.annulationPosee) this.choisirSansJouer(c);
+            this.ecrire(new Map([[c, m]]), g);
+            this._etats[c] = { ...m.etat, motif: 'main' };
+        }
+
+        // ---- Le tracé au pixel (23/12) : pendant un glissé la barre suit le pointeur sans accrochage ; le MODÈLE n'est écrit qu'au relâchement, à la croche la plus proche. ----------
+        // Les cases d'une ligne `r`, toutes les accords montrés bout à bout, avec leur rectangle à l'écran.
+        casesLigne(r) {
+            return [...this.grille.querySelectorAll(`.sq-case[data-r="${r}"]`)].map(el => ({ el, c: +el.dataset.c, k: +el.dataset.k, rect: el.getBoundingClientRect() }));
+        }
+        // Le bord de croche le plus proche de l'abscisse x : 0 = avant la première case, n = après la dernière, i = entre la case i - 1 et la case i.
+        // `cote` : 'fin' pour le bord droit d'une barre, 'debut' pour son bord gauche ; pile au milieu d'une croche, c'est celle que le pointeur touche qui compte.
+        bordProche(cases, x, cote = 'fin') {
+            const n = cases.length;
+            if (!n || x <= cases[0].rect.left) return 0;
+            if (x >= cases[n - 1].rect.right) return n;
+            const i = cases.findIndex(q => x >= q.rect.left && x < q.rect.right);
+            if (i < 0) { const j = cases.findIndex(q => x < q.rect.left); return j < 0 ? n : j; }
+            const q = cases[i].rect;
+            const milieu = q.left + q.width / 2;
+            return cote === 'fin' ? (x >= milieu - 1.5 ? i + 1 : i) : (x <= milieu + 1.5 ? i : i + 1);   // la moitié de la croche : passé le milieu, la croche compte
+        }
+        // La barre qui suit le pointeur : un élément posé sur la page (la grille défile, lui non), de couleur de la ligne.
+        poserTrace(g, gauche, droite, refRect) {
+            let t = document.getElementById('sq-trace');
+            if (!t) { t = document.createElement('div'); t.id = 'sq-trace'; t.className = 'sq-trace'; t.setAttribute('aria-hidden', 'true'); document.body.appendChild(t); }
+            const note = this.grille.querySelector(`.sq-case[data-r="${g.r}"] .sq-note`);
+            const rgb = note ? getComputedStyle(note).getPropertyValue('--sq-rgb') : '';
+            t.style.cssText = `left:${Math.round(gauche * 10) / 10}px;top:${refRect.top + 2}px;width:${Math.max(4, droite - gauche)}px;height:${refRect.height - 4}px;--sq-rgb:${rgb || '170,150,255'}`;
+        }
+        retirerTrace() {
+            const t = document.getElementById('sq-trace'); if (t) t.remove();
+            this.grille.querySelectorAll('.sq-fantome').forEach(x => x.classList.remove('sq-fantome'));
+        }
+        // Création : la barre va de la case touchée au pointeur.
+        tracerPeinture(g, x) {
+            if (!g.cases) {
+                g.cases = this.casesLigne(g.r);
+                g.s0 = g.cases.findIndex(q => q.c === g.depart.c && q.k === g.depart.k);
+                document.body.classList.add('sq-etire');
+            }
+            if (g.s0 < 0) return;
+            const cs = g.cases, S = cs[g.s0].rect, dernier = cs[cs.length - 1].rect;
+            g.xTrace = x;
+            let gauche = S.left + 1, droite = S.right - 1;
+            if (x >= S.left) droite = Math.max(droite, Math.min(x, dernier.right - 1));
+            else gauche = Math.min(gauche, Math.max(x, cs[0].rect.left + 1));
+            this.poserTrace(g, gauche, droite, S);
+        }
+        // Les cases que la barre couvre au relâchement, dans l'ordre du tracé (de la case touchée vers le pointeur).
+        crochesPeinture(g) {
+            const cs = g.cases, b = this.bordProche(cs, g.xTrace, g.xTrace >= cs[g.s0].rect.left ? 'fin' : 'debut');
+            const premiere = Math.min(b, g.s0), derniere = Math.max(b - 1, g.s0), ordre = [];
+            if (b > g.s0) for (let i = g.s0; i <= derniere; i++) ordre.push(cs[i]); else for (let i = g.s0; i >= premiere; i--) ordre.push(cs[i]);
+            return ordre;
+        }
+        // Étirement d'une poignée : un bord fixe, l'autre au pointeur (dans les limites de la note voisine et de l'accord).
+        tracerEtirement(g, x) {
+            const { c } = g.depart, { v, fixe, cote } = g.etire;
+            const etat = this._etats[c];
+            if (!g.cases) {
+                g.cases = this.casesLigne(g.r).filter(q => q.c === c);
+                g.limites = limitesEtirement(etat, v, fixe, cote, etat.info.croches);
+                const [d, f] = bornesBarre(etat, v, fixe);
+                g.bornes = [d, f];
+                for (let j = d; j <= f; j++) { const q = g.cases[j]; if (q) q.el.classList.add('sq-fantome'); }   // l'ancienne note reste pâle sous la nouvelle
+            }
+            const cs = g.cases, [d, f] = g.bornes, [lo, hi] = g.limites;
+            if (!cs[d] || !cs[f] || !cs[lo] || !cs[hi]) return;
+            g.xTrace = x;
+            if (cote === 'd') this.poserTrace(g, cs[d].rect.left + 1, Math.min(Math.max(x, cs[d].rect.right - 1), cs[hi].rect.right - 1), cs[d].rect);
+            else this.poserTrace(g, Math.max(Math.min(x, cs[f].rect.left + 1), cs[lo].rect.left + 1), cs[f].rect.right - 1, cs[f].rect);
+        }
+        validerEtirement(g) {
+            const { c } = g.depart, { v, fixe, cote } = g.etire;
+            const cs = g.cases;
+            this.retirerTrace();
+            if (!cs || g.xTrace == null) return;
+            const b = this.bordProche(cs, g.xTrace, cote === 'd' ? 'fin' : 'debut'), [lo, hi] = g.limites, [d, f] = g.bornes;
+            const k = cote === 'd' ? borner(b - 1, d, hi) : borner(b, lo, f);
+            const m = this.enCours(g, c);
+            if (!etirerNote(m.etat, v, fixe, cote, k, m.etat.info.croches)) return;
+            this.choisirSansJouer(c);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
         }
@@ -2603,7 +2780,8 @@
             if (g.mode === 'on') {
                 if (d && d.c === c && d.v === v && Math.abs(k - d.k) === 1) souder(m.etat, v, Math.max(k, d.k));
                 g.derniere = { c, k, v };
-                this.jouerNote(c, m.etat.info.voix[v].midi, 'normal');
+                if (!g.muet) this.jouerNote(c, m.etat.info.voix[v].midi, 'normal');
+                if (g.trace) g.muet = true;   // un tracé au pixel : la note ne s'entend qu'une fois, pas à chaque croche posée d'un coup
             }
             // Écrit à chaque case traversée (le dessin suit le doigt), sous UNE seule annulation pour tout le geste.
             // L9b : le premier trait CHOISIT l'accord (comme un clic ou l'étirement d'une poignée) : sans accord choisi, la lecture emmènerait la vue sur la ligne qui sonne, loin de ce qu'on dessine.
@@ -2620,6 +2798,8 @@
             if (!g) return;
             if (g.type === 'boucle') {
                 if (g.retire && !g.bouge) { this.retirerBoucle(); return; }
+                if (g.bouge && g.x != null) this.accrocherBoucle(g, g.x);   // l'accrochage à l'accord le plus proche, seulement au relâchement
+                const bande = this.grille.querySelector('.sq-boucle'); if (bande) bande.style.clipPath = '';
                 this.app.validerPlage(); // le tracé n'a touché que les bandes : un seul redessin complet, ici
                 return;
             }
@@ -2627,6 +2807,14 @@
             if (g.type === 'lasso') { this.finLasso(g); return; }
             if (g.type === 'etire-groupe') return;   // tout est déjà écrit, croche par croche
             if (g.selectionSeule && !g.bouge && g.note) { this.sel = [{ c: g.note.c, k: g.note.d, midi: g.note.midi }]; this.choisirSansJouer(g.note.c); this.marquerSelection(); return; }
+            if (g.etire && g.trace) { this.validerEtirement(g); return; }
+            if (g.trace) {
+                // Le tracé au pixel s'accroche ICI : à la croche la plus proche du pointeur.
+                const ordre = this.crochesPeinture(g);
+                this.retirerTrace();
+                if (ordre.length > 1) { ordre.forEach(q => this.peindre(g, q.c, q.k)); return; }
+                g.bouge = false;   // la barre n'a pas dépassé sa croche de départ : c'est un simple clic
+            }
             if (g.bouge) return; // un glissé : tout est déjà peint
             const { c, k } = g.depart;
             const m = this.enCours(g, c);
@@ -2639,6 +2827,14 @@
                 // À l'ORDINATEUR le cycle boucle : normal → fort → doux → normal. « Une fois que j'ai déterminé une intensité très basse pour une note, je ne peux plus revenir à une
                 // intensité haute. Si je reclique dessus, elle se supprime. » (l'utilisateur, 15/11) — on enlève une note par Suppr ou en éteignant l'Intensité. L9c (15/11) : le téléphone aussi (« je ne peux plus revenir à une intensité haute » vaut pour le doigt comme pour la souris ; on y enlève une note en la touchant Intensité éteinte).
                 const niv = niveauDe(etat, v, k), suite = niv === 'doux' ? 'normal' : CYCLE_INTENSITE[niv];
+                const noteCliquee = !g.touch && !this.modeTel() ? this.noteDe({ c, k, midi: etat.info.voix[v].midi }) : null;
+                if (noteCliquee && this.sel.length > 1 && this.dansSel(noteCliquee)) {
+                    // Une sélection de plusieurs notes : le clic fait passer TOUTES les notes choisies au niveau qui suit celui de la note touchée.
+                    this.appliquerNiveau(suite || 'normal');
+                    this.jouerNote(c, etat.info.voix[v].midi, suite || 'normal');
+                    return;
+                }
+                if (noteCliquee) this.sel = [{ c, k: noteCliquee.d, midi: noteCliquee.midi }];
                 if (suite === 'normal') { etat.niveaux.delete(cle(v, debutBarre(etat, v, k))); entendre = 'normal'; }
                 else if (suite) { etat.niveaux.set(cle(v, debutBarre(etat, v, k)), suite); entendre = suite; }
                 else poserCroche(etat, v, k, false);
@@ -2653,6 +2849,39 @@
             this.choisirSansJouer(c);
             this.ecrire(new Map([[c, m]]));
             if (entendre && midi != null) this.jouerNote(c, midi, entendre);
+        }
+
+        // Le niveau commun des notes choisies ('doux', 'normal', 'fort'), ou null si elles diffèrent ou si rien n'est choisi.
+        niveauSelection() {
+            const niveaux = this.sel.map(it => this.noteDe(it)).filter(Boolean).map(n => niveauDe(this._etats[n.c], n.v, n.d));
+            return niveaux.length && niveaux.every(x => x === niveaux[0]) ? niveaux[0] : null;
+        }
+        // Règle d'un coup le niveau de toutes les notes choisies, sous UNE annulation (23/12).
+        appliquerNiveau(niv) {
+            const notes = this.sel.map(it => this.noteDe(it)).filter(Boolean);
+            if (!notes.length) return;
+            const g = { etats: new Map(), annulationPosee: false };
+            notes.forEach(n => {
+                const m = this.enCours(g, n.c), deb = debutBarre(m.etat, n.v, n.d);
+                if (niv === 'normal') m.etat.niveaux.delete(cle(n.v, deb)); else m.etat.niveaux.set(cle(n.v, deb), niv);
+            });
+            this.ecrire(g.etats, g);
+            this.marquerSelection();
+            this.majNiveaux();
+            const n0 = notes[0];
+            this.jouerNote(n0.c, n0.midi, niv);
+        }
+        // Le groupe p · mf · f : visible quand l'intensité est allumée, grisé tant que rien n'est choisi, et le niveau commun des notes choisies y est enfoncé.
+        majNiveaux() {
+            const grp = document.getElementById('sq-niveaux');
+            if (!grp) return;
+            grp.hidden = !this.intensite || this.modeTel();
+            const choisies = this.sel.length > 0;
+            const commun = this.niveauSelection();
+            grp.querySelectorAll('button[data-niveau]').forEach(b => {
+                b.disabled = !choisies;
+                b.setAttribute('aria-pressed', String(commun === b.dataset.niveau));
+            });
         }
 
         // ---- Sélection, déplacement et étirement en groupe (L2, 14/11) -----------------------------------------------------------------------
@@ -2680,6 +2909,7 @@
         dansSel(n) { return this.sel.some(it => this.memeNote(it, n)); }
         // Surbrillance claire : un seul trait autour de la NOTE entière (haut, bas, et les deux bouts), jamais autour de chaque croche.
         marquerSelection() {
+            this.majNiveaux();
             this.grille.querySelectorAll('.sq-sel').forEach(x => x.classList.remove('sq-sel', 'sq-sel-g', 'sq-sel-d'));
             const vus = new Set();
             this.sel = this.sel.map(it => this.noteDe(it)).filter(Boolean).map(n => ({ c: n.c, k: n.d, midi: n.midi })).filter(it => { const id = it.c + '/' + it.midi + '/' + it.k; if (vus.has(id)) return false; vus.add(id); return true; });
