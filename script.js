@@ -10766,9 +10766,10 @@ class HarmoHubApp {
                 pop.setAttribute('aria-label', 'Swing');
                 const g = document.getElementById('groove').value;
                 // Ce que le code fait vraiment : seule la 2ᵉ croche de chaque temps bouge, à 50 / 58 / 67 % (docs/refonte.md, « Groove → Swing »).
-                html = option('straight', 'Droit', g === 'straight', 'Croches égales — pop, rock, ballade, bossa.')
-                    + option('shuffle', 'Shuffle léger', g === 'shuffle', 'La 2e croche de chaque temps arrive un peu en retard — funk, pop chaloupée.')
-                    + option('ternary', 'Ternaire', g === 'ternary', 'Croches en triolet — jazz, blues, swing.');
+                // Sans légende sous chaque style (23/12, l'utilisateur : « enlever les légendes sous les styles de jeu, qui expliquent à quoi cela correspond »).
+                html = option('straight', 'Droit', g === 'straight')
+                    + option('shuffle', 'Shuffle léger', g === 'shuffle')
+                    + option('ternary', 'Ternaire', g === 'ternary');
             }
         }
         pop.innerHTML = html;
@@ -17525,16 +17526,17 @@ class HarmoHubApp {
             ...(dossier ? [{ id: 'oublier-dossier', label: 'Ne plus ranger automatiquement',
                 hint: 'Tout repartira dans Téléchargements — même comportement que sur Safari' }] : []),
             { sep: true },
-            { id: 'tout', label: 'Export intégral du morceau', hint: 'Tous les fichiers, chacun à sa place' },
-            { id: 'pdf', label: 'Exporter en PDF', hint: 'Grille imprimable' },
-            { id: 'midi', label: 'Exporter en MIDI', hint: 'Pour un DAW (GarageBand…)' },
-            { id: 'audio', label: 'Exporter en MP3', hint: 'Rendu audio du morceau' },
+            // Les légendes qui répètent le libellé (« Grille imprimable » sous « Exporter en PDF »…) sont retirées (23/12) ; restent celles qui disent un état ou une limite.
+            { id: 'tout', label: 'Export intégral du morceau' },
+            { id: 'pdf', label: 'Exporter en PDF' },
+            { id: 'midi', label: 'Exporter en MIDI' },
+            { id: 'audio', label: 'Exporter en MP3' },
             { sep: true },
-            { id: 'import-midi', label: 'Importer un MIDI', hint: 'En déduire une grille d\'accords' },
+            { id: 'import-midi', label: 'Importer un MIDI' },
         ];
         menu.innerHTML = entrees.map(e => e.sep
             ? '<div class="file-menu-sep"></div>'
-            : `<button type="button" data-file-action="${e.id}"${e.desactive ? ' disabled' : ''}><span class="file-menu-label">${e.label}</span><span class="file-menu-hint">${e.hint}</span></button>`
+            : `<button type="button" data-file-action="${e.id}"${e.desactive ? ' disabled' : ''}><span class="file-menu-label">${e.label}</span>${e.hint ? `<span class="file-menu-hint">${e.hint}</span>` : ''}</button>`
         ).join('');
         menu.querySelectorAll('button').forEach(btn => {
             btn.onclick = () => {

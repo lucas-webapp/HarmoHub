@@ -126,13 +126,14 @@ test.describe('Options @paroles', () => {
     expect(p.y + p.height).toBeLessThanOrEqual(l.y + 2);   // et toujours au-dessus du texte
   });
 
-  test('le texte d\'aide du panneau a le même style partout (taille et couleur) @ordinateur', async ({ ouvrirAppli }) => {
+  test('« Enchaîner les accords » n\'a plus de phrase d\'aide dessous (elle est en infobulle) ; l\'aide qui reste suit le style du panneau @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauParoles(UNE_PARTIE));
     await ouvrirParoles(page);
     await appuyer(page, boutonOptions(page));
     const styles = await cadre(page).locator('#options-panel .option-help').evaluateAll(es => es.map(e => { const c = getComputedStyle(e); return c.fontSize + ' ' + c.color; }));
-    expect(styles.length).toBe(2);
-    expect(styles[1]).toBe(styles[0]);
+    expect(styles.length).toBe(1);   // seule reste l'aide des versions précédentes (vide tant qu'il n'y en a pas)
+    await expect(cadre(page).locator('#opt-chain').locator('xpath=..').locator('.option-help')).toHaveCount(0);
+    await expect(cadre(page).locator('#opt-chain').locator('xpath=..').locator('span[title]')).toContainText('Enchaîner les accords');
   });
 });
 

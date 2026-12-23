@@ -8202,3 +8202,7 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     background: linear-gradient(180deg, rgba(var(--sq-rgb), 0.8), rgba(var(--sq-rgb), 0.55));
     border: 1px solid rgb(var(--sq-rgb)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
+
+/* Menu Fichier sans légendes sous les entrées d'export (23/12) : la ligne garde sa hauteur de cible confortable (40 px, 44 px au doigt) au lieu de rétrécir avec la légende. */
+.file-menu button { min-height: 40px; justify-content: center; }
+@media (pointer: coarse) { .file-menu button { min-height: 44px; } }

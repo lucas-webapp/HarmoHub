@@ -59,12 +59,21 @@ const PREFS_KEY = 'harmohub_lyrics_prefs';
 // (poser). Mesuré sur une progression de huit accords : 16 clics avant, 9 après.
 // Reste débrayable : poser plusieurs fois LE MÊME accord d'affilée (mode tampon) était un usage
 // explicitement demandé, et c'est exactement ce que l'enchaînement empêcherait.
-const prefs = { fontSize: 1, chain: true };
+// `lineHeight` (interligne, en multiple de la taille du texte) et `wordSpacing` (espace entre les mots : faible / normal / grand) : demandés le 23/12 ; les mêmes réglages
+// se font à la main par les deux poignées au bord des paroles (voir poserPoignees) ou dans le panneau Options. Les valeurs par défaut sont celles d'avant (2,8 ; normal).
+const PAROLES_INTERLIGNE_DEFAUT = 2.8, PAROLES_INTERLIGNE_MIN = 2, PAROLES_INTERLIGNE_MAX = 4.5;
+const PAROLES_TAILLE_MIN = 0.8, PAROLES_TAILLE_MAX = 1.6;
+const PAROLES_ESPACEMENT_MOTS = { faible: '-0.1em', normal: '0em', grand: '0.35em' };
+const prefs = { fontSize: 1, chain: true, lineHeight: PAROLES_INTERLIGNE_DEFAUT, wordSpacing: 'normal' };
 (function loadPrefs() {
     try {
         const raw = localStorage.getItem(PREFS_KEY);
         if (raw) Object.assign(prefs, JSON.parse(raw));
     } catch (e) { console.error('Préférences Paroles illisibles :', e); }
+    // Une valeur enregistrée hors bornes (ou inconnue) ne doit jamais casser la mise en page.
+    prefs.fontSize = clamp(+prefs.fontSize || 1, PAROLES_TAILLE_MIN, PAROLES_TAILLE_MAX);
+    prefs.lineHeight = clamp(+prefs.lineHeight || PAROLES_INTERLIGNE_DEFAUT, PAROLES_INTERLIGNE_MIN, PAROLES_INTERLIGNE_MAX);
+    if (!PAROLES_ESPACEMENT_MOTS[prefs.wordSpacing]) prefs.wordSpacing = 'normal';
 })();
 
 function savePrefs() {
@@ -72,10 +81,21 @@ function savePrefs() {
     catch (e) { console.error('Impossible d\'enregistrer les préférences Paroles :', e); }
 }
 
+// Les valeurs annoncées par les poignées (lecteurs d'écran, clavier) : aussi à leur création (voir poserPoignees).
+function majAriaPoignees(racine = document) {
+    racine.querySelectorAll('.poignee-taille').forEach(h => { h.setAttribute('aria-valuenow', String(Math.round(prefs.fontSize * 100))); h.setAttribute('aria-valuetext', Math.round(prefs.fontSize * 100) + ' %'); });
+    racine.querySelectorAll('.poignee-interligne').forEach(h => { h.setAttribute('aria-valuenow', String(prefs.lineHeight)); h.setAttribute('aria-valuetext', 'Interligne ' + prefs.lineHeight.toFixed(1).replace('.', ',')); });
+}
 function applyPrefs() {
     document.documentElement.style.setProperty('--lyrics-fs', prefs.fontSize + 'rem');
+    document.documentElement.style.setProperty('--lyrics-lh', String(prefs.lineHeight));
+    document.documentElement.style.setProperty('--lyrics-ws', PAROLES_ESPACEMENT_MOTS[prefs.wordSpacing]);
     document.getElementById('opt-font-size').value = prefs.fontSize;
     document.getElementById('opt-font-size-value').textContent = Math.round(prefs.fontSize * 100) + '%';
+    document.getElementById('opt-line-height').value = prefs.lineHeight;
+    document.getElementById('opt-line-height-value').textContent = prefs.lineHeight.toFixed(1).replace('.', ',');
+    document.querySelectorAll('#opt-word-spacing [data-espacement]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.espacement === prefs.wordSpacing)));
+    majAriaPoignees();
     document.getElementById('opt-chain').checked = prefs.chain !== false;
     // La taille de police change la disposition du texte (retours à la ligne) : il faut refaire le
     // rendu des pastilles pour rester alignées avec le texte tel qu'il s'affiche maintenant.
@@ -90,6 +110,18 @@ document.getElementById('btn-options').addEventListener('click', () => {
 });
 document.getElementById('opt-font-size').addEventListener('input', (e) => {
     prefs.fontSize = parseFloat(e.target.value);
+    savePrefs();
+    applyPrefs();
+});
+document.getElementById('opt-line-height').addEventListener('input', (e) => {
+    prefs.lineHeight = clamp(parseFloat(e.target.value), PAROLES_INTERLIGNE_MIN, PAROLES_INTERLIGNE_MAX);
+    savePrefs();
+    applyPrefs();
+});
+document.getElementById('opt-word-spacing').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-espacement]');
+    if (!b || !PAROLES_ESPACEMENT_MOTS[b.dataset.espacement]) return;
+    prefs.wordSpacing = b.dataset.espacement;
     savePrefs();
     applyPrefs();
 });
@@ -643,6 +675,113 @@ function tryAutoImportFromHarmoHub() {
 
 // ---------- Construction du DOM (une seule fois par import) ----------
 
+// ---------- Les deux poignées au bord des paroles (23/12) ----------
+// « Une poignée verticale pour l'espacement entre les lignes, une poignée horizontale pour la taille du texte. » Elles vivent au bord de CHAQUE bloc de paroles mais règlent
+// les préférences GLOBALES (les mêmes que le panneau Options) : toutes les parties changent ensemble, comme avec le curseur de taille.
+//  • poignée du bas (↕, on la tire verticalement) : l'interligne ; elle reste collée au pointeur, car on convertit le déplacement en interligne d'après le nombre de lignes
+//    réellement affichées (le bloc grandit de lignes × taille × variation) ;
+//  • poignée de droite (↔, on la tire horizontalement) : la taille du texte (400 px de course pour 100 %).
+// Idées en plus : valeur affichée près de la poignée pendant le geste, flèches du clavier (←/→ taille, ↑/↓ interligne, Maj = pas de 5 fois), double clic = valeur d'origine.
+function poserPoignees(wrap, text) {
+    const mk = (cls, label, sens) => {
+        const h = document.createElement('div');
+        h.className = 'poignee ' + cls;
+        h.tabIndex = 0;
+        h.setAttribute('role', 'slider');
+        h.setAttribute('aria-orientation', sens);
+        h.setAttribute('aria-label', label);
+        h.title = label + ' — tirez, ou flèches du clavier ; double clic : valeur d\'origine';
+        const barre = document.createElement('span');
+        barre.className = 'poignee-barre';
+        barre.setAttribute('aria-hidden', 'true');
+        h.appendChild(barre);
+        wrap.appendChild(h);
+        return h;
+    };
+    const hTaille = mk('poignee-taille', 'Régler la taille du texte', 'horizontal');
+    hTaille.setAttribute('aria-valuemin', String(Math.round(PAROLES_TAILLE_MIN * 100)));
+    hTaille.setAttribute('aria-valuemax', String(Math.round(PAROLES_TAILLE_MAX * 100)));
+    const hLigne = mk('poignee-interligne', 'Régler l\'espacement entre les lignes', 'vertical');
+    hLigne.setAttribute('aria-valuemin', String(PAROLES_INTERLIGNE_MIN));
+    hLigne.setAttribute('aria-valuemax', String(PAROLES_INTERLIGNE_MAX));
+    majAriaPoignees(wrap);   // le bloc n'est pas encore dans la page
+    const valeur = document.createElement('output');
+    valeur.className = 'poignee-valeur';
+    valeur.hidden = true;
+    wrap.appendChild(valeur);
+
+    let planifie = false;
+    const rafraichir = () => {
+        if (planifie) return;
+        planifie = true;
+        requestAnimationFrame(() => { planifie = false; applyPrefs(); });
+    };
+    const montrer = (h, txt) => {
+        valeur.textContent = txt;
+        valeur.hidden = false;
+        valeur.style.left = h === hTaille ? 'auto' : '50%';
+        valeur.classList.toggle('a-droite', h === hTaille);
+        valeur.classList.toggle('en-bas', h === hLigne);
+    };
+    const fixerTaille = (v) => { prefs.fontSize = clamp(Math.round(v * 20) / 20, PAROLES_TAILLE_MIN, PAROLES_TAILLE_MAX); };
+    const fixerLigne = (v) => { prefs.lineHeight = clamp(Math.round(v * 20) / 20, PAROLES_INTERLIGNE_MIN, PAROLES_INTERLIGNE_MAX); };
+    const texteValeur = (h) => h === hTaille ? Math.round(prefs.fontSize * 100) + ' %' : 'Interligne ' + prefs.lineHeight.toFixed(2).replace(/0$/, '').replace('.', ',');
+
+    let geste = null;
+    const debut = (h) => (e) => {
+        if (e.button != null && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const fsPx = parseFloat(getComputedStyle(text).fontSize) || 16;
+        // Le nombre de lignes réellement affichées : la hauteur du texte divisée par la hauteur d'une ligne (interligne × taille).
+        const lignes = Math.max(1, Math.round(text.getBoundingClientRect().height / (prefs.lineHeight * fsPx)));
+        geste = { h, x0: e.clientX, y0: e.clientY, taille0: prefs.fontSize, ligne0: prefs.lineHeight, fsPx, lignes, bouge: false };
+        h.setPointerCapture(e.pointerId);
+        h.classList.add('en-geste');
+        wrap.classList.add('poignee-active');
+    };
+    const mouvement = (e) => {
+        if (!geste) return;
+        geste.bouge = true;
+        if (geste.h === hTaille) fixerTaille(geste.taille0 + (e.clientX - geste.x0) / 400);
+        else fixerLigne(geste.ligne0 + (e.clientY - geste.y0) / (geste.lignes * geste.fsPx));
+        montrer(geste.h, texteValeur(geste.h));
+        rafraichir();
+    };
+    const fin = () => {
+        if (!geste) return;
+        geste.h.classList.remove('en-geste');
+        wrap.classList.remove('poignee-active');
+        valeur.hidden = true;
+        geste = null;
+        savePrefs();
+        applyPrefs();
+    };
+    [hTaille, hLigne].forEach(h => {
+        h.addEventListener('pointerdown', debut(h));
+        h.addEventListener('pointermove', mouvement);
+        h.addEventListener('pointerup', fin);
+        h.addEventListener('pointercancel', fin);
+        h.addEventListener('lostpointercapture', fin);
+        h.addEventListener('click', (e) => e.stopPropagation());   // un clic sur la poignée ne pose ni n'arme rien dans le texte
+        h.addEventListener('dblclick', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            if (h === hTaille) prefs.fontSize = 1; else prefs.lineHeight = PAROLES_INTERLIGNE_DEFAUT;
+            savePrefs(); applyPrefs();
+        });
+        h.addEventListener('keydown', (e) => {
+            const cran = e.shiftKey ? 5 : 1;
+            let d = 0;
+            if (h === hTaille) d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+            else d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+            if (!d) return;
+            e.preventDefault(); e.stopPropagation();
+            if (h === hTaille) fixerTaille(prefs.fontSize + d * cran * 0.05); else fixerLigne(prefs.lineHeight + d * cran * 0.1);
+            savePrefs(); applyPrefs();
+        });
+    });
+}
+
 function buildSectionsDOM() {
     const host = document.getElementById('sections');
     host.innerHTML = '';
@@ -705,6 +844,7 @@ function buildSectionsDOM() {
         text.spellcheck = false;
         text.innerHTML = sec._lyricsHtml || '';
         wrap.appendChild(text);
+        poserPoignees(wrap, text);
         block.appendChild(wrap);
 
         host.appendChild(block);

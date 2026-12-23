@@ -24,7 +24,7 @@
      n'a plus d'en-tête ni de logo — « il ne faut pas qu'elle garde sa propre en-tête, ni le logo ». Le drapeau est posé ici, avant la
      feuille de style, pour qu'aucun en-tête ne s'affiche un instant puis disparaisse. Ouverte seule (favori, téléphone), rien ne change. -->
 <script>if (/[?&]integre=1\b/.test(location.search)) document.documentElement.classList.add('integre');</script>
-<link rel="stylesheet" href="paroles.css?v=23">
+<link rel="stylesheet" href="paroles.css?v=25">
 <!-- L'EFFET VERRE de HarmoHub (Paramètres > Apparence de l'appli principale) : même réglage, même fichier — Paroles est un
      compagnon de HarmoHub, il doit suivre. verre.js se charge ici, sans defer, pour poser les attributs avant le premier affichage. -->
 <link rel="stylesheet" href="verre.css?v=202610281900">
@@ -131,13 +131,26 @@
                 <input type="range" id="opt-font-size" min="0.8" max="1.6" step="0.1" value="1">
                 <span id="opt-font-size-value" class="option-value">100%</span>
             </label>
+            <!-- Interligne et espacement des mots (23/12) : les mêmes réglages que les deux poignées au bord des paroles. -->
+            <label class="option-row">
+                <span>Interligne</span>
+                <input type="range" id="opt-line-height" min="2" max="4.5" step="0.1" value="2.8">
+                <span id="opt-line-height-value" class="option-value">2,8</span>
+            </label>
+            <div class="option-row">
+                <span>Espace entre les mots</span>
+                <div class="mode-toggle" id="opt-word-spacing" role="group" aria-label="Espace entre les mots">
+                    <button type="button" class="mode-btn" data-espacement="faible" aria-pressed="false">Faible</button>
+                    <button type="button" class="mode-btn" data-espacement="normal" aria-pressed="true">Normal</button>
+                    <button type="button" class="mode-btn" data-espacement="grand" aria-pressed="false">Grand</button>
+                </div>
+            </div>
             <!-- Voir prefs.chain dans paroles.js : les accords d'une partie se posent presque toujours
                  dans l'ordre où ils sont joués, donc passer tout seul au suivant divise par deux le
                  nombre de clics. Décocher pour reposer plusieurs fois le même accord d'affilée. -->
             <label class="option-row option-row-check">
                 <input type="checkbox" id="opt-chain" checked>
-                <span>Enchaîner les accords</span>
-                <span class="option-help">Après avoir posé un accord, passe automatiquement au suivant de la partie. Décoche pour poser plusieurs fois le même.</span>
+                <span title="Après avoir posé un accord, passe automatiquement au suivant de la partie. Décoche pour poser plusieurs fois le même.">Enchaîner les accords</span>
             </label>
             <!-- VERSIONS PRÉCÉDENTES des paroles de ce morceau (sous-lot « Versions au cloud », 05/11) : la page ouverte SEULE doit pouvoir les
                  lister et les restaurer (« oui on restaure »), sans repasser par Paramètres › Historique de HarmoHub. Remplie par paroles.js. -->
@@ -160,7 +173,7 @@
     <script src="fichiers.js?v=202610030500"></script>
     <script src="historique.js?v=202611060300"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="paroles.js?v=35"></script>
+    <script src="paroles.js?v=38"></script>
     <!-- SYNCHRO CLOUD des paroles (Firebase) : mêmes scripts et même ordre que dans index.html. Chargés APRÈS paroles.js, dont
          l'adaptateur lit l'état (state, loadSong, showBanner). Si le SDK manque (premier chargement hors ligne), la synchro ne
          démarre pas et la page reste pleinement utilisable en local. -->

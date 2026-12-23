@@ -552,7 +552,8 @@ main { max-width: 900px; margin: 0 auto; padding: 24px 20px 80px; }
        chacune (voir renderPills/verticalSlotCenter dans paroles.js, qui centre chaque pastille dans cet
        espace) — augmenté encore (2.1 -> 2.8) suite au retour utilisateur, capture à l'appui : "il faut
        laisser de la place entre les lignes", les accords empiétant sur le texte de la ligne au-dessus. */
-    line-height: 2.8;
+    line-height: var(--lyrics-lh, 2.8); /* réglable : poignée du bas et panneau Options (23/12), voir paroles.js */
+    word-spacing: var(--lyrics-ws, 0em); /* faible / normal / grand, voir ESPACEMENT_MOTS */
     white-space: pre-wrap;
     word-wrap: break-word;
     color: var(--text-main);
@@ -756,3 +757,38 @@ html.integre main { padding-top: 12px; }
     color: var(--text-muted);
     line-height: 1.35;
 }
+
+
+/* ── Les deux poignées au bord des paroles (23/12), voir poserPoignees dans paroles.js ─────────────────────────────────────────────────────────────────────────────── */
+.mode-btn[aria-pressed="true"] {
+    background-image: radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(160deg, var(--btn-green-1), var(--btn-green-2) 70%);
+    color: var(--btn-text);
+}
+/* Discrètes au repos, nettes au survol du bloc, au focus et pendant le geste ; toujours visibles au doigt (pas de survol). Hors du texte : de minces barres au bord, jamais dessus. */
+.poignee {
+    position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center;
+    touch-action: none; user-select: none; outline: none; opacity: 0; transition: opacity .15s;
+}
+.lyrics-wrap:hover .poignee, .poignee:focus-visible, .poignee.en-geste, .lyrics-wrap.poignee-active .poignee { opacity: 1; }
+@media (pointer: coarse) { .poignee { opacity: .75; } }
+.poignee-barre { display: block; border-radius: 999px; background: rgba(255, 255, 255, 0.38); transition: background .15s; }
+.poignee:hover .poignee-barre, .poignee:focus-visible .poignee-barre, .poignee.en-geste .poignee-barre { background: var(--accent, #79c99a); }
+/* Les poignées sont HORS du texte, dans la marge de 15 px de la carte : jamais sur la dernière ligne ni sur le dernier mot (on y clique pour poser un accord : essai du banc paroles_line_lock). */
+/* poignée de droite : tirée de gauche à droite, elle règle la taille du texte */
+.poignee-taille { left: 100%; top: 50%; width: 15px; height: 56px; margin-top: -28px; cursor: ew-resize; }
+.poignee-taille .poignee-barre { width: 5px; height: 36px; }
+/* poignée du bas : tirée de haut en bas, elle règle l'espacement entre les lignes */
+.poignee-interligne { top: 100%; left: 50%; width: 56px; height: 15px; margin-left: -28px; cursor: ns-resize; }
+.poignee-interligne .poignee-barre { width: 36px; height: 5px; }
+@media (pointer: coarse) {
+    .poignee-taille { width: 28px; height: 72px; margin-top: -36px; }
+    .poignee-interligne { height: 28px; width: 72px; margin-left: -36px; }
+}
+.poignee-valeur {
+    position: absolute; z-index: 7; padding: 3px 9px; border-radius: 7px; pointer-events: none; white-space: nowrap;
+    font-size: 0.78rem; font-weight: 700; color: var(--text-main); background: #1c2027; border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.poignee-valeur[hidden] { display: none; }
+.poignee-valeur.a-droite { right: 6px; top: calc(50% - 40px); }
+.poignee-valeur.en-bas { bottom: 6px; transform: translateX(-50%); }
+body.pdf-export-mode .poignee, body.pdf-export-mode .poignee-valeur { display: none; }

@@ -96,8 +96,9 @@ window._grille = () => loadProgressionSections().map(s => ({
     check(bouton && bouton.memeLargeur, 'sa ligne est alignée sur les autres, le menu se lit d\'un seul coup d\'œil');
     check(bouton && /MIDI/i.test(bouton.libelle || ''),
         `il se nomme en toutes lettres, plus besoin de deviner une icône — « ${bouton && bouton.libelle} »`);
-    check(bouton && (bouton.legende || '').length > 0,
-        `...et une légende dit à quoi ça sert — « ${bouton && bouton.legende} »`);
+    // Réécrit le 23/12 (« enlever les légendes inutiles ») : le libellé suffit, la ligne n'a plus de légende dessous.
+    check(bouton && !bouton.legende,
+        `...sans légende dessous : le libellé suffit — « ${bouton && bouton.legende} »`);
     check(bouton && bouton.taille[1] >= 40,
         `sa ligne est une cible confortable au doigt, ce que les icônes de 26px n'étaient pas — ${bouton && bouton.taille[1]}px de haut`);
     check(bouton && bouton.champCache, 'le champ de fichier natif reste caché derrière l\'entrée de menu');

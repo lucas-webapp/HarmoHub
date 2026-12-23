@@ -76,7 +76,7 @@ const graine = () => {
     console.log('\n=== C. Swing ===');
     await ouvrirPuce(p, 'swing');
     const optS = await p.evaluate(() => [...document.querySelectorAll('#rr-pop [role="option"]')].map(o => ({ l: o.querySelector('.tb-mi-libelle').textContent, d: (o.querySelector('.rr-option-desc') || {}).textContent || '' })));
-    check(JSON.stringify(optS.map(o => o.l)) === '["Droit","Shuffle léger","Ternaire"]' && optS.every(o => o.d.length > 10), `Droit / Shuffle léger / Ternaire, chacun expliqué (${optS.map(o => o.l).join(', ')})`);
+    check(JSON.stringify(optS.map(o => o.l)) === '["Droit","Shuffle léger","Ternaire"]' && optS.every(o => o.d.length === 0), `Droit / Shuffle léger / Ternaire, sans légende dessous (retirées le 23/12) (${optS.map(o => o.l).join(', ')})`);
     await p.click('#rr-pop [data-rr-valeur="ternary"]'); await p.waitForTimeout(200);
     check(await p.evaluate(() => document.getElementById('groove').value) === 'ternary' && (await puces(p)).swing === 'Ternaire', 'Ternaire : le swing du morceau est réglé');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
