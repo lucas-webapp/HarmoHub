@@ -1593,7 +1593,7 @@
                 const g = this._geste;
                 if (!g || !g.trace || !g.cases || g.xTrace == null || !this.estOuvert() || this.modeTel()) return;
                 g.cases.forEach(q => { q.rect = q.el.getBoundingClientRect(); });
-                if (g.etire) this.tracerEtirement(g, g.xTrace); else this.tracerPeinture(g, g.xTrace);
+                if (g.type === 'etire-groupe') this.tracerGroupe(g, g.xTrace); else if (g.etire) this.tracerEtirement(g, g.xTrace); else this.tracerPeinture(g, g.xTrace);
             }, true);
             // FLÈCHES (amélioration 6) : les notes choisies bougent d'une croche (← →) ou d'une ligne (↑ ↓), comme avec la souris, sous une annulation.
             document.addEventListener('keydown', (e) => {
@@ -2388,6 +2388,9 @@
             if (c == null) return;
             const br = b.getBoundingClientRect(), px = Math.max(br.left, Math.min(br.right, x));
             b.style.clipPath = this.libreBoucle(g, c) === 'fin' ? `inset(0 ${br.right - px}px 0 0 round 4px)` : `inset(0 0 0 ${px - br.left}px round 4px)`;
+            // La bande orange de la barre de lecture (frise) suit elle aussi la souris au pixel : part de l'accord déjà parcourue.
+            const ar = this.rectAccordRegle(c);
+            if (ar && ar.right > ar.left) { this.app._fracPlage = { bord: this.libreBoucle(g, c), f: Math.max(0.02, Math.min(1, (x - ar.left) / (ar.right - ar.left))) }; this.app.majFrisePlage(); }
         }
         accrocherBoucle(g, x) {
             const c = this.accordDeRegleSous(x);
@@ -2714,15 +2717,15 @@
             return cote === 'fin' ? (x >= milieu - 1.5 ? i + 1 : i) : (x <= milieu + 1.5 ? i : i + 1);   // la moitié de la croche : passé le milieu, la croche compte
         }
         // La barre qui suit le pointeur : un élément posé sur la page (la grille défile, lui non), de couleur de la ligne.
-        poserTrace(g, gauche, droite, refRect) {
-            let t = document.getElementById('sq-trace');
-            if (!t) { t = document.createElement('div'); t.id = 'sq-trace'; t.className = 'sq-trace'; t.setAttribute('aria-hidden', 'true'); document.body.appendChild(t); }
-            const note = this.grille.querySelector(`.sq-case[data-r="${g.r}"] .sq-note`);
+        poserTrace(g, gauche, droite, refRect, i = 0, r = g.r) {
+            let t = document.querySelector(`.sq-trace[data-i="${i}"]`);
+            if (!t) { t = document.createElement('div'); if (i === 0) t.id = 'sq-trace'; t.className = 'sq-trace'; t.dataset.i = i; t.setAttribute('aria-hidden', 'true'); document.body.appendChild(t); }
+            const note = this.grille.querySelector(`.sq-case[data-r="${r}"] .sq-note`);
             const rgb = note ? getComputedStyle(note).getPropertyValue('--sq-rgb') : '';
             t.style.cssText = `left:${Math.round(gauche * 10) / 10}px;top:${refRect.top + 2}px;width:${Math.max(4, droite - gauche)}px;height:${refRect.height - 4}px;--sq-rgb:${rgb || '170,150,255'}`;
         }
         retirerTrace() {
-            const t = document.getElementById('sq-trace'); if (t) t.remove();
+            document.querySelectorAll('.sq-trace').forEach(t => t.remove());
             this.grille.querySelectorAll('.sq-fantome').forEach(x => x.classList.remove('sq-fantome'));
         }
         // Création : la barre va de la case touchée au pointeur.
@@ -2833,7 +2836,7 @@
             }
             if (g.type === 'deplace') { this.finDeplacement(g); return; }
             if (g.type === 'lasso') { this.finLasso(g); return; }
-            if (g.type === 'etire-groupe') return;   // tout est déjà écrit, croche par croche
+            if (g.type === 'etire-groupe') { if (g.trace) this.validerGroupe(g); return; }   // au doigt, tout est déjà écrit, croche par croche
             if (g.selectionSeule && !g.bouge && g.note) { this.sel = [{ c: g.note.c, k: g.note.d, midi: g.note.midi }]; this.choisirSansJouer(g.note.c); this.marquerSelection(); return; }
             if (g.etire && g.trace) { this.validerEtirement(g); return; }
             if (g.trace) {
@@ -2993,8 +2996,15 @@
             // Les cases (26 px) sont posées dans des lignes de 29 px : lâcher dans l'interstice annulait le déplacement sans un mot (essai du 20/11, EB-03). On cherche donc
             // la case la plus proche autour du pointeur.
             const sous = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest('#sq-grille .sq-case[data-r]'); };
-            let cs = sous(e.clientX, e.clientY);
-            for (let d = 1; !cs && d <= 8; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) { cs = sous(e.clientX + dx, e.clientY + dy); if (cs) break; }
+            // LA LIGNE DE DÉPART TIENT (23/12, « souris très sensible ») : c'est le milieu de la barre qui suit la souris qui désigne la hauteur (pas le pointeur, qui peut être
+            // au bord de la note), et la note ne quitte SA ligne qu'aux sept dixièmes d'une ligne : avant, 15 px de dérive en glissant de côté changeaient la note.
+            // Au-delà, ou pour un geste surtout VERTICAL, c'est la ligne la plus proche qui compte (EB-03).
+            const h = g.hauteur || 26;
+            let y = g.prise ? e.clientY - g.prise.dy + h / 2 : e.clientY;
+            const depart = this.grille.querySelector(`.sq-case[data-r="${g.note.r}"]`);
+            if (depart && Math.abs(e.clientX - g.x0) > Math.abs(e.clientY - g.y0)) { const r = depart.getBoundingClientRect(), milieu = r.top + r.height / 2; if (Math.abs(y - milieu) <= (r.height + 3) * 0.7) y = milieu; }
+            let cs = sous(e.clientX, y);
+            for (let d = 1; !cs && d <= 8; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) { cs = sous(e.clientX + dx, y + dy); if (cs) break; }
             if (!cs) return;
             const o = { c: +cs.dataset.c, k: +cs.dataset.k, r: +cs.dataset.r };
             g.cible = o;
@@ -3069,10 +3079,59 @@
             return true;
         }
         // Étirer toutes les notes choisies du même nombre de croches que la poignée tenue (une seule annulation pour tout le geste).
+        // PLUSIEURS NOTES ÉTIRÉES À LA SOURIS : une barre par note, chacune suit le pointeur AU PIXEL (même écart que la note saisie) ; rien n'est écrit avant le relâchement,
+        // où toutes les notes gagnent (ou perdent) le même nombre de croches (retour du 23/12 : « je n'ai pas le suivi au pixel sur les barres »). Au doigt : comme avant.
+        tracerGroupe(g, x) {
+            if (!g.items) {
+                g.items = [];
+                this.sel.forEach(it => {
+                    const n = this.noteDe(it);
+                    if (!n || g.items.some(o => o.n.c === n.c && o.n.v === n.v && o.n.d === n.d)) return;
+                    const etat = this._etats[n.c], fixe = g.cote === 'd' ? n.d : n.f;
+                    const cases = this.casesLigne(n.r).filter(q => q.c === n.c);
+                    const bornes = bornesBarre(etat, n.v, fixe), limites = limitesEtirement(etat, n.v, fixe, g.cote, etat.info.croches);
+                    for (let j = bornes[0]; j <= bornes[1]; j++) if (cases[j]) cases[j].el.classList.add('sq-fantome');
+                    g.items.push({ n, fixe, cases, bornes, limites });
+                });
+                g.cases = g.items.flatMap(o => o.cases);
+                g.ref = g.items.find(o => o.n.c === g.note.c && o.n.v === g.note.v && o.n.d === g.note.d) || g.items[0];
+            }
+            if (!g.ref) return;
+            g.xTrace = x;
+            const bordX = (o) => { const [d, f] = o.bornes; return o.cases[g.cote === 'd' ? f : d] ? (g.cote === 'd' ? o.cases[f].rect.right : o.cases[d].rect.left) : null; };
+            const bref = bordX(g.ref); if (bref == null) return;
+            const ecart = x - bref;   // le même écart pour toutes les barres : elles restent côte à côte, comme les notes
+            g.items.forEach((o, i) => {
+                const cs = o.cases, [d, f] = o.bornes, [lo, hi] = o.limites;
+                if (!cs[d] || !cs[f] || !cs[lo] || !cs[hi]) return;
+                const cible = bordX(o) + ecart;
+                if (g.cote === 'd') this.poserTrace(g, cs[d].rect.left + 1, Math.min(Math.max(cible, cs[d].rect.right - 1), cs[hi].rect.right - 1), cs[d].rect, i, o.n.r);
+                else this.poserTrace(g, Math.max(Math.min(cible, cs[f].rect.left + 1), cs[lo].rect.left + 1), cs[f].rect.right - 1, cs[f].rect, i, o.n.r);
+            });
+        }
+        validerGroupe(g) {
+            this.retirerTrace();
+            if (!g.items || !g.ref || g.xTrace == null) return;
+            const ref = g.ref, b = this.bordProche(ref.cases, g.xTrace, g.cote === 'd' ? 'fin' : 'debut');
+            const kRef = g.cote === 'd' ? borner(b - 1, ref.bornes[0], ref.limites[1]) : borner(b, ref.limites[0], ref.bornes[1]);
+            const delta = kRef - g.k0;
+            if (!delta) return;
+            let touche = false;
+            g.items.forEach(o => {
+                const m = this.enCours(g, o.n.c), [d, f] = o.bornes, [lo, hi] = o.limites;
+                const bord = g.cote === 'd' ? o.n.f : o.n.d;
+                const k = g.cote === 'd' ? borner(bord + delta, d, hi) : borner(bord + delta, lo, f);
+                if (etirerNote(m.etat, o.n.v, o.fixe, g.cote, k, m.etat.info.croches)) touche = true;
+            });
+            if (!touche) { if (this.app.flashHint) this.app.flashHint('Étirement impossible : la fin de la mesure ou une autre note est atteinte'); return; }
+            this.ecrire(new Map(g.etats), g);
+            g.etats.forEach((m, c) => { this._etats[c] = { ...m.etat, motif: 'main' }; });
+        }
         etirerGroupe(g, e) {
             const ecart = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
             if (!g.bouge && ecart < 4) return;
             if (!g.bouge) { g.bouge = true; document.body.classList.add('sq-etire'); }
+            if (!g.touch && !this.modeTel()) { g.trace = true; this.tracerGroupe(g, e.clientX); return; }
             const k = this.crocheSous(g.note.c, g.note.r, e.clientX);
             if (k == null) return;
             const delta = k - g.k0;

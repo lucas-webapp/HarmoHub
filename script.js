@@ -19157,6 +19157,7 @@ class HarmoHubApp {
         }
 
         this.loopRangeDrag.avant = avantTrace;
+        this.loopRangeDrag.ligne = this.caseDeLaLigne(e.clientX, e.clientY);
         this.loopRangeDragStart = { x: e.clientX, y: e.clientY };
         this._loopPointeur = { x: e.clientX, y: e.clientY };
         document.getElementById('progression-sections').classList.add('plage-en-trace');
@@ -19176,7 +19177,7 @@ class HarmoHubApp {
     restaurerPlage(avant) {
         this.loopRange = avant && avant.plage ? { ...avant.plage } : null;
         if (avant) this.bouclerLecture = avant.boucle;
-        this._plageEnAttente = false;
+        this._plageEnAttente = false; this._fracPlage = null;
         this.syncAnneauBoucle();
         this.loadProgression();
         if (this._playMode === 'progression') this.liveRestartForGlobalChange();
@@ -19214,9 +19215,12 @@ class HarmoHubApp {
     // ne GÈLE plus la plage : retour de l'utilisateur (23/11), la plage « se décide » tant qu'on glisse, y compris quand
     // la souris déborde de la carte. On prend alors la grille VISIBLE la plus proche, et on borne la hauteur à la zone
     // qui défile (une case cachée sous le séquenceur ne doit pas être « la plus proche »).
-    positionPlageSousPointeur(x, y) {
+    positionPlageSousPointeur(x, y, d = this.loopRangeDrag) {
         const zone = this.zoneDefilantePlage();
-        const yy = Math.max(zone.top + 2, Math.min(zone.bottom - 2, y));
+        let yy = Math.max(zone.top + 2, Math.min(zone.bottom - 2, y));
+        const tenu = this.yLigneTenue(d, yy);
+        if (tenu !== null) yy = tenu;
+        if (d) d.yy = yy;   // rognage et accrochage lisent la même hauteur que le choix de l'accord
         const hit = document.elementFromPoint(x, yy);
         let gridEl = hit && hit.closest('.chord-grid');
         if (!gridEl) {
@@ -19234,7 +19238,31 @@ class HarmoHubApp {
         if (!gridEl) return null;
         const section = +gridEl.dataset.section;
         const index = this.chordIndexAtPoint(gridEl, section, x, yy);
-        return index == null ? null : { section, index };
+        if (index == null) return null;
+        if (d) { const seg = this.segmentAccordProche({ section, index }, x, yy); if (seg) d.ligne = seg.el; }
+        return { section, index };
+    }
+
+    // LA LIGNE TIENT PENDANT LE TRACÉ (23/12, « la barre orange apparaît souvent sur la mauvaise ligne, souris très sensible »). La règle sous les accords ne fait que
+    // 16 px : avec « la case la plus proche », descendre d'un pixel sous elle faisait sauter la plage à la ligne suivante. On reste donc sur la ligne en cours tant que
+    // le pointeur n'est pas NETTEMENT entré dans les cases d'une autre (un tiers vers le bas, dans les cases vers le haut). Renvoie la hauteur à lire, ou null.
+    yLigneTenue(d, y) {
+        const el = d && d.ligne;
+        if (!el || !el.isConnected) return null;
+        const r = el.getBoundingClientRect();
+        return (y >= r.top - r.height * 0.55 && y <= r.bottom + r.height * 0.95) ? r.top + r.height / 2 : null;
+    }
+    // La case qui représente la ligne d'accords désignée par le point : sous les cases (la règle), c'est encore la ligne du dessus.
+    caseDeLaLigne(x, y) {
+        const hit = document.elementFromPoint(x, y);
+        const gridEl = hit && hit.closest('.chord-grid');
+        if (!gridEl) return null;
+        let meilleur = null, haut = -Infinity;
+        gridEl.querySelectorAll('.grid-cell[data-index]:not(.grid-cell-add)').forEach(el => {
+            const top = el.getBoundingClientRect().top;
+            if (top <= y + 2 && top > haut) { haut = top; meilleur = el; }
+        });
+        return meilleur;
     }
 
     appliquerPointeurPlage() {
@@ -19281,10 +19309,15 @@ class HarmoHubApp {
     rognerPlagePixel(cur) {
         const d = this.loopRangeDrag, p = this._loopPointeur;
         document.querySelectorAll('#progression-sections .loop-range-bar').forEach(b => { b.style.clipPath = ''; });
-        if (!d || !d.moved || !p || !cur) return;
-        const seg = this.segmentAccordProche(cur, p.x, p.y);
+        if (!d || !d.moved || !p || !cur) { if (this._fracPlage) { this._fracPlage = null; this.majFrisePlage(); } return; }
+        const seg = this.segmentAccordProche(cur, p.x, d.yy ?? p.y);
         if (!seg) return;
         const cr = seg.el.getBoundingClientRect(), libre = this.bordLibrePlage(d, cur);
+        // Même position, vue par la frise : part de l'accord (un accord sur deux lignes = plusieurs cases mises bout à bout)
+        const cases = [...seg.gridEl.querySelectorAll(`.grid-cell[data-index="${cur.index}"]:not(.grid-cell-add)`)];
+        const fCase = cr.width > 0 ? Math.max(0, Math.min(1, (p.x - cr.left) / cr.width)) : 0;
+        this._fracPlage = { bord: libre, f: Math.max(0.02, (Math.max(0, cases.indexOf(seg.el)) + fCase) / Math.max(1, cases.length)) };
+        this.majFrisePlage();
         // la bande de la ligne de cet accord : la plus proche, sous la case, dans la même grille
         let bande = null, dMin = Infinity;
         seg.gridEl.querySelectorAll('.loop-range-bar').forEach(b => { const r = b.getBoundingClientRect(), dd = Math.abs(r.top - cr.bottom); if (dd < dMin) { dMin = dd; bande = b; } });
@@ -19309,9 +19342,9 @@ class HarmoHubApp {
     // Au relâchement : le bord libre s'accroche à l'accord le plus proche (le pointeur dans la moitié de l'accord qui touche la plage l'inclut, sinon l'accord d'avant).
     accrocherPlage(d) {
         const p = this._loopPointeur;
-        const cur = p ? this.positionPlageSousPointeur(p.x, p.y) : null;
+        const cur = p ? this.positionPlageSousPointeur(p.x, p.y, d) : null;
         if (!cur) return;
-        const seg = this.segmentAccordProche(cur, p.x, p.y);
+        const seg = this.segmentAccordProche(cur, p.x, d.yy ?? p.y);
         if (!seg || seg.nb !== 1) return;   // un accord coupé sur deux lignes : il reste compris en entier
         const libre = this.bordLibrePlage(d, cur), r = seg.el.getBoundingClientRect(), milieu = r.left + r.width / 2;
         const fixe = d.mode === 'edge-left' || d.mode === 'edge-right' ? d.fixed : d.anchor;
@@ -19443,6 +19476,7 @@ class HarmoHubApp {
 
     // Fin d'un tracé « léger » : le redessin complet (grille, séquenceur, frise) et la relance d'une lecture en cours.
     validerPlage() {
+        this._fracPlage = null;   // fin du tracé : la frise revient aux accords entiers (accrochage)
         if (!this._plageEnAttente) return;
         this._plageEnAttente = false;
         this.loadProgression();
@@ -20986,6 +21020,34 @@ class HarmoHubApp {
         return this._blGeo;
     }
 
+    // Début et fin (en temps) de la bande orange de la frise. Pendant un tracé à la souris, `_fracPlage` ({bord, f}) dit où le bord libre tombe DANS
+    // son accord (0 à 1) : la bande de la frise suit alors la souris au pixel comme celle de la grille (retour du 23/12 : « pas de suivi au pixel sur la
+    // barre orange de lecture »). Hors tracé, la plage est faite d'accords entiers.
+    bornesPlageFrise(g = this.geometrieBarreLecture()) {
+        const r = this.loopRange;
+        if (!r || !g.parts[r.startSection] || !g.parts[r.endSection]) return null;
+        const a = g.parts[r.startSection], b = g.parts[r.endSection];
+        let debut = a.debuts[r.startIndex];
+        let fin = (b.debuts[r.endIndex + 1] !== undefined) ? b.debuts[r.endIndex + 1] : b.fin;
+        if (debut === undefined) return null;
+        const fr = this._fracPlage;
+        if (fr) {
+            if (fr.bord === 'fin') { const d0 = b.debuts[r.endIndex]; if (d0 !== undefined) fin = d0 + (fin - d0) * fr.f; }
+            else { const f1 = (a.debuts[r.startIndex + 1] !== undefined) ? a.debuts[r.startIndex + 1] : a.fin; debut = debut + (f1 - debut) * fr.f; }
+        }
+        return fin > debut ? { debut, fin } : null;
+    }
+    // Remet à jour la seule bande de la frise (sans reconstruire la frise) : appelé à chaque mouvement du tracé.
+    majFrisePlage() {
+        const frise = document.getElementById('bl-frise');
+        const el = frise && frise.querySelector('.bl-frise-plage');
+        if (!el) return;
+        const g = this.geometrieBarreLecture(), bornes = this.bornesPlageFrise(g);
+        if (!bornes) return;
+        el.style.left = (bornes.debut / g.total * 100) + '%';
+        el.style.width = ((bornes.fin - bornes.debut) / g.total * 100) + '%';
+    }
+
     // Dessine la frise : une tranche par partie (largeur = sa durée), la bande orange de la plage à boucler, la tête de
     // lecture. Appelée quand la progression ou la plage change (voir updatePlayButtonsForLoopRange).
     renduBarreLecture() {
@@ -20994,15 +21056,8 @@ class HarmoHubApp {
         const g = this.geometrieBarreLecture();
         const echap = (x) => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         let html = g.parts.map((p, i) => `<div class="bl-frise-part" data-part="${i}" style="flex: ${Math.max(p.fin - p.debut, 0.01)} 1 0">${echap(p.nom)}</div>`).join('');
-        const r = this.loopRange;
-        if (r && g.parts[r.startSection] && g.parts[r.endSection]) {
-            const a = g.parts[r.startSection], b = g.parts[r.endSection];
-            const debut = a.debuts[r.startIndex];
-            const fin = (b.debuts[r.endIndex + 1] !== undefined) ? b.debuts[r.endIndex + 1] : b.fin;
-            if (debut !== undefined && fin > debut) {
-                html += `<div class="bl-frise-plage" style="left: ${debut / g.total * 100}%; width: ${(fin - debut) / g.total * 100}%"></div>`;
-            }
-        }
+        const bornes = this.bornesPlageFrise(g);
+        if (bornes) html += `<div class="bl-frise-plage" style="left: ${bornes.debut / g.total * 100}%; width: ${(bornes.fin - bornes.debut) / g.total * 100}%"></div>`;
         html += '<div class="bl-frise-tete" style="left: 0%"></div>';
         frise.innerHTML = html;
         if (this.playheadIndex != null) this.majBarreLecture(this.playheadSection, this.playheadIndex, 0, 1);

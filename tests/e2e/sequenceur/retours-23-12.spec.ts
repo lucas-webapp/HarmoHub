@@ -178,6 +178,78 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     await expect.poll(() => croches(page, 1, 1)).toEqual([2, 3, 4, 5]);
   });
 
+  // ── Suite du 23/12 : « je n'ai pas le suivi au pixel sur les barres » — plusieurs notes étirées d'un coup, et la frise de la barre de lecture ─────────────────
+  test('5. étirer PLUSIEURS notes : une barre par note suit la souris au pixel, rien n\'est écrit avant le relâché, accrochage commun', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    await cellule(page, 1, 0, 3).click();
+    await cellule(page, 1, 1, 3).click();
+    await expect.poll(() => croches(page, 1, 1)).toEqual([3]);
+    await cellule(page, 1, 0, 3).click();
+    await cellule(page, 1, 1, 3).click({ modifiers: ['Control'] });
+    const k6 = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="6"]'));
+    const p = await box(poigneeDroite(cellule(page, 1, 0, 3)));
+    const y = p.y + p.height / 2;
+    await page.mouse.move(p.x + p.width / 2, y);
+    await page.mouse.down();
+    const x = k6.x + k6.width * 0.3;
+    await page.mouse.move(x, y, { steps: 12 });
+    const traces = page.locator('.sq-trace');
+    await expect(traces).toHaveCount(2);                                            // une barre par note choisie
+    for (const droite of await traces.evaluateAll(l => l.map(e => e.getBoundingClientRect().right))) expect(Math.abs(droite - x)).toBeLessThan(1.5);
+    expect(await croches(page, 1, 0)).toEqual([3]);                                // le modèle n'a pas bougé en cours de geste
+    expect(await croches(page, 1, 1)).toEqual([3]);
+    await page.mouse.up();
+    await expect(traces).toHaveCount(0);
+    await expect.poll(() => croches(page, 1, 0)).toEqual([3, 4, 5]);               // 30 % de la croche 7 : elle n'est pas prise
+    await expect.poll(() => croches(page, 1, 1)).toEqual([3, 4, 5]);
+    await page.keyboard.press('Control+z');                                         // un seul geste d'annulation pour les deux notes
+    await expect.poll(() => croches(page, 1, 0)).toEqual([3]);
+    await expect.poll(() => croches(page, 1, 1)).toEqual([3]);
+  });
+
+  test('5. Échap pendant l\'étirement de plusieurs notes les laisse comme elles étaient', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    await cellule(page, 1, 0, 3).click();
+    await cellule(page, 1, 1, 3).click();
+    await cellule(page, 1, 0, 3).click();
+    await cellule(page, 1, 1, 3).click({ modifiers: ['Control'] });
+    const k6 = await box(page.locator('#sq-grille .sq-case[data-c="1"][data-r="1"][data-k="6"]'));
+    const p = await box(poigneeDroite(cellule(page, 1, 0, 3)));
+    const y = p.y + p.height / 2;
+    await page.mouse.move(p.x + p.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(k6.x + k6.width / 2, y, { steps: 8 });
+    await expect(page.locator('.sq-trace')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sq-trace')).toHaveCount(0);
+    await page.mouse.up();
+    expect(await croches(page, 1, 0)).toEqual([3]);
+    expect(await croches(page, 1, 1)).toEqual([3]);
+  });
+
+  // ── « Souris très sensible » (23/12) : déplacer une note de côté avec un peu de dérive verticale ne change pas sa hauteur ─────────────────────────────────
+  test('5. déplacer une note : une dérive de 16 px garde sa ligne, une ligne entière la change @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await accordVide(page);
+    for (const [derive, voix] of [[16, 1], [-16, 1], [29, 0]] as const) {
+      await boutonEffacer(page).click();
+      await expect.poll(() => nombreAllume(page, 1)).toBe(0);
+      await cellule(page, 1, 1, 1).click();
+      await expect.poll(() => croches(page, 1, 1)).toEqual([1]);
+      const a = await box(cellule(page, 1, 1, 1)), c = await box(cellule(page, 1, 1, 3));
+      // saisi près du bord : le pointeur seul serait déjà sur la ligne voisine, c'est la barre qui suit la souris qui compte
+      const yPrise = a.y + a.height - 4;
+      await page.mouse.move(a.x + a.width / 2, yPrise);
+      await page.mouse.down();
+      await page.mouse.move(c.x + c.width / 2, yPrise + derive, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(() => croches(page, 1, voix), { message: `dérive ${derive}` }).toEqual([3]);
+      expect(await nombreAllume(page, 1)).toBe(1);
+    }
+  });
+
   // ── Essai Playwright du 23/12 (suite) : Échap, vue Piano, défilement pendant le tracé ─────────────────────────────────────────────────────────────────────
   test('5. Échap pendant le tracé d\'une nouvelle note l\'abandonne : la barre disparaît, rien n\'est posé au relâché', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });

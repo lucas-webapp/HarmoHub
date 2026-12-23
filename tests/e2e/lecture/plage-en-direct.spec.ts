@@ -312,4 +312,69 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 0, endSection: 0, endIndex: 1 });
     await expect(bandeSeq(page)).toHaveCount(1);
   });
+
+  // Retour du 23/12 : « je n'ai pas le suivi au pixel sur la barre orange de lecture » — la bande de la frise suit le pointeur comme celle de la grille, et s'accroche au relâché.
+  const friseDroite = (page: Page) => page.locator('#bl-frise .bl-frise-plage').evaluate(e => e.getBoundingClientRect().right);
+
+  test('la bande orange de la barre de lecture suit la souris au pixel dans la grille, puis s\'accroche à l\'accord au relâché @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: accordsN(8) });
+    const d = await centre(regle(page, 1), 0.7);
+    await page.mouse.move(d.x, d.y);
+    await page.mouse.down();
+    const c3 = (await caseN(page, 0, 3).boundingBox())!;
+    await page.mouse.move(c3.x + c3.width * 0.25, d.y, { steps: 8 });
+    const a = await friseDroite(page);
+    await page.mouse.move(c3.x + c3.width * 0.75, d.y, { steps: 8 });
+    const b = await friseDroite(page);
+    expect(b - a).toBeGreaterThan(3);                                      // dans le MÊME accord, la frise avance quand même : pas de cran
+    await page.mouse.up();
+    const fin = await friseDroite(page);
+    await page.mouse.move(c3.x, d.y);                                      // plus rien ne bouge au relâché
+    expect(Math.abs((await friseDroite(page)) - fin)).toBeLessThan(0.5);
+    expect(fin).toBeGreaterThanOrEqual(b - 0.5);                           // 75 % de l'accord : il est pris en entier
+  });
+
+  test('séquenceur : la bande orange de la barre de lecture suit aussi la souris au pixel pendant le tracé sur la règle @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await ouvrirSequenceur(page);
+    const t0 = (await grille(page).locator('.sq-temps[data-c="0"][data-k="0"]').boundingBox())!;
+    const y = t0.y + 8;
+    await page.mouse.move(t0.x + 8, y);
+    await page.mouse.down();
+    const t1 = (await grille(page).locator('.sq-temps[data-c="1"][data-k="0"]').boundingBox())!;
+    await page.mouse.move(t1.x + 6, y, { steps: 8 });
+    const a = await friseDroite(page);
+    await page.mouse.move(t1.x + 40, y, { steps: 8 });
+    expect((await friseDroite(page)) - a).toBeGreaterThan(2);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  });
+
+  // Retour du 23/12 : « la barre orange apparaît souvent sur la mauvaise ligne (souris très sensible) » : la ligne du tracé tient tant qu'on ne l'a pas nettement quittée.
+  test('plusieurs lignes : glisser juste sous la règle ne saute pas à la ligne suivante, entrer franchement dans ses cases oui @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: accordsN(12) });
+    const haut = (await caseN(page, 0, 0).boundingBox())!;
+    // le premier accord de la 2e ligne : le premier dont la case est plus basse que la 1re
+    let n = 1;
+    while ((await caseN(page, 0, n).boundingBox())!.y <= haut.y + 5) n++;
+    const bas = (await caseN(page, 0, n).boundingBox())!;
+    const d = await centre(regle(page, 0), 0.4);
+    const x = (await centre(caseN(page, 0, 2))).x;
+    await page.mouse.move(d.x, d.y);
+    await page.mouse.down();
+    await page.mouse.move(x, d.y, { steps: 6 });
+    expect((await plage(page))!.endIndex).toBe(2);
+    for (const y of [bas.y - 4, bas.y + 1, bas.y + bas.height * 0.2]) {      // sous la règle, puis à peine dans les cases du dessous
+      await page.mouse.move(x, y, { steps: 3 });
+      expect((await plage(page))!.endIndex, `y=${y}`).toBe(2);
+    }
+    await page.mouse.move(x, bas.y + bas.height * 0.7, { steps: 3 });      // franchement dans la 2e ligne
+    expect((await plage(page))!.endIndex).toBe(n + 2);
+    await page.mouse.move(x, bas.y - 3, { steps: 3 });                      // remonter d'un rien ne ramène pas à la 1re
+    expect((await plage(page))!.endIndex).toBe(n + 2);
+    await page.mouse.move(x, haut.y + haut.height * 0.6, { steps: 6 });     // revenir franchement dans la 1re
+    expect((await plage(page))!.endIndex).toBe(2);
+    await page.mouse.up();
+    expect((await plage(page))!.endIndex).toBe(2);
+  });
 });

@@ -6892,3 +6892,21 @@ Demandes de l'utilisateur : (1) « enlever toutes les légendes inutiles pour m'
 Bancs : `paroles/poignees.spec.ts` (6 tests : taille, interligne collé au pointeur, toutes les parties + double clic, clavier, espace entre les mots avec pastille toujours sur son texte et retenu, curseur d'interligne du panneau). **Sabotages** (4, rouges puis restaurés) : interligne sans le nombre de lignes, borne basse retirée, double clic mort, `word-spacing` retiré du CSS.
 **Piège trouvé par `paroles/ecrire` (rouge sur les 7 projets, test « …s'ouvre sans erreur »)** : mes constantes `TAILLE_MAX` etc. de `paroles.js` entraient en collision avec `var TAILLE_MAX` de `synchro-cloud.js` (fichier partagé, chargé après) : « Identifier 'TAILLE_MAX' has already been declared » faisait échouer `synchro-cloud.js` en entier (synchro des paroles coupée). Renommées `PAROLES_…` ; aucun fichier partagé touché. Règle : un `const` de plus haut niveau dans `paroles.js` porte le préfixe `PAROLES_`.
 **Vérification (23/12, suite)** : e2e `paroles` sur 7 projets 712 verts + `paroles/poignees` 36 verts (6 + 1 test de plus : les poignées sont hors du texte, trouvé par `paroles_line_lock` qui cliquait sur la dernière ligne, au milieu, là où la poignée du bas la recouvrait ; elle est maintenant dans la marge de la carte) ; `synchro` verts ; ciblé (37 suites) : 34 verts, 2 rouges de la ligne de base (`paroles`, `structure_feuille`), `smoke` sans verdict (base) ; `avant-envoi` 434 verts. Aucun balayage complet (sur demande).
+
+## Session du 23/12 (suite 2) — « je n'ai pas le suivi au pixel sur les barres »
+
+Retour de l'utilisateur : « Je n'ai pas le suivi au pixel sur les barres (séquenceur et barre orange de lecture). Est-ce normal ? » Vérifié par de vrais gestes (Chromium, Firefox, WebKit) : la création et l'étirement
+d'UNE note, et la bande orange de la grille et de la règle du séquenceur, suivaient bien. Deux cas n'avaient pas été faits (ils étaient notés « à proposer ») :
+- **la bande orange de la barre de lecture (frise)** avançait d'un accord entier à la fois ; elle suit maintenant le pointeur (`bornesPlageFrise`, `majFrisePlage`, `_fracPlage`) et s'accroche au relâché ;
+- **l'étirement de PLUSIEURS notes** écrivait croche par croche ; à la souris, une barre par note suit le pointeur et le modèle n'est écrit qu'au relâché, sous une seule annulation (`tracerGroupe`, `validerGroupe`).
+  Chaque note est bornée par ses propres limites (au lieu d'être refusée en entier). Au doigt et au téléphone : inchangé.
+Tests : `sequenceur/retours-23-12` (+2), `lecture/plage-en-direct` (+2). Sabotage (chemin au pixel du groupe retiré ; fraction de la frise ignorée) : les 4 tests rougissent, puis restaurés.
+
+## Session du 23/12 (suite 3) — « la barre orange apparaît souvent sur la mauvaise ligne (souris très sensible) »
+
+Mesuré : dans la grille, la règle sous les accords ne fait que 16 px ; « la case la plus proche » faisait passer la plage à la ligne suivante dès le premier pixel sous elle (y = 222 pour une règle 206 → 222).
+Demande ajoutée : « vérifie cela pour le séquenceur également » : création, étirement et effacement par glissé restent déjà sur leur ligne de départ ; le DÉPLACEMENT d'une note changeait de hauteur à 15 px de dérive.
+- Grille : la ligne du tracé tient (`yLigneTenue`, `caseDeLaLigne`, `d.ligne`) tant que le pointeur n'est pas entré d'un tiers dans les cases de la ligne du dessous, ou dans celles du dessus ;
+  l'accrochage au relâché lit la même hauteur (avant, il repartait de la hauteur brute).
+- Séquenceur : la hauteur visée est le milieu de la barre qui suit la souris, et la note ne quitte sa ligne de DÉPART qu'à 0,7 ligne (environ 20 px au lieu de 15) ; au-delà, ou pour un geste surtout vertical, la ligne la plus proche (une première version retenait aussi les lignes survolées et faisait rougir `EB-03`).
+Tests : `lecture/plage-en-direct` et `sequenceur/retours-23-12` (+1 chacun), sabotés puis restaurés. `EB-16` (iPhone, bulle « Renommer » qui intercepte un tap) rouge aussi sur la version publiée `3c63911` : à traiter.
