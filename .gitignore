@@ -1,7 +1,9 @@
 .DS_Store
 _Old/
 _local_backup_pre_git/
-.claude/
+# Le dossier .claude n'est pas versionné, sauf les commandes du projet (comme /reprise) : elles doivent suivre le dépôt en session cloud.
+.claude/*
+!.claude/commands/
 
 # Captures d'écran produites par les bancs d'essai (probe_touches_piano, loupe_fullscreen...) :
 # des artefacts de diagnostic régénérés à chaque exécution, jamais du code. Quatre d'entre elles se
