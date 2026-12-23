@@ -159,32 +159,27 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     await p.keyboard.press('Delete'); await p.waitForTimeout(300);
     check((await croches(p, 1)).pos[1] === '', `Suppr enlève la note choisie EN ENTIER (${(await croches(p, 1)).pos[1]})`);
 
-    console.log('\n=== G. Intensité : normal → fort → doux → normal (le cycle boucle) ===');
-    await cliquer(p, '#sq-intensite');
-    check(await presse(p, 'sq-intensite') === 'true', 'le bouton Intensité (logo du mode studio) s\'allume');
-    const vB1 = d1.positions[0];
+    console.log('\n=== G. Intensité : on choisit une note, puis p · mf · f (réécrit le 23/12, EF-08 : plus de mode à allumer à l\'ordinateur) ===');
+    const vB1 = d1.positions[0], ivB1 = async (k) => JSON.parse((await croches(p, 1)).iv)[vB1 + ':' + k], enfonce = (n) => presse(p, 'sq-niveau-' + n);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    check(await p.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].every(b => b.disabled && b.getBoundingClientRect().width > 0)), 'p · mf · f est toujours dans la barre, grisé sans note choisie');
     await cliquer(p, caseSq(1, vB1, 3));
+    check(await ivB1(0) === undefined && await enfonce('normal') === 'true', 'choisir une note ne change pas sa force ; « mf » est enfoncé');
+    await cliquer(p, '#sq-niveau-fort');
     let g = await croches(p, 1);
-    check(JSON.parse(g.iv)[vB1 + ':0'] === 90, `un clic sur une note : « fort » (intensiteVoix ${g.iv}), porté par l'attaque de la barre`);
+    check(JSON.parse(g.iv)[vB1 + ':0'] === 90, `« f » : la note passe en « fort » (intensiteVoix ${g.iv}), porté par l'attaque de la barre`);
     check(await p.evaluate((s) => document.querySelector(s).classList.contains('niv-fort'), caseSq(1, vB1, 3)), 'la note « fort » se dessine plus appuyée (niv-fort)');
     check(await p.evaluate(({ v }) => reglageIntensiteCroche(loadProgressionSections()[0].chords[1].intensiteVoix, {}, v, 0), { v: vB1 }) === 90, 'la lecture lit ce réglage pour CETTE voix (reglageIntensiteCroche)');
-    await cliquer(p, caseSq(1, vB1, 3));
-    check(JSON.parse((await croches(p, 1)).iv)[vB1 + ':0'] === 55, 'second clic : « doux »');
-    // Éteinte, les intensités réglées restent (vérifié AVANT le troisième clic : la note enlevée emporte son intensité).
-    await cliquer(p, '#sq-intensite');
-    check(await presse(p, 'sq-intensite') === 'false' && JSON.parse((await croches(p, 1)).iv)[vB1 + ':0'] === 55, 'éteinte, les intensités réglées restent');
-    await cliquer(p, '#sq-intensite');
-    await cliquer(p, caseSq(1, vB1, 3));
+    await cliquer(p, '#sq-niveau-doux');
+    check(await ivB1(0) === 55 && await enfonce('doux') === 'true', '« p » : « doux », et le bouton le montre');
+    await cliquer(p, '#sq-niveau-normal');
     g = await croches(p, 1);
-    // 15/11 (l'utilisateur : « je ne peux plus revenir à une intensité haute, si je reclique dessus elle se supprime ») : à l'ordinateur le cycle BOUCLE, normal → fort → doux → normal.
-    check(g.pos[0] !== '' && JSON.parse(g.iv)[vB1 + ':0'] === undefined, `troisième clic : la note revient à « normal », elle n'est PAS enlevée (${g.pos[0]}, ${g.iv})`);
-    await cliquer(p, caseSq(1, vB1, 3));
-    check(JSON.parse((await croches(p, 1)).iv)[vB1 + ':0'] === 90, 'quatrième clic : « fort » de nouveau — on peut revenir à une intensité haute');
-    await cliquer(p, '#sq-intensite');
-    await cliquer(p, caseSq(1, vB1, 3));
+    check(g.pos[0] !== '' && JSON.parse(g.iv)[vB1 + ':0'] === undefined, `« mf » : la note revient à « normal », elle n'est PAS enlevée (${g.pos[0]}, ${g.iv})`);
+    await cliquer(p, '#sq-niveau-fort');
+    check(await ivB1(0) === 90, '« fort » de nouveau : on peut toujours revenir à une intensité haute');
     await p.keyboard.press('Delete'); await p.waitForTimeout(300);
     g = await croches(p, 1);
-    check(g.pos[0] === '', `la note s'enlève EN ENTIER par Suppr, Intensité éteinte (${g.pos[0]})`);
+    check(g.pos[0] === '', `la note s'enlève EN ENTIER par Suppr (${g.pos[0]})`);
     check(JSON.parse(g.iv)[vB1 + ':0'] === undefined && JSON.parse(g.iv)[vB1 + ':8'] === undefined, 'son intensité disparaît avec elle');
 
     console.log('\n=== H. Copier, coller sur un autre accord ===');
@@ -219,10 +214,8 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     const j3 = await croches(p, 3);
     check(j3.motif === 'descend' && j3.pos.join('|') === '0,1,2,3,4,5,6,7|3,7|2,6|1,5', `G7 garde Arpège ↓ après la fermeture de sa fenêtre (${j3.pos.join('|')})`);
     // Les intensités posées au séquenceur survivent à une retouche dans la fenêtre d'accord.
-    await cliquer(p, '#sq-intensite');
     await cliquer(p, '#sq-grille .sq-nom[data-c="3"]');
-    await cliquer(p, caseSq(3, j3.positions[3], 1));
-    await cliquer(p, '#sq-intensite');
+    await cliquer(p, caseSq(3, j3.positions[3], 1)); await cliquer(p, '#sq-niveau-fort');
     const ivAvant = (await croches(p, 3)).iv;
     await ouvrirSon(p, 0, 3);
     // Une vraie retouche dans l'inspecteur (une octave plus haut) : le motif ne change pas, l'accord est réécrit depuis son édition vivante.

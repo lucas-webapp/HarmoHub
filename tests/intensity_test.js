@@ -117,9 +117,9 @@ const R = require('./_retrait_ancien');
     console.log((r.ok ? 'PASS' : 'FAIL') + ' (le séquenceur du bloc « Vues » s\'ouvre par son bouton — ' + r.detail + ')');
     console.log(await page.evaluate(() => !document.getElementById('toggle-studio-mode')) ? 'PASS (l\'ancien mode studio n\'est plus là)' : 'FAIL (l\'ancien mode studio est encore là)');
     r = await R.intensite(page, 0);
-    console.log((r.ok ? 'PASS' : 'FAIL') + ' (Intensité allumée, un clic sur une note la passe en « fort » — ' + r.detail + ')');
-    r = await page.evaluate(() => document.getElementById('sq-intensite').getAttribute('aria-pressed'));
-    console.log((r === 'false') ? 'PASS (un second clic éteint l\'Intensité)' : 'FAIL (Intensité restée ' + r + ')');
+    console.log((r.ok ? 'PASS' : 'FAIL') + ' (une note choisie puis « f » : elle passe en « fort » — ' + r.detail + ')');
+    r = await page.evaluate(() => document.getElementById('sq-niveau-fort').getAttribute('aria-pressed'));
+    console.log((r === 'true') ? 'PASS (« f » est enfoncé pour la note choisie)' : 'FAIL (« f » : ' + r + ')');
     await R.cliquer(page, '#vue-sequenceur', 300);
 
     console.log('--- MIDI export does not throw with a custom intensity + per-step override set ---');

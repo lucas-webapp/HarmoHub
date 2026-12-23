@@ -51,6 +51,8 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const centre = async (p, s) => { const b = await p.locator(s).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
     const cliquer = async (p, s, modif) => { const c = await centre(p, s); if (modif) await p.keyboard.down(modif); await p.mouse.click(c.x, c.y); if (modif) await p.keyboard.up(modif); await p.waitForTimeout(250); };
     // Un VRAI glissé, du centre d'une case au centre d'une autre ; `pendant` regarde l'écran avant le relâchement.
+    // Depuis le 23/12 un clic pose la longueur de la dernière note tracée (EF-07, éprouvé dans `gestes-pratiques.spec.ts`) : ce banc repart d'une croche avant de poser ses notes.
+    const uneCroche = () => p.evaluate(() => { window.app.sequenceur.longueur = 1; });
     const glisser = async (p, de, vers, pendant) => {
         const a = await centre(p, de), b = await centre(p, vers);
         await p.mouse.move(a.x, a.y); await p.mouse.down();
@@ -107,7 +109,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
 
     // ======================================================================================================
     console.log('\n=== B. Les poignées étirent toutes les notes choisies ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await uneCroche();
     await cliquer(p, caseSel(0, 1)); await cliquer(p, caseSel(2, 1));
     exiger(await pos(p) === '|1||1', `deux notes d'une croche posées (${await pos(p)})`);
     await cliquer(p, caseSel(0, 1)); await cliquer(p, caseSel(2, 1), 'Control');
@@ -151,7 +153,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await glisser(p, caseSel(1, 1), caseSel(0, 3));
     check((await R.lire(p, 0)).pos[3] === '3,4' && (await R.lire(p, 0)).pos[2] === '', `d'une ligne à l'autre : une ligne plus haut, deux croches plus loin, même longueur (${(await R.lire(p, 0)).pos.join('|')})`);
     // Le groupe : deux notes du même écart.
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await uneCroche();
     await cliquer(p, caseSel(0, 0)); await cliquer(p, caseSel(2, 2));
     await cliquer(p, caseSel(0, 0)); await cliquer(p, caseSel(2, 2), 'Control');
     u0 = await annulations(p);
@@ -163,7 +165,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
 
     // ======================================================================================================
     console.log('\n=== D. Place occupée, bord de l\'accord (réécrit le 23/12 : ces deux gestes étaient refusés, ils s\'arrangent maintenant ; EF-02 et EF-03) ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await uneCroche();
     await cliquer(p, caseSel(1, 1)); await cliquer(p, caseSel(1, 4));
     const avant = await pos(p); u0 = await annulations(p);
     await glisser(p, caseSel(1, 1), caseSel(1, 4));
@@ -185,7 +187,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
 
     // ======================================================================================================
     console.log('\n=== E. Le son au survol, et son réglage ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await uneCroche();
     await cliquer(p, caseSel(0, 1));
     await p.evaluate(() => { const sq = window.app.sequenceur, j = sq.jouerNote; window.__sons = 0; sq.jouerNote = function () { window.__sons++; return j.apply(this, arguments); }; });
     await glisser(p, caseSel(0, 1), caseSel(3, 4));
@@ -203,13 +205,11 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
     // ======================================================================================================
-    console.log('\n=== F. Intensité : un clic règle la force ET choisit cette note seule (pour le groupe p · mf · f, depuis le 23/12) ===');
-    await p.click('#sq-intensite'); await p.waitForTimeout(200);
+    console.log('\n=== F. Intensité : choisir la note, puis p · mf · f (réécrit le 23/12 : plus de mode à allumer, EF-08) ===');
     await cliquer(p, caseSel(0, 1));
-    // Réécrit le 23/12 (le banc disait « ne la sélectionne pas ») : le clic choisit la note touchée, seule, pour que p · mf · f en affiche et en règle le niveau.
-    check((await sel(p)).n === 1 && await p.evaluate(() => document.querySelector('#sq-grille .sq-case.on.niv-fort') !== null), 'en mode Intensité, le clic change la force de la note ET la choisit, seule (le groupe p · mf · f agit dessus)');
-    check(await p.evaluate(() => !document.getElementById('sq-niveau-fort').disabled && document.getElementById('sq-niveau-fort').getAttribute('aria-pressed') === 'true'), 'et le groupe p · mf · f montre « f » enfoncé pour cette note');
-    await p.click('#sq-intensite'); await p.waitForTimeout(200);
+    check((await sel(p)).n === 1 && await p.evaluate(() => document.querySelector('#sq-grille .sq-case.on.niv-fort') === null), 'un clic choisit la note, seule, sans changer sa force');
+    await cliquer(p, '#sq-niveau-fort');
+    check(await p.evaluate(() => !!document.querySelector('#sq-grille .sq-case.on.niv-fort') && document.getElementById('sq-niveau-fort').getAttribute('aria-pressed') === 'true'), '« f » la rend forte et reste enfoncé pour elle');
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
     check(erreurs.length === 0, `aucune erreur de page (${erreurs.slice(0, 2).join(' | ')})`);
     await p.close(); await ctx.close();

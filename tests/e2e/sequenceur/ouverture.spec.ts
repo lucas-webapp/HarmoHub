@@ -38,7 +38,7 @@ test.describe('Ouvrir et fermer le séquenceur — ordinateur @sequenceur @ordin
     await expect(bouton(page, 'Tous les rythmes')).toBeVisible();
     await expect(vueAccord(page)).toBeVisible();
     await expect(vuePiano(page)).toBeVisible();
-    await expect(boutonIntensite(page)).toBeVisible();
+    await expect(page.locator('#sq-niveaux')).toBeVisible();
     await expect(boutonCopier(page)).toBeVisible();
     await expect(boutonColler(page)).toBeVisible();
     await expect(boutonEffacer(page)).toBeVisible();

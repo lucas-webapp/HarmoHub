@@ -6938,3 +6938,25 @@ Piano, montrer toutes les notes de la ligne : aujourd'hui douze lignes, les bass
 
 Tests : `sequenceur/gestes-pratiques.spec.ts` (16), chacun saboté sur une copie du site (16 sabotages, 16 rouges). Réécrits dans `corrections-essai2` : EB-04 (deux tests, plus un nouveau pour la ligne absente), EB-06, le menu d'une
 note, « Copier la note ». Module `sequenceur` + `lecture/plage-en-direct` : Chromium 185 verts ; les six autres projets 784 verts, 3 rouges : deux de la tablette, corrigés et reverts, et `EB-16` (iPhone), déjà rouge avant.
+
+## Session du 23/12 (suite 5) — longueur retenue, p · mf · f sans mode, toutes les notes à l'ouverture du Piano (EF-07, EF-08, EF-13)
+
+Demande : « Fais au plus logique, je te laisse choisir en fonction de ce que font les DAW les plus appréciés. » Vérifié : l'aide d'Apple dit que Logic donne à une note créée la longueur de la dernière note créée ou
+modifiée, et que la force se règle par un curseur sur les notes CHOISIES ; FL Studio reprend aussi la dernière longueur (forums et articles, le manuel ne le dit pas).
+
+- **EF-07, longueur retenue** (`longueur`, `retenirLongueur`, `longueurAuClic`) : un clic pose la longueur de la dernière note tracée ou étirée, coupée par la note suivante et par la fin de l'accord ; une croche au
+  chargement de la page. Le contour au survol montre cette longueur (`survolerVide`, classes `.sq-apercu`). Retour à une croche : un court trait dans une case (8 px au moins, pour qu'une main qui tremble reste un clic).
+  (décidé) Choisir une note ne change PAS la longueur retenue (FL Studio le fait) : choisir une ronde pour la régler ferait poser des rondes. La force n'est pas retenue non plus. Téléphone : un toucher pose toujours une croche.
+- **EF-08, plus de mode Intensité à l'ordinateur** (`modeIntensite()` = téléphone seulement) : p · mf · f toujours là, à place fixe, grisé sans note choisie. Deux clics au lieu de quatre. Le groupe prend 66 px de plus que le
+  bouton « mf » : `ajusterBarre` réduit alors « Accord | Piano » à ses logos (`.vues-courtes`) avant de retirer les noms des rythmes ; sans cela la croix sortait de l'écran à 1024 px.
+- **EF-13, toutes les notes à l'ouverture** (`mesurerBesoinPiano`, `hauteurLigne`, `visiblesPiano`) : lignes resserrées (18 px au moins, les noms restent lisibles), puis plus de lignes, jusqu'à 47 % de la fenêtre. À 900 px de haut,
+  C3 à G4 (accords de septième) tient. Recompté au changement de ligne, de partie ou d'accords, jamais quand on pose une note. Une hauteur de barres réglée par l'utilisateur est respectée.
+  Écran tactile (tablette) : douze lignes de 26 px comme avant, 18 px seraient trop fins pour le doigt.
+  **Limites** : à 720 px de haut, 16 lignes sur 20, les plus graves restent dessous ; à 900 px, avec des septièmes, la grille d'accords au-dessus perd environ 60 px et ses cases sont coupées.
+
+Tests : `gestes-pratiques.spec.ts` (EF-07 × 3, EF-08, EF-13), `intensite.spec.ts` réécrit pour l'ordinateur ; neuf sabotages sur une copie, neuf rouges. Bancs réécrits (plus de `#sq-intensite` à l'ordinateur, plus de « douze
+lignes ») : `sequenceur`, `sequenceur_selection`, `_piano`, `_plein`, `_poignees`, `_formes`, `_barre`, `_tailles`, `intensite_reparee`, `intensity`, `notes_manuelles_intensite`, `seq_pattern_kbd`, `tap_removal`, `editeur_notes_outils`, `sequenceur_notes`.
+Piège : après un tracé, un clic pose une note longue ; un banc qui veut une croche remet `sequenceur.longueur = 1`.
+
+Résultats : `sequenceur` + `lecture/plage-en-direct` sur sept projets : 989 verts, 2 rouges : `plein-ecran` sur tablette (d'où les lignes de 26 px gardées au doigt ; corrigé, tablette et Chromium rejoués verts) et `EB-16` (iPhone),
+déjà rouge avant. `avant-envoi` : 448 verts. Balayage ciblé (30 suites) : 24 verts, 5 rouges, 1 sans verdict : `sequenceur_notes` corrigé, les quatre autres = ligne de base (`sequenceur_barre`, `sequenceur_tailles`, `sequenceur` « trois sons », `sequenceur_toucher`).

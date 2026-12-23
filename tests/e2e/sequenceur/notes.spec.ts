@@ -220,11 +220,11 @@ test.describe('Notes — ordinateur @sequenceur @ordinateur', () => {
     await accordVide(page);
     await cellule(page, 1, 1, 2).click();
     await etirerVers(page, poigneeDroite(cellule(page, 1, 1, 2)), cellule(page, 1, 1, 4));
-    await cellule(page, 1, 0, 6).click();
-    await expect.poll(() => nombreAllume(page, 1)).toBe(4);
+    await cellule(page, 1, 0, 6).click();                     // trois croches comme la note étirée, coupée à la fin de l'accord (EF-07)
+    await expect.poll(() => nombreAllume(page, 1)).toBe(5);
     await page.reload();
     await expect(sequenceur(page)).toBeVisible();
-    await expect.poll(() => notesAllumees(page, 1)).toEqual(['0.6:normal', '1.2:normal', '1.3:normal', '1.4:normal']);
+    await expect.poll(() => notesAllumees(page, 1)).toEqual(['0.6:normal', '0.7:normal', '1.2:normal', '1.3:normal', '1.4:normal']);
     for (const n of [0, 2, 3]) expect(await nombreAllume(page, n)).toBe(24);
   });
 

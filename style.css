@@ -7255,16 +7255,14 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     body.sq-deplace { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 }
 
-/* 25. Séquenceur, L3a (14/11) — barre d'outils : « + » en premier, vues « Accord | Piano » en logos, plus de choix de portée, intensité « mf ». Ordinateur : les mots du téléphone
-       (Voix, Toutes les notes) et l'ancien logo de l'intensité sont masqués ; le téléphone garde les siens jusqu'à L7. */
-.sq-vue-ordi, .sq-ico-ordi { display: none; }
+/* 25. Séquenceur, L3a (14/11) — barre d'outils : « + » en premier, vues « Accord | Piano » en logos, plus de choix de portée. Ordinateur : les mots du téléphone
+       (Voix, Toutes les notes) sont masqués ; le téléphone garde les siens jusqu'à L7. */
+.sq-vue-ordi { display: none; }
 @media (min-width: 900px) {
-    .sq-vue-tel, .sq-ico-tel { display: none; }
+    .sq-vue-tel { display: none; }
     .sq-vue-ordi { display: inline-flex; align-items: center; gap: 6px; }
     .sq-vue-ordi .icon { width: 16px; height: 16px; }
-    .sq-ico-ordi { display: inline-block; }
     .sq-outils .sq-portee { display: none; }
-    #sq-intensite .sq-ico-ordi { width: 22px; height: 22px; }
 }
 
 /* 26. Séquenceur, L3b (14/11) — rythmes : menu du clic droit, rythmes masqués, popover du signet (tous les rythmes, enregistrer / créer une forme). Le nom de « + » : « + » à
@@ -8235,8 +8233,15 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     #sq-grille .sq-case.on + .sq-case.on:not(.soude-g)::before { left: 0; width: 2px; }
 }
 @media (min-width: 900px) and (hover: hover) {
-    /* Une case vide montre AVANT le clic la note qu'il poserait (EF-10). */
-    body:not(.sq-deplace):not(.sq-etire) #sq-grille .sq-case[data-r]:not(.on):not(.sans-voix):hover::after {
-        content: ''; position: absolute; inset: 2px 1px; border: 1px solid rgba(255, 255, 255, 0.38); border-radius: 5px; background: rgba(255, 255, 255, 0.05); pointer-events: none;
+    /* Une case vide montre AVANT le clic la note qu'il poserait (EF-10), à la longueur retenue (EF-07) : un seul contour sur toutes ses croches (classes posées par survolerVide). */
+    body:not(.sq-deplace):not(.sq-etire) #sq-grille .sq-case.sq-apercu:not(.on)::after {
+        content: ''; position: absolute; inset: 2px 0; border: 1px solid rgba(255, 255, 255, 0.38); border-width: 1px 0; background: rgba(255, 255, 255, 0.05); pointer-events: none;
     }
+    body #sq-grille .sq-case.sq-apercu.sq-apercu-g::after { left: 1px; border-left-width: 1px; border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+    body #sq-grille .sq-case.sq-apercu.sq-apercu-d::after { right: 1px; border-right-width: 1px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+}
+/* L'intensité n'est plus un mode à l'ordinateur (EF-08) : p · mf · f, toujours à la même place, remplace le bouton « mf » (gardé au téléphone). */
+@media (min-width: 900px) {
+    .sq-outils > #sq-intensite { display: none; }
+    .vues-courtes .sq-vue-ordi { font-size: 0; gap: 0; }   /* les mots restent dans le nom lu par un lecteur d'écran et dans l'infobulle */
 }

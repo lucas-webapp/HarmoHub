@@ -28,7 +28,7 @@ function check(cond, label) { if (cond) { PASS++; console.log('PASS - ' + label)
     const R = require('./_retrait_ancien');
     const ouvert = await R.ouvrirNouveau(page);
     check(ouvert.ok, `le séquenceur du bloc « Vues » s'ouvre par son bouton (${ouvert.detail})`);
-    for (const [sel, nom] of [['#sq-effacer', 'Effacer'], ['#sq-copier', 'Copier'], ['#sq-coller', 'Coller'], ['#sq-intensite', 'Intensité'], ['#sequenceur .sq-libre-btn', 'Notes libres'], ['#sq-motif-monte', 'motif Arpège ↑']]) {
+    for (const [sel, nom] of [['#sq-effacer', 'Effacer'], ['#sq-copier', 'Copier'], ['#sq-coller', 'Coller'], ['#sq-niveaux', 'Intensité (p · mf · f)'], ['#sequenceur .sq-libre-btn', 'Notes libres'], ['#sq-motif-monte', 'motif Arpège ↑']]) {
         check(await page.isVisible(sel), `${nom} est dans la barre du séquenceur (${sel})`);
     }
     check(await page.evaluate(() => !document.getElementById('seq-play') || document.getElementById('seq-play').offsetParent === null), 'pas de lecture propre au séquenceur : la barre de lecture de l\'appli joue');

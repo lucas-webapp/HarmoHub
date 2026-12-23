@@ -82,9 +82,10 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     let { p, ctx } = await ouvrir({ viewport: { width: 1440, height: 900 } });
     let m = await mesures(p);
     exiger(m.seqAffiche && await p.evaluate(() => window.app.sequenceur.vue === 'notes'), 'le séquenceur est ouvert, en vue Piano (la vue qui a de quoi remplir l\'écran)');
-    check(!m.plein && m.grille.h > 150, `la grille d'accords est là (${m.grille.h} px) et le plein écran n'est pas posé`);
+    // Seuil abaissé de 150 à 100 px le 23/12 (EF-13) : la vue Piano s'ouvre sur toutes les notes de la partie, vingt demi-tons ici, donc un peu plus haute.
+    check(!m.plein && m.grille.h > 100, `la grille d'accords est là (${m.grille.h} px) et le plein écran n'est pas posé`);
     check(Math.abs(m.seq.b - m.tiroir.t) <= 1 && m.lecture.b <= m.inner + 0.5, 'le séquenceur repose sur le tiroir des diagrammes, la barre de lecture est au bas de l\'écran');
-    const visAvant = m.visibles || 12, hautAvant = m.seq.h;
+    const visAvant = m.visibles || await p.evaluate(() => window.app.sequenceur.visiblesPiano()), hautAvant = m.seq.h;
 
     // ======================================================================================================
     console.log('\n=== B. Tirer la poignée jusqu\'en haut : le séquenceur prend toute la place sous la barre du haut ===');
@@ -106,7 +107,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     check(m.main.h === 53, `la colonne ne garde que la place de la barre du haut (${m.main.h} px : plus de rangée collée, plus de marge de 20 px)`);
     check(m.page === m.inner && m.defile === 0, `la page ne défile pas (${m.page} pour ${m.inner} px de fenêtre)`);
     check(toutDansLEcran(m) && m.lecture.t >= m.tiroir.b - 1, `la barre de lecture reste à l'écran, sous le tiroir (${m.lecture.t} → ${m.lecture.b})`);
-    check(m.visibles > visAvant && m.seq.h > hautAvant + 150, `plus de lignes sont visibles (${visAvant} → ${m.visibles}, séquenceur ${Math.round(hautAvant)} → ${Math.round(m.seq.h)} px)`);
+    check(m.visibles > visAvant && m.seq.h > hautAvant + 100, `plus de lignes sont visibles (${visAvant} → ${m.visibles}, séquenceur ${Math.round(hautAvant)} → ${Math.round(m.seq.h)} px)`);
     const portes = await p.evaluate(() => ['tab-grille', 'structure-btn', 'lyrics-btn'].map(id => { const e = document.getElementById(id), b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!t && !!t.closest('#' + id); }));
     check(portes.every(Boolean), 'les onglets Grille, Structure et Paroles de la barre du haut sont à l\'écran et cliquables');
     check(m.poignee.t >= m.haut.b - 1 && m.poignee.t < m.haut.b + 12 && await p.evaluate(() => { const b = document.getElementById('sq-poignee').getBoundingClientRect(), t = document.elementFromPoint(b.right - 80, b.top + 5); return !!t && !!t.closest('#sq-poignee'); }),

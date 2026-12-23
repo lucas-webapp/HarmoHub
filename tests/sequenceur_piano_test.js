@@ -6,7 +6,7 @@
 //
 // CE QUE LE BANC TIENT, avec de vrais gestes (clics, molette, glisser de la poignée, Ctrl+Z) :
 //   A. la vue Piano montre TOUS les demi-tons d'une fenêtre BORNÉE (cinq sous la plus grave, une octave au-dessus de la plus aiguë), de l'aigu au grave, les hauteurs de la partie repérées ;
-//      douze lignes visibles, la grille posée sur la note la plus aiguë utilisée, les Do marqués, les touches noires sombres ;
+//      toutes les notes de la partie visibles, la grille posée sur la note la plus aiguë utilisée, les Do marqués, les touches noires sombres ;
 //   B. l'étiquette est une TOUCHE : un clic la fait entendre, sans rien écrire ; la molette fait défiler les lignes dans la grille (rien d'autre ne bouge : ni zoom, ni défilement de côté) ;
 //   C. une case VIDE sur une ligne que personne ne joue pose une note libre (une annulation) : on peut tâtonner pour trouver une note aiguë ;
 //   D. le nombre de lignes visibles se retient PAR VUE (la poignée du haut) ; la vue Voix est inchangée ;
@@ -69,7 +69,8 @@ const graine = () => {
     check(e.midis.length === haut - bas + 1 && e.midis[0] === haut && e.midis[e.midis.length - 1] === bas, `la fenêtre va de cinq demi-tons sous la plus grave à une octave au-dessus de la plus aiguë (${e.midis.length} lignes : ${e.midis[0]} → ${e.midis[e.midis.length - 1]})`);
     check(e.midis.every((m, i) => i === 0 || m === e.midis[i - 1] - 1), 'tous les demi-tons, sans trou, de l\'aigu au grave');
     check(JSON.stringify(e.marquees) === JSON.stringify(e.utilisees), `les hauteurs que la partie joue sont repérées (${e.marquees.length} sur ${e.midis.length})`);
-    check(e.overflow === 'auto' && e.visibles.length >= 11 && e.visibles.length <= 13, `douze lignes visibles, la grille défile pour le reste (${e.visibles.length} visibles)`);
+    // Réécrit le 23/12 (EF-13) : douze lignes au départ cachaient les basses ; la vue s'ouvre sur TOUTES les notes de la partie (C3 à G4, vingt demi-tons ici), en lignes resserrées.
+    check(e.overflow === 'auto' && e.utilisees.every(m => e.visibles.includes(m)) && e.visibles.length <= 21 && await p.evaluate(() => parseFloat(document.getElementById('sq-grille').style.maxHeight) <= innerHeight * 0.47 + 70), `toutes les notes de la partie sont visibles à l'ouverture, la grille défile pour le reste (${e.visibles.length} visibles)`);
     check(e.visibles.includes(e.utilisees[0]) && e.visibles[0] - e.utilisees[0] <= 2, `posée sur la note la plus aiguë jouée (${e.visibles[0]} en haut, ${e.utilisees[0]} la plus aiguë)`);
     check(JSON.stringify(e.dos) === JSON.stringify(e.midis.filter(m => m % 12 === 0)) && e.dos.length > 0, `les Do sont marqués (${e.dos.join(', ')})`);
     check(e.noires === e.midis.filter(m => [1, 3, 6, 8, 10].includes(m % 12)).length && e.sansNom === 0, `les touches noires sont sombres, toutes les touches portent leur nom (${e.noires} noires)`);
@@ -113,18 +114,20 @@ const graine = () => {
     // ======================================================================================================
     console.log('\n=== D. Le nombre de lignes visibles se retient PAR VUE ; la vue Voix est inchangée ===');
     let q = await p.locator('#sq-poignee').boundingBox();
-    const pas = 26 + 3;
+    // Depuis le 23/12 les lignes de la vue Piano se resserrent pour tout montrer : on lit la hauteur d'une ligne et le nombre de départ au lieu de les supposer.
+    const pas = await p.evaluate(() => { const y = r => document.querySelector(`#sq-grille .sq-etiq[data-r="${r}"]`).getBoundingClientRect().top; return y(1) - y(0); });
+    const depart = (await etat(p)).visibles.length, moinsQuatre = depart - 4;
     await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2 + 4 * pas, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(350);
     const apresPoignee = await p.evaluate(() => window.app.sequenceur._visibles);
-    check(apresPoignee === 8, `la poignée du haut tirée de quatre lignes : huit lignes visibles en Piano (${apresPoignee})`);
+    check(apresPoignee === moinsQuatre, `la poignée du haut tirée de quatre lignes : quatre lignes de moins en Piano (${depart} → ${apresPoignee})`);
     await R.cliquer(p, '#sq-vue-voix', 500);
     const voix = await p.evaluate(() => ({ vis: window.app.sequenceur._visibles, lignes: document.querySelectorAll('#sq-grille .sq-etiq').length, touches: document.querySelectorAll('#sq-grille .sq-etiq.touche').length, ov: document.getElementById('sq-grille').style.overflowY }));
     check(voix.vis === 0 && voix.lignes === 4 && voix.touches === 0 && voix.ov === '', `la vue Voix : ses quatre lignes, toutes visibles, pas de touches (${JSON.stringify(voix)})`);
     await R.cliquer(p, '#sq-vue-notes', 500);
-    check(await p.evaluate(() => window.app.sequenceur._visibles) === 8, 'de retour en Piano : les huit lignes sont retrouvées');
+    check(await p.evaluate(() => window.app.sequenceur._visibles) === moinsQuatre, 'de retour en Piano : ce nombre de lignes est retrouvé');
     q = await p.locator('#sq-poignee').boundingBox();
     await p.mouse.dblclick(q.x + q.width / 2, q.y + q.height / 2); await p.waitForTimeout(350);
-    check(await p.evaluate(() => window.app.sequenceur._visibles) === 0 && (await etat(p)).visibles.length >= 11 && (await etat(p)).visibles.length <= 13, 'double-clic sur la poignée : retour aux douze lignes d\'origine');
+    check(await p.evaluate(() => window.app.sequenceur._visibles) === 0 && (await etat(p)).visibles.length === depart, 'double-clic sur la poignée : retour au nombre de lignes d\'origine');
     // Un redessin (poser une croche) garde la place où l'on est : la grille ne saute pas.
     await p.mouse.move(g0.x + g0.width / 2, g0.y + g0.height / 2); await p.mouse.wheel(0, -200); await p.waitForTimeout(300);
     const avantPose = JSON.stringify((await etat(p)).visibles);

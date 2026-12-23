@@ -1,8 +1,8 @@
-// MODULE « sequenceur » — gestes plus fluides et plus pratiques (essai neutre du 23/12 : tests/reports/2026-12-23-essai-sequenceur-fluidite.md, EF-01 à EF-17).
+// MODULE « sequenceur » — gestes plus fluides et plus pratiques (essai neutre du 23/12 : tests/reports/2026-12-23-essai-sequenceur-fluidite.md, EF-01 à EF-17 ; EF-07, EF-08 et EF-13 selon l'usage de Logic et de FL Studio).
 // « Je veux surtout que ça soit pratique à utiliser, sans que je m'en lasse » (l'utilisateur). De vrais gestes ; l'état est relu dans le DOM.
 import { test, expect } from '../support/fixtures';
 import type { Page, Locator } from '@playwright/test';
-import { C_AM_F_G, ouvrirSurAccord, choisirAccord, grille, celluleNote, cellule, vuePiano, vueAccord, notesAllumees, boutonEffacer, boutonIntensite, boutonCopier, boutonColler, nombreAllume, glisser, attendreNiveau } from './aide-sequenceur';
+import { C_AM_F_G, ouvrirSurAccord, choisirAccord, grille, celluleNote, cellule, vuePiano, vueAccord, notesAllumees, boutonEffacer, boutonNiveau, regler, etirerVers, poigneeDroite, boutonCopier, boutonColler, nombreAllume, glisser, attendreNiveau } from './aide-sequenceur';
 
 const nom = (page: Page, c: number): Locator => grille(page).locator(`.sq-nom[data-c="${c}"]`);
 const milieu = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
@@ -148,17 +148,96 @@ test.describe('Séquenceur — gestes pratiques @sequenceur @ordinateur', () => 
     await celluleNote(page, 1, 'D4', 7).click();                       // une voisine collée : tirer juste après le trait tient SON bout gauche, pas le nôtre
     q = await bord(7);
     await glisser(page, { x: q.gauche + 2, y: q.y }, { x: q.gauche - q.w, y: q.y }, 6);
-    expect(await dessin(page, 'D4')).toBe('2-6,7');
+    expect(await dessin(page, 'D4')).toBe('2-6,7-8');                 // (le clic a repris la longueur, coupée à la fin de l'accord : EF-07)
   });
 
-  test('EF-08 : le bouton « mf » ne bouge pas quand il s\'allume', async ({ ouvrirAppli }) => {
+  test('EF-07 : le clic reprend la longueur de la dernière note tracée, coupée par la note suivante et par la fin de l\'accord @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await piano(page);
+    await celluleNote(page, 1, 'C#4', 1).click();
+    expect(await dessin(page, 'C#4')).toBe('1');                       // au départ : une croche
+    await tracer(page, 'D4', 1, 3);
+    await celluleNote(page, 1, 'C4', 2).click();
+    await expect.poll(() => dessin(page, 'C4')).toBe('2-4');
+    await celluleNote(page, 1, 'D4', 7).click();                       // la fin de l'accord
+    await expect.poll(() => dessin(page, 'D4')).toBe('1-3,7-8');
+    await celluleNote(page, 1, 'D4', 5).click();                       // la note suivante
+    await expect.poll(() => dessin(page, 'D4')).toBe('1-3,5-6,7-8');
+    await page.keyboard.press('Control+z');                            // la note entière, en un pas
+    await expect.poll(() => dessin(page, 'D4')).toBe('1-3,7-8');
+    await celluleNote(page, 1, 'B3', 1).click();                       // une note coupée ne change pas la longueur retenue
+    await expect.poll(() => dessin(page, 'B3')).toBe('1-3');
+  });
+
+  test('EF-07 : une note étirée donne aussi sa longueur ; tirer un court trait dans une case revient à une croche', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await piano(page);
+    await celluleNote(page, 1, 'D4', 1).click();
+    await etirerVers(page, poigneeDroite(celluleNote(page, 1, 'D4', 1)), celluleNote(page, 1, 'D4', 2));
+    await expect.poll(() => dessin(page, 'D4')).toBe('1-2');
+    await celluleNote(page, 1, 'C4', 5).click();
+    await expect.poll(() => dessin(page, 'C4')).toBe('5-6');
+    // Une main qui tremble de 5 px reste un clic : la note garde sa longueur.
+    const t = await milieu(celluleNote(page, 1, 'B3', 5));
+    await glisser(page, t, { x: t.x + 5, y: t.y }, 3);
+    await expect.poll(() => dessin(page, 'B3')).toBe('5-6');
+    const q = await milieu(celluleNote(page, 1, 'C#4', 3));
+    await glisser(page, { x: q.b.x + 4, y: q.y }, { x: q.b.x + q.b.width - 4, y: q.y }, 6);
+    await expect.poll(() => dessin(page, 'C#4')).toBe('3');
+    await celluleNote(page, 1, 'C#4', 6).click();
+    await expect.poll(() => dessin(page, 'C#4')).toBe('3,6');
+  });
+
+  test('EF-07 : la longueur du clic se voit au survol, et le contour s\'arrête où la note s\'arrêtera', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    test.skip(!(await page.evaluate(() => matchMedia('(hover: hover)').matches)), 'un écran tactile n\'a pas de survol');
+    await piano(page);
+    await tracer(page, 'D4', 5, 7);
+    const apercu = grille(page).locator('.sq-case.sq-apercu');
+    await celluleNote(page, 1, 'C4', 2).hover();
+    await expect(apercu).toHaveCount(3);
+    await celluleNote(page, 1, 'D4', 3).hover();
+    await expect(apercu).toHaveCount(2);                               // D4 commence en 5
+    await celluleNote(page, 1, 'D4', 6).hover();
+    await expect(apercu).toHaveCount(0);                               // sur une note : rien à poser
+  });
+
+  test('EF-08 : choisir une note puis « p » : deux clics, sans mode à allumer ; Maj + clic en règle plusieurs @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await piano(page);
+    await tracer(page, 'D4', 1, 2); await tracer(page, 'C4', 3, 4);
+    await regler(page, celluleNote(page, 1, 'D4', 1), 'doux');
+    await attendreNiveau(celluleNote(page, 1, 'D4', 1), 'doux');
+    await celluleNote(page, 1, 'C4', 3).click({ modifiers: ['Shift'] });
+    await boutonNiveau(page, 'fort').click();
+    await attendreNiveau(celluleNote(page, 1, 'D4', 1), 'fort');
+    await attendreNiveau(celluleNote(page, 1, 'C4', 3), 'fort');
+  });
+
+  test('EF-13 : la vue Piano s\'ouvre sur toutes les notes de la partie, et poser une note ne change pas la hauteur des lignes @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    const doigt = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    if (!doigt) await page.setViewportSize({ width: 1440, height: 900 });
     await ouvrirSurAccord(page, 1);
-    const avant = (await boutonIntensite(page).boundingBox())!;
-    await boutonIntensite(page).click();
-    await expect(page.locator('#sq-niveaux')).toBeVisible();
-    const apres = (await boutonIntensite(page).boundingBox())!;
-    expect(Math.abs(apres.x - avant.x)).toBeLessThanOrEqual(1);
+    await vuePiano(page).click();
+    const vues = () => grille(page).evaluate(g => {
+      const b = g.getBoundingClientRect(), haut = g.querySelector('.sq-case[data-r]') as HTMLElement, y0 = b.top + haut.offsetTop - g.offsetTop;
+      const jouees = [...g.querySelectorAll('.sq-etiq.utilisee')].map(e => e.getBoundingClientRect());
+      return { jouees: jouees.length, visibles: jouees.filter(r => r.top >= y0 - 1 && r.bottom <= b.bottom + 1).length, ligne: haut.getBoundingClientRect().height };
+    });
+    const v = await vues();
+    expect(v.jouees).toBeGreaterThan(6);
+    if (doigt) { expect(v.ligne).toBe(26); return; }                    // tablette : des lignes resserrées seraient trop fines pour le doigt
+    expect(v.visibles).toBe(v.jouees);                                 // C3, E3 et F3 étaient sous la douzième ligne
+    expect(v.ligne).toBeGreaterThanOrEqual(18);                        // les noms des notes restent lisibles
+    await expect(grille(page).locator('.sq-nom').first()).toBeVisible();
+    // Une fenêtre plus haute donne des lignes plus hautes ; une note posée AU-DESSUS de tout le reste ne les resserre pas sous la souris.
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    await expect.poll(async () => (await vues()).ligne).toBeGreaterThan(v.ligne);
+    const grande = (await vues()).ligne;
+    await celluleNote(page, 1, 'F4', 2).click();
+    await expect(celluleNote(page, 1, 'F4', 2)).toHaveAttribute('aria-label', /: normal$/);
+    expect((await vues()).ligne).toBe(grande);
   });
 
   test('EF-09 : une note tracée sur huit croches ne redessine le séquenceur qu\'UNE fois, et ne recrée que ce qui change @critique', async ({ ouvrirAppli }) => {
@@ -199,7 +278,7 @@ test.describe('Séquenceur — gestes pratiques @sequenceur @ordinateur', () => 
     await expect.poll(() => dessin(page, 'C#4')).toBe('3-6');
   });
 
-  test('EF-11 : double-clic sur une note l\'efface ; dans le vide il la pose et la laisse ; en mode Intensité il n\'efface rien @critique', async ({ ouvrirAppli }) => {
+  test('EF-11 : double-clic sur une note l\'efface ; dans le vide il la pose et la laisse  @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await piano(page);
     await celluleNote(page, 1, 'D4', 6).dblclick();
@@ -211,9 +290,6 @@ test.describe('Séquenceur — gestes pratiques @sequenceur @ordinateur', () => 
     await expect(page.locator('#sq-menu-note')).toBeHidden();
     await page.keyboard.press('Control+z');
     await expect.poll(() => dessin(page, 'D4')).toBe('2-4,6');
-    await boutonIntensite(page).click();
-    await celluleNote(page, 1, 'D4', 6).dblclick();
-    await attendreNiveau(celluleNote(page, 1, 'D4', 6), 'doux');       // normal → fort → doux
   });
 
   test('EF-12 : en déplaçant plusieurs notes, toutes suivent la souris ; Échap abandonne et range tout', async ({ ouvrirAppli }) => {

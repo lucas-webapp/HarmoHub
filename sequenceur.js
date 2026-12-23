@@ -103,6 +103,10 @@
     // VUE PIANO (L6bis, 15/11) : de vraies lignes de demi-tons sur une fenêtre BORNÉE autour des notes de la partie — de 5 demi-tons sous la plus grave à une octave au-dessus de la plus aiguë, jamais
     // hors de C2-C7 — et douze lignes visibles au départ (le reste défile dans la grille). « Je ne peux pas tâtonner pour trouver une note aiguë qui n'est pas encore jouée ailleurs » (l'utilisateur).
     const PIANO_MIN = 24, PIANO_MAX = 108, PIANO_SOUS = 5, PIANO_AU_DESSUS = 12, VISIBLES_PIANO = 12;
+    // À l'ouverture, la vue Piano montre TOUTES les notes de la partie (essai du 23/12, EF-13 : les basses de F et de C étaient sous la douzième ligne, sans un signe) : des lignes un peu plus
+    // basses d'abord (jamais sous 18 px, en dessous les noms des notes ne se lisent plus), puis plus de lignes, jusqu'à 47 % de la
+    // fenêtre : C3 à G4, l'étendue d'accords de septième, tient à 900 px de haut. Une partie moins étendue garde la hauteur des douze lignes d'avant (40 %).
+    const LIGNE_PIANO_MIN = 18, PART_PIANO = 0.4, PART_PIANO_MAX = 0.47;
     const CLE_OCT_HAUT = 'harmohubSequenceurOctavesHaut', CLE_OCT_BAS = 'harmohubSequenceurOctavesBas';   // octaves de marge de la vue Piano : au-dessus (1 au départ), en dessous (0 : cinq demi-tons)
     const GRILLE_AVEC_BANDE = 190; // idem quand l'éditeur de schéma est ouvert : une rangée d'accords et le cadre « Ajouter section » restent entiers
     const GRILLE_MIN = 40; // ce que la poignée laisse au moins à la grille au-dessus (l'en-tête de partie reste lisible)
@@ -563,6 +567,9 @@
             this.octBas = borner(isNaN(ob) ? 0 : ob, 0, 3);
             this.regle = lireLocal(CLE_REGLE) !== '0';
             this.auto = lireLocal(CLE_AUTO) === '1';
+            this._ligneChoisie = this.ligne !== LIGNE_DEFAUT;   // une hauteur de barres réglée par l'utilisateur n'est jamais rabaissée par la vue Piano
+            this._besoinPiano = VISIBLES_PIANO; this._cleBesoin = null;   // le nombre de lignes qu'il faut pour voir toutes les notes de la partie
+            this.longueur = 1;   // la longueur (en croches) que pose un simple clic : celle de la dernière note tracée ou étirée (EF-07). Vaut pour la session.
             // La ligne de la grille montrée (L1c) : { s, i } = la partie et l'accord où l'on était. Sans accord choisi, le séquenceur y reste (ou suit la lecture) au lieu de
             // sauter au premier accord ; `_montres` = les accords de cette ligne, `_s` / `_i` la partie et l'accord réglés (posés par rafraichir).
             // LA SÉLECTION DE NOTES (L2) : { c, k, midi } par note — l'accord, la croche d'attaque et la hauteur (pas un numéro de ligne : poser une note libre en ajoute une et
@@ -760,6 +767,7 @@
             // l'accord du panneau seul, ou toute la partie qui défile de côté — rien n'y change.
             const montres = this.uneSeule() && i != null ? [i] : this.ligneMontree(s, i, accords);
             this._montres = montres;
+            this.mesurerBesoinPiano(etats, `${s}|${montres.join()}`);
             const colDebut = [];
             const crochesParAccord = [];
             let piste = 3;
@@ -890,7 +898,7 @@
             const cleSel = `${s}|${this.vue}|${montres.join()}`;
             if (cleSel !== this._selCle) { this._selCle = cleSel; this.sel = []; }
             this.marquerSelection();
-            if (this.auto && !this.modeTel()) this.poserLigne();   // le nombre de lignes vient d'être connu
+            if ((this.auto || this.pianoLarge()) && !this.modeTel()) this.poserLigne();   // le nombre de lignes vient d'être connu
             this.majNomsRythmes();
             this.limiterHauteur();
             if (this.pianoLarge()) {
@@ -900,7 +908,7 @@
                 if (cleDefile !== this._cleDefilePiano) { this._cleDefilePiano = cleDefile; this.amenerPianoSurLesNotes(); }
                 // Même ligne : on garde la place. Si la fenêtre s'est agrandie vers l'aigu (une note posée tout en haut), les lignes d'avant descendent d'autant : on suit, pour que ce qu'on
                 // regarde ne saute pas.
-                else if (this.grille.style.overflowY === 'auto') this.grille.scrollTop = Math.max(0, defileV + (lignes[0].midi - (this._pianoHaut != null ? this._pianoHaut : lignes[0].midi)) * (this.ligne + 3));
+                else if (this.grille.style.overflowY === 'auto') this.grille.scrollTop = Math.max(0, defileV + (lignes[0].midi - (this._pianoHaut != null ? this._pianoHaut : lignes[0].midi)) * (this.hauteurLigne() + 3));
                 // Un geste en cours (peindre, étirer, déplacer) tient sa ligne par son NUMÉRO : si la fenêtre s'est agrandie vers l'aigu (la note qu'on vient de poser est tout en haut), les numéros ont glissé
                 // d'autant — sans cette correction la peinture continuait sur une autre hauteur (une 9e tirée sur quatre croches posait aussi une autre note).
                 if (this._geste && this._pianoHaut != null && lignes[0].midi !== this._pianoHaut) {
@@ -938,13 +946,15 @@
             this._htmlPose = html;
             // La ligne sous la souris reste éclairée après un redessin (elle s'éteignait jusqu'au changement de ligne suivant).
             const r = this._ligneSurvolee;
-            if (r != null) { this._ligneSurvolee = null; this.survolerLigne(r); this.survolerNote(g.querySelector('.sq-case.on:hover')); }
+            if (r != null) { this._ligneSurvolee = null; this.survolerLigne(r); this.survolerNote(g.querySelector('.sq-case.on:hover')); this.survolerVide(g.querySelector('.sq-case[data-r]:hover')); }
         }
 
         amenerPianoSurLesNotes() {
             const g = this.grille, premiere = g.querySelector('.sq-case[data-r="0"]'), cible = g.querySelector('.sq-etiq.utilisee');
             if (!premiere || !cible || g.style.overflowY !== 'auto') return;
-            g.scrollTop = Math.max(0, cible.offsetTop - premiere.offsetTop - (this.ligne + 3));
+            // Une ligne d'air au-dessus, sauf quand elle pousserait la note la plus grave hors de la vue.
+            const midis = this._lignes.filter(L => L.utilisee).map(L => L.midi), air = Math.max(...midis) - Math.min(...midis) + 1 === this._visAffichees ? 0 : 1;
+            g.scrollTop = Math.max(0, cible.offsetTop - premiere.offsetTop - air * (this.hauteurLigne() + 3));
         }
 
         // La barre d'outils reste sur UNE ligne (L3) : quand les rythmes de l'utilisateur la font déborder, on serre d'abord (les noms disparaissent), puis les dernières formes
@@ -952,14 +962,19 @@
         ajusterBarre() {
             const barre = this.racine && this.racine.querySelector('.sq-outils');
             if (!barre || this.modeTel() || !this.estOuvert()) return;
-            this.racine.classList.remove('barre-serree', 'formes-courtes');
+            this.racine.classList.remove('barre-serree', 'formes-courtes', 'vues-courtes');
             barre.querySelectorAll('.sq-deborde').forEach(x => x.classList.remove('sq-deborde'));
             const trop = () => barre.scrollWidth > barre.clientWidth + 1;
             if (!trop()) return;
             // D'abord seules les FORMES de l'utilisateur perdent leur nom : enregistrer une forme faisait tomber d'un coup les six noms de rythmes (essai du 20/11, EB-14).
             this.racine.classList.add('formes-courtes');
             if (!trop()) return;
+            // Puis « Accord | Piano » se réduit à ses logos, si cela suffit à garder les noms des rythmes (p · mf · f, toujours là depuis EF-08, prend 66 px de plus que le bouton « mf »).
+            this.racine.classList.add('vues-courtes');
+            if (!trop()) return;
+            this.racine.classList.remove('vues-courtes');
             this.racine.classList.add('barre-serree');
+            if (trop()) this.racine.classList.add('vues-courtes');   // écran de 1024 px : il faut les deux, sinon la croix sort de l'écran
             const formes = [...barre.querySelectorAll('#sq-formes > .sq-motif')];
             for (let i = formes.length - 1; i >= 0 && trop(); i--) formes[i].classList.add('sq-deborde');
         }
@@ -1119,8 +1134,8 @@
             this.majNiveaux();
             const bi = document.getElementById('sq-intensite');
             if (bi) {
-                bi.setAttribute('aria-pressed', String(this.intensite));
-                bi.title = this.intensite
+                bi.setAttribute('aria-pressed', String(this.modeIntensite()));
+                bi.title = this.modeIntensite()
                     ? 'Intensité allumée : un clic sur une note change sa force (normal, fort, doux, enlevée). Cliquer pour l’éteindre'
                     : 'Intensité éteinte : un clic sur une case vide pose une note, un clic sur une note la choisit (Suppr l’efface), toutes au même niveau. Cliquer pour régler l’intensité';
             }
@@ -1183,9 +1198,34 @@
             this.dessinerReglages();   // les octaves ne se règlent qu'en vue Piano
         }
         // La vue Piano a ses lignes de demi-tons à l'ordinateur seulement : au téléphone elle garde « seulement les hauteurs utilisées » (rien n'y change avant L7).
+        // L'INTENSITÉ est un MODE au téléphone seulement (bouton allumé, le toucher règle la force). À l'ordinateur : choisir des notes, puis p · mf · f (essai du 23/12, EF-08 ; comme Logic et
+        // Ableton) : allumer un mode, choisir la note, régler, éteindre faisait quatre clics.
+        modeIntensite() { return this.intensite && this.modeTel(); }
         pianoLarge() { return this.vue === 'notes' && !this.modeTel(); }
-        // Nombre de lignes visibles : le réglage de la poignée, sinon douze en vue Piano, sinon tout.
-        visiblesEffectives(nb) { return this._visibles || (this.pianoLarge() ? Math.min(VISIBLES_PIANO, nb) : nb); }
+        // Nombre de lignes visibles : le réglage de la poignée, sinon de quoi voir toutes les notes en vue Piano (douze au moins), sinon tout.
+        visiblesEffectives(nb) { return this._visibles || (this.pianoLarge() ? Math.min(this.visiblesPiano(), nb) : nb); }
+        placePiano(part = PART_PIANO) { return Math.max(VISIBLES_PIANO * (LIGNE_DEFAUT + 3), window.innerHeight * part); }
+        visiblesPiano() { return Math.max(VISIBLES_PIANO, Math.min(this._besoinPiano, Math.floor(this.placePiano(PART_PIANO_MAX) / (this.hauteurLigne() + 3)))); }
+        // De la note la plus aiguë à la plus grave de la partie, et une ligne libre au-dessus. Recompté quand on change de ligne, de partie ou d'accords, PAS quand on pose une note : la
+        // hauteur des lignes changerait sous la souris.
+        mesurerBesoinPiano(etats, ou) {
+            if (!this.pianoLarge()) { this._cleBesoin = null; return; }
+            const accords = etats.map(e => e.info.voix.filter(x => !e.info.libres.includes(x.index)).map(x => x.midi).join('.')).join('/');
+            const id = `${ou}|${accords}`;
+            if (id === this._cleBesoin) return;
+            this._cleBesoin = id;
+            const midis = this._lignes.filter(L => L.utilisee).map(L => L.midi);
+            // Au doigt (tablette), douze lignes de 26 px comme avant : des lignes de 18 px seraient trop fines à toucher.
+            const doigt = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            this._besoinPiano = midis.length && !doigt ? Math.max(VISIBLES_PIANO, Math.max(...midis) - Math.min(...midis) + 2) : VISIBLES_PIANO;
+        }
+        // La hauteur RÉELLE d'une ligne : le réglage, « Auto », ou en vue Piano des lignes resserrées quand la partie s'étend sur plus de douze demi-tons.
+        hauteurLigne() {
+            if (this.modeTel()) return 40; // plein écran au téléphone : des lignes de 40 px, pour voir plus de voix (elles étaient à 44)
+            if (this.auto) return this.hauteurAuto();
+            if (!this.pianoLarge() || this._ligneChoisie) return this.ligne;
+            return borner(Math.floor(this.placePiano() / this._besoinPiano) - 3, LIGNE_PIANO_MIN, this.ligne);
+        }
         limiterHauteur() {
             if (!this.estOuvert()) { this.poserPlein(false); return; }
             this.appliquerVisibles();
@@ -1196,6 +1236,12 @@
             this.racine.style.maxHeight = 'none';   // sans plafond, sa hauteur est celle de ses lignes (sous un plafond, la grille rétrécit et scrollHeight mentirait)
             const total = Math.floor(this.placeTotale()), libre = Math.floor(this.placeLibre());
             const plein = this._visibles > 0 && this.racine.offsetHeight > libre;
+            // Vue Piano à son nombre de lignes d'origine : sur une fenêtre basse, elle en montre moins (douze au moins) plutôt que de faire défiler aussi sa barre d'outils.
+            const trop = this.racine.offsetHeight - libre;
+            if (trop > 0 && !this._visibles && this.pianoLarge()) {
+                const vis = this.visiblesEffectives((this._lignes || []).length);
+                this.appliquerVisibles(Math.max(Math.min(VISIBLES_PIANO, vis), vis - Math.ceil(trop / (this.hauteurLigne() + 3))));
+            }
             this.racine.style.maxHeight = (plein ? total : libre) + 'px';
             // Il remplit alors la place jusqu'en bas (le reste d'une demi-ligne s'ajoute sous la dernière ligne au lieu de laisser un trou sous la barre du haut).
             if (plein) this.racine.style.minHeight = total + 'px';
@@ -1220,20 +1266,22 @@
 
         // Hauteur : les barres gardent leur hauteur (Paramètres › Affichage), la poignée du haut règle le NOMBRE de lignes visibles ; au-delà la grille défile en interne.
         // `_visibles` à 0 (ou au moins le nombre de lignes) = tout est visible, sans plafond.
-        appliquerVisibles() {
+        appliquerVisibles(limite) {
             const g = this.grille, nb = (this._lignes || []).length;
             if (!g) return;
             const c = g.querySelector('.sq-case[data-r]');
-            const vis = this.visiblesEffectives(nb);
+            const vis = limite || this.visiblesEffectives(nb);
+            this._visAffichees = Math.min(vis || nb, nb);   // ce que la poignée du haut prend comme point de départ
             if (this.modeTel() || !vis || vis >= nb || !c) { g.style.maxHeight = ''; g.style.overflowY = ''; return; }
             const haut = c.offsetTop - g.offsetTop;   // ce qui précède la première ligne de notes : noms d'accords et règle
-            g.style.maxHeight = Math.round(haut + vis * (this.ligne + 3)) + 'px';   // 3 px = l'écart entre deux lignes (row-gap)
+            g.style.maxHeight = Math.round(haut + vis * (this.hauteurLigne() + 3)) + 'px';   // 3 px = l'écart entre deux lignes (row-gap)
             g.style.overflowY = 'auto';
         }
 
         // Réglage Paramètres › Affichage « Barres du séquenceur ».
         reglerHauteur(px) {
             this.ligne = borner(Math.round(px), LIGNE_MIN, LIGNE_MAX);
+            this._ligneChoisie = true;
             ecrireLocal(CLE_LIGNE, String(this.ligne));
             this.poserLigne();
             this.limiterHauteur();
@@ -1487,6 +1535,20 @@
             for (let k = d; k <= f; k++) { const q = this.grille.querySelector(`.sq-case[data-c="${c}"][data-r="${r}"][data-k="${k}"]`); if (q) q.classList.add('sq-survol-note'); }
         }
 
+        // Une case vide montre AVANT le clic la note qu'il poserait, à sa longueur (EF-10 et EF-07).
+        survolerVide(el) {
+            this.grille.querySelectorAll('.sq-apercu').forEach(x => x.classList.remove('sq-apercu', 'sq-apercu-g', 'sq-apercu-d'));
+            if (!el || el.dataset.k == null || el.classList.contains('on') || el.classList.contains('sans-voix')) return;
+            const c = +el.dataset.c, r = +el.dataset.r, k = +el.dataset.k, n = this.longueurAuClic(c, r, k);
+            for (let j = 0; j < n; j++) {
+                const q = this.grille.querySelector(`.sq-case[data-c="${c}"][data-r="${r}"][data-k="${k + j}"]`);
+                if (!q) return;
+                q.classList.add('sq-apercu');
+                if (j === 0) q.classList.add('sq-apercu-g');
+                if (j === n - 1) q.classList.add('sq-apercu-d');
+            }
+        }
+
         // ---- Gestes -------------------------------------------------------------------------------------------------------------
         brancher() {
             // Suivre la ligne sous la souris (23/12, « du mal à me raccorder au piano roll sur la gauche ») : la touche à gauche et toute la ligne s'éclairent ensemble. Ordinateur seulement.
@@ -1495,8 +1557,9 @@
                 const el = e.target.closest && e.target.closest('[data-r]');
                 this.survolerLigne(el ? el.dataset.r : null);
                 this.survolerNote(el && el.classList.contains('on') ? el : null);
+                this.survolerVide(el);
             });
-            this.grille.addEventListener('pointerleave', () => { this.survolerLigne(null); this.survolerNote(null); });
+            this.grille.addEventListener('pointerleave', () => { this.survolerLigne(null); this.survolerNote(null); this.survolerVide(null); });
             this.racine.addEventListener('click', (e) => this.surClic(e));
             this.grille.addEventListener('pointerdown', (e) => this.surAppui(e));
             // La souris est-elle sur les cases ? (la lecture ne change alors pas la ligne montrée, voir tete). Souris seulement : le « survol » d'un doigt reste collé après le toucher.
@@ -1535,9 +1598,9 @@
                 if (el) this.ouvrirMenuNote(el, e.clientX, e.clientY);
             });
             // DOUBLE-CLIC SUR UNE NOTE = L'EFFACER (ordinateur ; essai du 23/12, EF-11 : aucun geste direct pour effacer, et le double-clic ouvrait le même menu que le clic droit). Un double-clic
-            // dans le VIDE vient de poser la note : il ne l'efface pas. En mode Intensité, deux clics rapides règlent la force : ils n'effacent rien non plus.
+            // dans le VIDE vient de poser la note : il ne l'efface pas.
             this.grille.addEventListener('dblclick', (e) => {
-                if (this.modeTel() || this.intensite || e.ctrlKey || e.metaKey || e.shiftKey || performance.now() - (this._poseeA || -1e9) < 700) return;
+                if (this.modeTel() || e.ctrlKey || e.metaKey || e.shiftKey || performance.now() - (this._poseeA || -1e9) < 700) return;
                 const el = e.target.closest && e.target.closest('.sq-case.on');
                 const n = el && el.dataset.r != null ? this.noteDe({ c: +el.dataset.c, k: +el.dataset.k, midi: this.midiDeLigne(+el.dataset.c, +el.dataset.r) }) : null;
                 if (!n) return;
@@ -1993,7 +2056,7 @@
         dessinerReglages() {
             const pop = document.getElementById('sq-reglages-pop');
             if (!pop) return;
-            const h = this.auto ? this.hauteurAuto() : this.ligne;
+            const h = this.hauteurLigne();
             const seg = [['rien', 'Rien'], ['notes', 'Notes'], ['degres', 'Degrés']].map(([m, t]) => `<button type="button" role="radio" data-sq-contenu="${m}" aria-checked="${this.contenu === m}">${t}</button>`).join('');
             pop.innerHTML = `<h3 class="settings-group-title">Séquenceur</h3>
                 <div class="settings-slider-row"><div class="settings-slider-head"><label for="sq-r-hauteur">Hauteur des barres</label><span class="val" id="sq-r-hauteur-val">${h} px</span></div><input type="range" id="sq-r-hauteur" min="${LIGNE_MIN}" max="${LIGNE_MAX}" step="2" value="${h}"${this.auto ? ' disabled' : ''}></div>
@@ -2034,7 +2097,7 @@
                 }
                 else if (t.dataset.sqContenu) { this.contenu = t.dataset.sqContenu; ecrireLocal(CLE_CONTENU, this.contenu); this.rafraichir(); this.dessinerReglages(); }
                 else if (t.id === 'sq-r-retablir') {
-                    this.ligne = LIGNE_DEFAUT; this.croche = CROCHE_DEFAUT; this.contenu = 'notes'; this.regle = true; this.auto = false; this.octHaut = 1; this.octBas = 0; ecrireLocal(CLE_OCT_HAUT, '1'); ecrireLocal(CLE_OCT_BAS, '0');
+                    this.ligne = LIGNE_DEFAUT; this._ligneChoisie = false; this.croche = CROCHE_DEFAUT; this.contenu = 'notes'; this.regle = true; this.auto = false; this.octHaut = 1; this.octBas = 0; ecrireLocal(CLE_OCT_HAUT, '1'); ecrireLocal(CLE_OCT_BAS, '0');
                     ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_CROCHE, String(this.croche)); ecrireLocal(CLE_CONTENU, 'notes'); ecrireLocal(CLE_REGLE, '1'); ecrireLocal(CLE_AUTO, '0');
                     this.rafraichir(); this.dessinerReglages();
                 }
@@ -2571,7 +2634,7 @@
             const touch = e.pointerType === 'touch' && this.modeTel();
             // LASSO (essai du 20/11, amélioration 6) : Maj + glisser dans le VIDE trace un rectangle ; les notes qu'il touche sont choisies (Maj + clic sur une note
             // ou une case garde son sens ordinaire quand on ne glisse pas : le clic simple n'a rien choisi, la sélection n'est donc pas touchée).
-            if (!touch && e.shiftKey && !this.modeTel() && (this.intensite || !t.closest('.sq-note'))) {   // en mode Intensité le lasso part aussi d'une note (rien d'autre n'y est à saisir)
+            if (!touch && e.shiftKey && !this.modeTel() && !t.closest('.sq-note')) {
                 e.preventDefault();
                 this._geste = { type: 'lasso', avant: this.sel.slice(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, ajout: e.ctrlKey || e.metaKey };
                 return;
@@ -2581,23 +2644,12 @@
             const v = caseEl.dataset.v != null ? +caseEl.dataset.v : null;
             const etat = this._etats[c];
             const allume = v != null && etat.on.has(cle(v, k));
-            const g = { type: this.intensite ? 'intensite' : 'peinture', r, mode: allume ? 'off' : 'on', depart: { c, k }, faites: new Set(), etats: new Map(), annulationPosee: false, bouge: false,
+            const g = { type: this.modeIntensite() ? 'intensite' : 'peinture', r, mode: allume ? 'off' : 'on', depart: { c, k }, faites: new Set(), etats: new Map(), annulationPosee: false, bouge: false,
                 touch, dessin: touch && this.dessin, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, el: caseEl, minuteur: null };
             // L2 (14/11) — À L'ORDINATEUR, à la souris : un clic sur une NOTE la sélectionne (Ctrl / Cmd + clic l'ajoute ou la retire), glisser la déplace avec toute la sélection,
             // ses poignées étirent toutes les notes choisies, Suppr les supprime ; une case VIDE pose une croche, comme avant. Au doigt et au téléphone rien ne change (le clic
-            // sur une note l'enlève encore) ; en mode Intensité un clic règle la force de la note.
-            const geste = !touch && !this.modeTel() && !this.intensite;
-            // Mode Intensité : Ctrl / Cmd + clic sur une note la cumule à la sélection (le niveau se choisit ensuite dans le groupe p · mf · f).
-            if (this.intensite && !touch && !this.modeTel() && allume && v != null && (e.ctrlKey || e.metaKey)) {
-                const n = this.noteDe({ c, k, midi: this.midiDeLigne(c, r) });
-                if (n) {
-                    const it = { c, k: n.d, midi: n.midi };
-                    if (this.dansSel(n)) this.sel = this.sel.filter(x => !this.memeNote(x, n)); else this.sel.push(it);
-                    this.choisirSansJouer(c);
-                    this.marquerSelection();
-                    return;
-                }
-            }
+            // sur une note l'enlève encore) .
+            const geste = !touch && !this.modeTel();
             const note = geste && allume && v != null ? this.noteDe({ c, k, midi: this.midiDeLigne(c, r) }) : null;
             if (geste && !note && !(e.ctrlKey || e.metaKey) && this.sel.length) { this.sel = []; this.marquerSelection(); }
             if (note) {
@@ -2793,7 +2845,8 @@
             if (g.type !== 'peinture') return;
             // Création à la souris : la barre suit le pointeur au pixel (seule la ligne de départ compte, la hauteur du pointeur est libre) ; les croches sont posées au relâchement.
             if (g.mode === 'on' && !g.touch && !this.modeTel()) {
-                if (!g.trace && Math.abs(e.clientX - g.x0) < 4) return;
+                // Quand un clic pose une note longue, une main qui tremble de 4 px ne doit pas la réduire à une croche : le tracé ne commence qu'à 8 px.
+                if (!g.trace && Math.abs(e.clientX - g.x0) < (this.longueur > 1 ? 8 : 4)) return;
                 g.trace = true; g.bouge = true;
                 this.tracerPeinture(g, e.clientX);
                 return;
@@ -2954,9 +3007,22 @@
             const k = this.crocheEtirement(g);
             const m = this.enCours(g, c);
             if (!etirerNote(m.etat, v, fixe, cote, k, m.etat.info.croches)) return;
+            this.retenirLongueur(m.etat, v, fixe);
             this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
+        }
+
+        // La longueur de la note qu'on vient de tracer ou d'étirer devient celle du clic suivant (EF-07).
+        retenirLongueur(etat, v, k) { const [d, f] = bornesBarre(etat, v, k); this.longueur = f - d + 1; }
+        // Combien de croches poserait un clic ici : la longueur retenue, coupée par la note suivante de la ligne ou par la fin de l'accord.
+        longueurAuClic(c, r, k) {
+            const e = this._etats[c], L = this._lignes[r];
+            if (this.modeTel() || !e || !L) return 1;
+            const v = this._voixLigne(e, L);
+            let n = 1;
+            while (n < this.longueur && k + n < e.info.croches && (v == null || !e.on.has(cle(v, k + n)))) n++;
+            return n;
         }
 
         // Peindre d'un trait = UNE note tenue (le cahier : « une note longue est faite de croches soudées, qu'on peint d'un glissé ») : les croches posées par le
@@ -3024,6 +3090,7 @@
                 // Le tracé au pixel s'accroche ICI : à la croche la plus proche du pointeur.
                 const ordre = this.crochesPeinture(g);
                 this.retirerTrace();
+                this.longueur = this.placesDeCases(ordre, g.r)[0].n;   // (dans l'accord de départ)
                 if (ordre.length > 1) {
                     // UNE écriture pour tout le tracé : écrire croche par croche redessinait tout le séquenceur huit fois de suite et figeait l'écran au relâché (mesuré le 23/12 : 210 à 420 ms).
                     g.lot = true;
@@ -3046,24 +3113,18 @@
             let entendre = null;
             if (g.type === 'intensite' && etat.on.has(cle(v, k))) {
                 // normal → fort → doux → enlevée, porté par l'attaque de la barre (une barre a un seul niveau : celui de sa première croche).
-                // À l'ORDINATEUR le cycle boucle : normal → fort → doux → normal. « Une fois que j'ai déterminé une intensité très basse pour une note, je ne peux plus revenir à une
-                // intensité haute. Si je reclique dessus, elle se supprime. » (l'utilisateur, 15/11) — on enlève une note par Suppr ou en éteignant l'Intensité. L9c (15/11) : le téléphone aussi (« je ne peux plus revenir à une intensité haute » vaut pour le doigt comme pour la souris ; on y enlève une note en la touchant Intensité éteinte).
+                // Le cycle boucle : normal → fort → doux → normal. « Une fois que j'ai déterminé une intensité très basse pour une note, je ne peux plus revenir à une intensité haute. Si je reclique
+                // dessus, elle se supprime. » (l'utilisateur, 15/11) — on enlève une note en la touchant Intensité éteinte. Téléphone seulement depuis le 23/12 (voir modeIntensite).
                 const niv = niveauDe(etat, v, k), suite = niv === 'doux' ? 'normal' : CYCLE_INTENSITE[niv];
-                const noteCliquee = !g.touch && !this.modeTel() ? this.noteDe({ c, k, midi: etat.info.voix[v].midi }) : null;
-                if (noteCliquee && this.sel.length > 1 && this.dansSel(noteCliquee)) {
-                    // Une sélection de plusieurs notes : le clic fait passer TOUTES les notes choisies au niveau qui suit celui de la note touchée.
-                    this.appliquerNiveau(suite || 'normal');
-                    this.jouerNote(c, etat.info.voix[v].midi, suite || 'normal');
-                    return;
-                }
-                if (noteCliquee) this.sel = [{ c, k: noteCliquee.d, midi: noteCliquee.midi }];
                 if (suite === 'normal') { etat.niveaux.delete(cle(v, debutBarre(etat, v, k))); entendre = 'normal'; }
                 else if (suite) { etat.niveaux.set(cle(v, debutBarre(etat, v, k)), suite); entendre = suite; }
                 else poserCroche(etat, v, k, false);
             } else if (etat.on.has(cle(v, k))) {
                 poserCroche(etat, v, k, false);
             } else {
-                poserCroche(etat, v, k, true);
+                // LE CLIC REPREND LA LONGUEUR DE LA DERNIÈRE NOTE tracée ou étirée (EF-07 ; Logic et FL Studio font ainsi : une fois la noire réglée, tout se pose au clic). La note s'arrête avant
+                // la suivante et à la fin de l'accord. Au téléphone, un toucher pose toujours une croche.
+                for (let j = 0, n = this.longueurAuClic(c, g.r, k); j < n; j++) if (poserCroche(etat, v, k + j, true) && j) souder(etat, v, k + j);
                 this._poseeA = performance.now();   // un double-clic dans le vide pose la note, il ne la pose pas pour l'effacer aussitôt
                 entendre = niveauDe(etat, v, k);
             }
@@ -3094,11 +3155,12 @@
             const n0 = notes[0];
             this.jouerNote(n0.c, n0.midi, niv);
         }
-        // Le groupe p · mf · f : visible quand l'intensité est allumée, grisé tant que rien n'est choisi, et le niveau commun des notes choisies y est enfoncé.
+        // Le groupe p · mf · f (ordinateur) : toujours là, à place fixe, grisé tant que rien n'est choisi, et le niveau commun des notes choisies y est enfoncé.
         majNiveaux() {
             const grp = document.getElementById('sq-niveaux');
             if (!grp) return;
-            grp.hidden = !this.intensite || this.modeTel();
+            grp.hidden = this.modeTel();
+            grp.title = this.sel.length ? '' : 'Intensité : choisir d’abord une ou plusieurs notes';
             const choisies = this.sel.length > 0;
             const commun = this.niveauSelection();
             grp.querySelectorAll('button[data-niveau]').forEach(b => {
@@ -3370,6 +3432,8 @@
                 if (etirerNote(m.etat, o.n.v, o.fixe, g.cote, k, m.etat.info.croches)) touche = true;
             });
             if (!touche) { if (this.app.flashHint) this.app.flashHint('Étirement impossible : la fin de la mesure ou une autre note est atteinte'); return; }
+            const tenue = g.items.find(o => o.n.c === g.note.c && o.n.midi === g.note.midi && o.n.d === g.note.d);
+            if (tenue) this.retenirLongueur(g.etats.get(tenue.n.c).etat, tenue.n.v, tenue.fixe);
             this.ecrire(new Map(g.etats), g);
             g.etats.forEach((m, c) => { this._etats[c] = { ...m.etat, motif: 'main' }; });
         }
@@ -3475,15 +3539,15 @@
                 // L9a : on part de sa hauteur NATURELLE (celle de ses lignes), pas de la hauteur qu'il a : en plein écran il est étiré jusqu'en bas, et sur une fenêtre basse il est
                 // plafonné (ses lignes y défilent) — le nombre de lignes que la place permet se compte depuis ce qu'elles demandent vraiment. limiterHauteur remet le plafond.
                 this.racine.style.minHeight = ''; this.racine.style.maxHeight = 'none';
-                const depart = { y: e.clientY, vis: Math.min(this.visiblesEffectives(nb), nb), haut: this.racine.getBoundingClientRect().height };
+                const depart = { y: e.clientY, vis: this._visAffichees || nb, haut: this.racine.getBoundingClientRect().height };
                 this.limiterHauteur();
                 const bouger = (ev) => {
                     // 13/11 (« je préfère pouvoir voir plus de notes ») : la poignée ne change plus la hauteur des barres, elle change le NOMBRE de lignes visibles. Vers le haut = plus
                     // de lignes. Jamais plus que la place libre : la poignée s'arrête avant que rien ne passe sous la barre du haut.
                     const dy = depart.y - ev.clientY;
                     // L9a : au-delà de ce que la grille laisse de place, la poignée continue jusqu'à la barre du haut (la grille se masque, voir limiterHauteur).
-                    const parPlace = depart.vis + Math.floor((this.placeTotale() - depart.haut) / (this.ligne + 3));
-                    this._visibles = borner(Math.round(depart.vis + dy / (this.ligne + 3)), Math.min(2, nb), Math.max(Math.min(2, nb), Math.min(nb, parPlace)));
+                    const parPlace = depart.vis + Math.floor((this.placeTotale() - depart.haut) / (this.hauteurLigne() + 3));
+                    this._visibles = borner(Math.round(depart.vis + dy / (this.hauteurLigne() + 3)), Math.min(2, nb), Math.max(Math.min(2, nb), Math.min(nb, parPlace)));
                     this.limiterHauteur();
                 };
                 const finir = () => {
@@ -3552,7 +3616,7 @@
         // Les noms de notes disparaissent des cases sous ~24 px de haut (cahier 3 bis) : ils n'y tiendraient plus.
         // Au téléphone, des lignes de 44 px, la jauge du doigt (maquette `Telephone.dc.html`) : pas de poignée.
         poserLigne() {
-            const h = this.modeTel() ? 40 : (this.auto ? this.hauteurAuto() : this.ligne); // plein écran au téléphone : des lignes de 40 px, pour voir plus de voix (elles étaient à 44)
+            const h = this.hauteurLigne();
             this.racine.style.setProperty('--sq-ligne', h + 'px');
             // Les noms de notes rapetissent de 18 à 23 px et disparaissent sous 18 px (ils disparaissaient sous 24 : à 22-23 px on les lit encore, en 10 px).
             this.racine.classList.toggle('lignes-basses', h < 18);

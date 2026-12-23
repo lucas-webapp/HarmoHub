@@ -4,7 +4,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  C_AM_F_G, reglagesMorceau, ouvrirSurAccord, ouvrirSequenceur, grille, cellule, croches, boutonIntensite, boutonEffacer, nombreAllume, rythme, poigneeDroite, poigneeGauche, motifStocke, vuePiano, celluleNote,
+  C_AM_F_G, reglagesMorceau, ouvrirSurAccord, ouvrirSequenceur, grille, cellule, croches, boutonNiveau, boutonEffacer, nombreAllume, rythme, poigneeDroite, poigneeGauche, motifStocke, vuePiano, celluleNote,
 } from './aide-sequenceur';
 
 const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
@@ -45,8 +45,6 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 0);
     const niveaux = page.locator('#sq-niveaux');
-    await expect(niveaux).toBeHidden();                       // éteint : rien de plus dans la barre
-    await boutonIntensite(page).click();
     await expect(niveaux).toBeVisible();
     await expect(page.locator('#sq-niveau-fort')).toBeDisabled();   // rien n'est choisi
     // Maj + glisser dans le vide choisit plusieurs notes (la première partie de l'accord, ses trois voix)
@@ -73,17 +71,16 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     expect(avant.intensiteVoix ?? {}).toEqual({});
   });
 
-  test('3. dans une sélection de plusieurs notes, un clic en mode intensité fait passer TOUTES les notes au niveau suivant', async ({ ouvrirAppli }) => {
+  // Réécrit le 23/12 (EF-08) : le clic en mode Intensité est parti avec le mode. Ce qui reste vrai : des forces mêlées n'enfoncent aucun bouton, et un clic les met toutes d'accord.
+  test('3. des notes de forces différentes : aucun bouton enfoncé, puis « p » les règle toutes', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 0);
-    await boutonIntensite(page).click();
-    const a = await box(cellule(page, 0, 2, 0)), z = await box(cellule(page, 0, 0, 7));
-    await page.keyboard.down('Shift');
-    await page.mouse.move(a.x + 2, a.y + 2); await page.mouse.down();
-    await page.mouse.move(z.x + z.width - 2, z.y + z.height - 2, { steps: 8 }); await page.mouse.up();
-    await page.keyboard.up('Shift');
     await cellule(page, 0, 1, 3).click();
-    await expect.poll(async () => Object.values((await motifStocke(page, 0, 0)).intensiteVoix ?? {})).toEqual([90, 90, 90]);
+    await boutonNiveau(page, 'fort').click();
+    await cellule(page, 0, 0, 3).click({ modifiers: ['Shift'] });
+    for (const n of ['doux', 'normal', 'fort'] as const) await expect(boutonNiveau(page, n)).toHaveAttribute('aria-pressed', 'false');
+    await boutonNiveau(page, 'doux').click();
+    await expect.poll(async () => Object.values((await motifStocke(page, 0, 0)).intensiteVoix ?? {})).toEqual([55, 55]);
   });
 
   test('4. les lignes se distinguent (bandes alternées contrastées) et la ligne sous la souris est éclairée avec sa touche', async ({ ouvrirAppli }) => {

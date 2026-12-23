@@ -104,16 +104,19 @@ async function poserCroche(p, c = 0) {
 }
 
 // Intensité (remplace le mode studio et la bande d'intensité) : allumée, un clic sur une note la passe en « fort ».
+// À l'ordinateur il n'y a plus de mode Intensité depuis le 23/12 (EF-08) : on choisit la note, puis p · mf · f ('doux', 'normal', 'fort').
+async function forcer(p, sel, niveau) {
+    await cliquer(p, sel);
+    await cliquer(p, `#sq-niveau-${niveau}`);
+}
 async function intensite(p, c = 0) {
     await choisirAccord(p, c);
     const e0 = await lire(p, c);
     const v = e0.positions[0];
     const k0 = e0.pos[0] ? +e0.pos[0].split(',')[0] : null;
     if (k0 == null) return { ok: false, detail: 'la basse ne joue pas : rien à régler' };
-    await cliquer(p, '#sq-intensite');
-    await cliquer(p, `#sq-grille .sq-case[data-c="${c}"][data-v="${v}"][data-k="${k0}"]`);
+    await forcer(p, `#sq-grille .sq-case[data-c="${c}"][data-v="${v}"][data-k="${k0}"]`, 'fort');
     const e1 = await lire(p, c);
-    await cliquer(p, '#sq-intensite');
     return { ok: / ?\d+:\d+=fort/.test(' ' + e1.niveaux), detail: `niveaux « ${e1.niveaux} »` };
 }
 
@@ -388,4 +391,4 @@ async function suivantTel(p) {
         detail: `${a.i} → › ${b.i} (accord choisi ${b.choisi}, défilement de ${a.sl} à ${b.sl} px (la grille ne défile que si la partie dépasse la largeur : banc sequenceur_telephone), colonnes ${b.col}) → ‹ ${c.i} (accord choisi ${c.choisi})` };
 }
 
-module.exports = { choisirAccord, suivantTel, peindreTel, tientTel, effacerTel, outilsTel, teteLectureTel, intensiteTel, fermerRythmeTel, porteTelephoneAbsente, ouvrirRythmeTel, poserCrocheTel, porteInspecteurAbsente, choisirParNom, peindre, reperes, effacerAccord, lignesParVoix, sansLecturePropre, poigneeLignes, centre, cliquer, porteAbsente, ouvrirNouveau, toutePartie, poserCroche, intensite, noteLibre, plageBoucle, teteLecture, couleursRoles, suitSelection, motif, lire };
+module.exports = { forcer, choisirAccord, suivantTel, peindreTel, tientTel, effacerTel, outilsTel, teteLectureTel, intensiteTel, fermerRythmeTel, porteTelephoneAbsente, ouvrirRythmeTel, poserCrocheTel, porteInspecteurAbsente, choisirParNom, peindre, reperes, effacerAccord, lignesParVoix, sansLecturePropre, poigneeLignes, centre, cliquer, porteAbsente, ouvrirNouveau, toutePartie, poserCroche, intensite, noteLibre, plageBoucle, teteLecture, couleursRoles, suitSelection, motif, lire };

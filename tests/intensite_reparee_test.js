@@ -150,16 +150,13 @@ const clicDroitSurCase = async (page, i) => {
     await page.waitForTimeout(400);
     const ouvertE = await R.ouvrirNouveau(page);
     exiger(ouvertE.ok, `le séquenceur du bloc « Vues » s'ouvre par son bouton (${ouvertE.detail})`);
-    check(await page.evaluate(() => !!document.querySelector('#sequenceur .sq-outils #sq-intensite') && !document.querySelector('#toggle-studio-mode')),
-        'le bouton Intensité est dans la barre d\'outils du séquenceur, l\'ancien mode studio n\'est plus là');
-    const presse = () => page.evaluate(() => document.getElementById('sq-intensite').getAttribute('aria-pressed'));
-    const avantI = await presse();
-    await R.cliquer(page, '#sq-intensite', 400);
-    check(await presse() !== avantI, `il bascule l'intensité — ${avantI} → ${await presse()}`);
-    await R.cliquer(page, '#sq-intensite', 400);
-    check(await presse() === avantI, 'un second clic la rend comme avant : son câblage tient d\'un rendu à l\'autre');
+    // Réécrit le 23/12 (EF-08) : plus de mode à allumer à l'ordinateur, le groupe p · mf · f est toujours là et ne s'active qu'avec une note choisie.
+    check(await page.evaluate(() => !!document.querySelector('#sequenceur .sq-outils #sq-niveaux') && !document.querySelector('#toggle-studio-mode')),
+        'p · mf · f est dans la barre d\'outils du séquenceur, l\'ancien mode studio n\'est plus là');
+    check(await page.isVisible('#sq-niveaux') && !await page.isVisible('#sq-intensite'), 'il est visible d\'emblée, sans bouton à allumer');
+    check(await page.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].every(b => b.disabled)), 'grisé tant qu\'aucune note n\'est choisie');
     const fort = await R.intensite(page, 0);
-    check(fort.ok, `allumée, un clic sur une note la passe en « fort » (${fort.detail})`);
+    check(fort.ok, `une note choisie puis « f » : elle passe en « fort » (${fort.detail})`);
     await page.close();
 
     console.log('\n=== F. Téléphone : le menu reste atteignable au doigt ===');

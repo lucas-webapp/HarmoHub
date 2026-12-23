@@ -83,9 +83,7 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     await cliquer(p, '#sq-effacer');
     for (const k of [0, 4]) await cliquer(p, caseL(0, 3, k));
     for (const k of [1, 3, 5, 7]) await cliquer(p, caseL(0, 0, k));
-    await cliquer(p, '#sq-intensite');
-    await cliquer(p, caseL(0, 3, 0));        // normal → fort
-    await cliquer(p, '#sq-intensite');
+    await cliquer(p, caseL(0, 3, 0)); await cliquer(p, '#sq-niveau-fort');
     const avantForme = await croches(p, 0);
     exiger(avantForme.pos[0] === '0,4' && avantForme.pos[3] === '1,3,5,7' && avantForme.niv[0] === '0=fort', 'le rythme de départ est posé à la main (basse 1 et 3, la première forte ; aiguë sur les contretemps)');
     await ouvrirEnreg(p);
@@ -245,6 +243,7 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     await p.keyboard.press('Delete'); await p.waitForTimeout(300);
     check(!((await accord(p, 3)).extraNotes || []).length && (await etiquettes(p))[0] === 'E5', 'sa dernière croche enlevée, la note quitte l\'accord (pas de voix fantôme) ; la ligne reste');
     // Le × retire la ligne ET la note de chaque accord qui la porte, en une annulation.
+    await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // le tracé d'avant a laissé sa longueur au clic (EF-07)
     await cliquer(p, caseL(1, 0, 4));
     await cliquer(p, '.sq-libre-retirer');
     check((await etiquettes(p))[0] !== 'E5' && !((await accord(p, 1)).extraNotes || []).length && !(await p.evaluate(() => loadProgressionSections()[0].notesLibres)), 'le × retire la ligne, et la note (avec ses croches) de chaque accord qui la portait');

@@ -109,6 +109,7 @@ const graine = (S) => {
     check(e.pos[0] === '0,1,2,3,4' && e.soude === '1,2,3,4', `un glissé rapide ne laisse pas de trou (${e.pos[0]})`);
     await ctrlZ(p);
     // Le bout du trait ne soude pas la note qui était déjà là, juste à côté.
+    await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // le tracé d'avant a laissé sa longueur au clic (EF-07)
     await cliquer(p, caseSq(0, v1, 6));
     await glisser(p, caseSq(0, v1, 2), caseSq(0, v1, 5));
     e = await etat(p);

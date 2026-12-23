@@ -44,9 +44,7 @@ function check(cond, label) {
     const e0 = await R.lire(page, 0);
     const basse = e0.positions[0];
     for (const k of [0, 3]) await R.cliquer(page, `#sq-grille .sq-case[data-c="0"][data-v="${basse}"][data-k="${k}"]`);
-    await R.cliquer(page, '#sq-intensite');
-    await R.cliquer(page, `#sq-grille .sq-case[data-c="0"][data-v="${basse}"][data-k="0"]`);
-    await R.cliquer(page, '#sq-intensite');
+    await R.forcer(page, `#sq-grille .sq-case[data-c="0"][data-v="${basse}"][data-k="0"]`, 'fort');
     const source = await R.lire(page, 0);
     await R.cliquer(page, '#sq-copier');
     check(await page.evaluate(() => window.app.clipboard === null || window.app.clipboard === undefined), 'Copier (séquenceur) ne touche pas au presse-papier « accord entier »');

@@ -84,7 +84,7 @@ const graine = (S) => {
     }, v);
     exiger(bilanLigne.g === 1 && bilanLigne.d === 1 && bilanLigne.premiere && bilanLigne.derniere,
         `une longue note de huit croches : UNE poignée à gauche (sur la 1re croche) et UNE à droite (sur la 8e), aucune au milieu (${bilanLigne.g} / ${bilanLigne.d})`);
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 2));
     const seule = await p.evaluate((sel) => ({ g: document.querySelectorAll(sel + ' .sq-bord.g').length, d: document.querySelectorAll(sel + ' .sq-bord.d').length }), caseSq(0, v, 2));
     check(seule.g === 1 && seule.d === 1, `une note d'une croche porte les deux poignées (${seule.g} / ${seule.d})`);
@@ -127,7 +127,7 @@ const graine = (S) => {
     check(e.pos[0] === '3' && e.soude === '', `la poignée de gauche tirée vers la droite la raccourcit aussi (${e.pos[0]}, soudures ${e.soude})`);
 
     console.log('\n=== E. Étirer vers la gauche ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 5));
     await tirer(p, 0, v, 5, 'g', 2);
     e = await etat(p);
@@ -135,7 +135,7 @@ const graine = (S) => {
 
     // ======================================================================================================
     console.log('\n=== F. Une note s\'arrête contre sa voisine, garde une croche au moins ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 1));
     await cliquer(p, caseSq(0, v, 4));
     await tirer(p, 0, v, 1, 'd', 7);
@@ -144,7 +144,7 @@ const graine = (S) => {
     await tirer(p, 0, v, 4, 'g', 0);
     e = await etat(p);
     check(e.pos[0] === '1,2,3,4' && e.soude === '2,3', `et la voisine ne peut pas non plus passer sur elle par la gauche (${e.pos[0]})`);
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 2));
     await tirer(p, 0, v, 2, 'd', 5);
     await tirer(p, 0, v, 5, 'd', 0);
@@ -153,11 +153,9 @@ const graine = (S) => {
 
     // ======================================================================================================
     console.log('\n=== G. L\'intensité suit l\'attaque ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 4));
-    await cliquer(p, '#sq-intensite');
-    await cliquer(p, caseSq(0, v, 4));
-    await cliquer(p, '#sq-intensite');
+    await cliquer(p, caseSq(0, v, 4)); await cliquer(p, '#sq-niveau-fort');
     e = await etat(p);
     exiger(e.niveaux[v + ':4'] === 'fort', `la note de la croche 5 est « forte » (${JSON.stringify(e.niveaux)})`);
     await tirer(p, 0, v, 4, 'g', 1);
@@ -166,7 +164,7 @@ const graine = (S) => {
 
     // ======================================================================================================
     console.log('\n=== H. Un clic sur le bord choisit la note, et la poignée s\'arrête au bout de l\'accord ===');
-    await cliquer(p, '#sq-effacer');
+    await cliquer(p, '#sq-effacer'); await p.evaluate(() => { window.app.sequenceur.longueur = 1; });   // un clic pose une croche (EF-07 : il reprend sinon la dernière longueur étirée)
     await cliquer(p, caseSq(0, v, 3));
     await cliquer(p, poignee(0, v, 3, 'd'));
     e = await etat(p);

@@ -84,9 +84,9 @@ const AMBRE = 'rgb(224, 179, 106)';
     check(r.ok, `l'éditeur de notes et sa bande d'intensité ont quitté l'ordinateur (${r.detail})`);
     r = await R.ouvrirNouveau(p);
     exiger(r.ok, `le séquenceur s'ouvre (${r.detail})`);
-    check(await p.evaluate(() => document.querySelector('#sq-intensite svg').innerHTML.includes('M5 21v-6') && !document.querySelector('.seq-studio-band, #seq-intensite-bande')), 'le bouton Intensité porte le logo du mode studio ; plus de bande séparée');
+    check(await p.isVisible('#sq-niveaux') && await p.evaluate(() => !document.querySelector('.seq-studio-band, #seq-intensite-bande')), 'p · mf · f est dans la barre ; plus de bande séparée');
     r = await R.intensite(p, 0);
-    check(r.ok, `Intensité allumée, un clic passe la note en « fort » (${r.detail})`);
+    check(r.ok, `une note choisie puis « f » : elle passe en « fort » (${r.detail})`);
     r = await R.noteLibre(p);
     check(r.ok, `une note ajoutée à la main est une ligne de plus (${r.detail})`);
     // RÉÉCRIT À L9d (16/11, « les notes ajoutées ont un aspect très différent des autres sur la gauche (piano) : il faut homogénéiser, tu peux laisser la croix ») : plus de pointillés, une touche comme les autres + la croix.

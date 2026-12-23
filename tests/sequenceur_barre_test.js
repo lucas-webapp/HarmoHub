@@ -92,7 +92,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const vues = await p.evaluate(() => ['sq-vue-voix', 'sq-vue-notes'].map(id => { const b = document.getElementById(id), o = b.querySelector('.sq-vue-ordi'); return { texte: o.textContent.trim(), svg: !!o.querySelector('svg'), tel: getComputedStyle(b.querySelector('.sq-vue-tel')).display }; }));
     check(vues[0].texte === 'Accord' && vues[1].texte === 'Piano' && vues.every(v => v.svg && v.tel === 'none'), `les vues s'appellent « Accord » et « Piano », avec un logo (${vues.map(v => v.texte).join(' | ')})`);
     check(await p.evaluate(() => getComputedStyle(document.querySelector('.sq-portee')).display) === 'none', 'plus de choix « Toute la partie | Cet accord » à l\'ordinateur');
-    check(await p.evaluate(() => { const b = document.getElementById('sq-intensite'); return getComputedStyle(b.querySelector('.sq-ico-ordi')).display !== 'none' && b.querySelector('.sq-ico-ordi text').textContent === 'mf' && getComputedStyle(b.querySelector('.sq-ico-tel')).display === 'none'; }), 'l\'intensité porte le logo « mf »');
+    check(await visible(p, '#sq-niveaux') && !await visible(p, '#sq-intensite') && await p.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].map(b => b.textContent.trim()).join()) === 'p,mf,f', 'l\'intensité : p · mf · f, toujours là, sans mode à allumer (réécrit le 23/12, EF-08)');
     // Un rythme n'agit que sur l'accord choisi.
     await cliquer(p, '#sq-motif-pompe');
     const m2 = await motifs(p);
@@ -271,10 +271,10 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const tel = await p.evaluate(() => ({
         main: document.querySelector('#sq-motif-main .sq-nom-tel').textContent, mainOrdi: getComputedStyle(document.querySelector('#sq-motif-main .sq-nom-ordi')).display,
         voix: getComputedStyle(document.querySelector('#sq-vue-voix .sq-vue-tel')).display, portee: getComputedStyle(document.querySelector('.sq-portee')).display,
-        roue: getComputedStyle(document.getElementById('sq-reglages')).display, mf: getComputedStyle(document.querySelector('#sq-intensite .sq-ico-ordi')).display, retab: document.getElementById('sq-rythmes-retablir').hidden,
+        roue: getComputedStyle(document.getElementById('sq-reglages')).display, mf: getComputedStyle(document.getElementById('sq-niveaux')).display, retab: document.getElementById('sq-rythmes-retablir').hidden,
     }));
     check(tel.main === 'À la main' && tel.mainOrdi === 'none' && tel.voix !== 'none' && tel.portee !== 'none', `au téléphone : « À la main », « Voix », le choix de portée sont là (${JSON.stringify(tel)})`);
-    check(tel.roue === 'none' && tel.mf === 'none' && tel.retab, 'et ni la roue des réglages, ni le logo « mf », ni « Rétablir »');
+    check(tel.roue === 'none' && tel.mf === 'none' && tel.retab, 'et ni la roue des réglages, ni p · mf · f (le téléphone garde son bouton Intensité), ni « Rétablir »');
     await p.close(); await ctx.close();
 
     check(erreurs.length === 0, `aucune erreur de page ni de console (${erreurs.slice(0, 3).join(' | ')})`);
