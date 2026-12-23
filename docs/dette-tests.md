@@ -6910,3 +6910,31 @@ Demande ajoutée : « vérifie cela pour le séquenceur également » : créatio
   l'accrochage au relâché lit la même hauteur (avant, il repartait de la hauteur brute).
 - Séquenceur : la hauteur visée est le milieu de la barre qui suit la souris, et la note ne quitte sa ligne de DÉPART qu'à 0,7 ligne (environ 20 px au lieu de 15) ; au-delà, ou pour un geste surtout vertical, la ligne la plus proche (une première version retenait aussi les lignes survolées et faisait rougir `EB-03`).
 Tests : `lecture/plage-en-direct` et `sequenceur/retours-23-12` (+1 chacun), sabotés puis restaurés. `EB-16` (iPhone, bulle « Renommer » qui intercepte un tap) rouge aussi sur la version publiée `3c63911` : à traiter.
+
+## Session du 23/12 (suite 4) — séquenceur plus fluide et plus pratique
+
+Demande : « on peut faire encore mieux. Sur GarageBand par exemple, l'utilisation me paraît bien plus fluide », puis « le séquenceur ne doit pas forcément ressembler à GarageBand […] je veux surtout que ça soit
+pratique à utiliser, sans que je m'en lasse ». Essai neutre fait (agent sans accès au code) : `tests/reports/2026-12-23-essai-sequenceur-fluidite.md`, 17 constats EF-01 à EF-17, tâches complètes avec le nombre de gestes.
+
+**Vitesse (EF-09), mesurée avant / après** (Chromium 1440 × 900, vue Piano, quatre accords ; entre parenthèses, processeur ralenti quatre fois) :
+- relâcher une note tracée sur huit croches : 214 ms → 30 ms (1 519 → 175 ms). Le modèle était écrit et la grille redessinée UNE FOIS PAR CROCHE ; tout s'écrit d'un coup (`g.lot`, `surRelache`) ;
+- un redessin : 21 → 15 ms (150 → 87) : `poserCases` compare le dessin au précédent, case par case, et ne remplace que ce qui a changé (avant : 800 cases recréées, ligne survolée éteinte). Pièges : `html` doit garder
+  UN élément par entrée ; qui retouche la grille à la main (plage orange, renommage d'une note) met `_htmlPose` à null ;
+- `choisirSansJouer(c, true)` : ne redessine pas quand une écriture suit (il y avait deux redessins par note posée) ; le déplacement ne recalcule que si la place d'arrivée change.
+
+**Gestes** (ordinateur seulement) :
+- EF-01 la note tombe où on la VOIT : chemin parcouru par la note, arrondi à la croche (`deplacerGeste`, `calerDansAccord`), et non plus la case sous la souris ; à égale distance elle reste près du départ ;
+- EF-02 elle bute contre le bord de l'accord au lieu d'être refusée (au plus la moitié de sa longueur, sinon elle sauterait dans un accord voisin quand c'est la LIGNE qui manque : ce cas reste refusé, en rouge) ;
+- EF-03 la dernière note écrite gagne, au tracé et au déplacement à la souris (`faireLaPlace`) ; aux flèches une note en travers arrête encore le déplacement (sinon monter de trois lignes effacerait tout) ;
+- EF-04 plusieurs accords par leurs noms dans le séquenceur : glisser, Maj + clic, Ctrl + clic (mêmes méthodes que la grille : `selectionnerPlage`, `toggleGridMultiSelect`) ; Coller, Effacer et les rythmes les visent tous ;
+- EF-05 Ctrl+V de notes : au même temps dans l'accord choisi, sinon le suivant, puis d'accord en accord ; en vue Accord la note garde sa voix ;
+- EF-06 le bout d'une note se saisit jusqu'au trait et 4 px au-delà si la case voisine est vide ; EF-08 (en partie) le bouton « mf » ne bouge plus quand il s'allume ;
+- EF-10 contour de la place d'arrivée (survol, tracé, étirement, déplacement : `marquerArrivee`) ; EF-11 double-clic = effacer (le menu reste au clic droit ; sans effet en mode Intensité ni sur une note posée depuis
+  moins de 0,7 s) ; EF-12 toutes les notes choisies suivent la souris ; EF-14 défilement au bord (10 px, après un quart de seconde) ; EF-15 choisir un accord par son nom quitte les notes choisies ;
+- EF-16 lasso éclairé en direct (Échap le défait), couleur finale dès le tracé (`couleurLigne`), note entière éclairée au survol, plus de cadre vert ; Échap pendant un geste garde la sélection de notes (`stopImmediatePropagation`).
+
+**Non fait, à trancher par l'utilisateur** (cela change ses habitudes) : EF-07 (le clic reprend la longueur de la dernière note), EF-08 (retirer le mode Intensité au profit d'un groupe p · mf · f fixe), EF-13 (à l'ouverture de la vue
+Piano, montrer toutes les notes de la ligne : aujourd'hui douze lignes, les basses sont dessous). EF-17 (zoom à la molette) : rien à faire.
+
+Tests : `sequenceur/gestes-pratiques.spec.ts` (16), chacun saboté sur une copie du site (16 sabotages, 16 rouges). Réécrits dans `corrections-essai2` : EB-04 (deux tests, plus un nouveau pour la ligne absente), EB-06, le menu d'une
+note, « Copier la note ». Module `sequenceur` + `lecture/plage-en-direct` : Chromium 185 verts ; les six autres projets 784 verts, 3 rouges : deux de la tablette, corrigés et reverts, et `EB-16` (iPhone), déjà rouge avant.

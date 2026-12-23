@@ -502,6 +502,19 @@
         return [bas, f];
     }
 
+    // LA DERNIÈRE NOTE ÉCRITE GAGNE (essai du 23/12, EF-03) : fait la place des croches a à b de la voix v. Une note commencée avant est raccourcie jusque-là ; une note commencée dedans
+    // garde ce qui dépasse à droite, ou disparaît si elle est toute recouverte.
+    function faireLaPlace(etat, v, a, b) {
+        for (let j = a; j <= b; j++) {
+            if (!etat.on.has(cle(v, j))) continue;
+            const [d, f] = bornesBarre(etat, v, j);
+            const niveau = etat.niveaux.get(cle(v, d));
+            if (d < a) { retirerCroches(etat, v, a, f); continue; }
+            retirerCroches(etat, v, d, Math.min(f, b));
+            if (f > b) { etat.soude.delete(cle(v, b + 1)); if (niveau) etat.niveaux.set(cle(v, b + 1), niveau); }
+        }
+    }
+
     // Efface une note ENTIÈRE (de la croche d à la croche f de la voix v) : ses croches, leurs soudures et son niveau.
     function retirerCroches(etat, v, d, f) {
         for (let j = d; j <= f; j++) { const x = cle(v, j); etat.on.delete(x); etat.soude.delete(x); etat.niveaux.delete(x); }
@@ -678,6 +691,7 @@
             this.majBarreOutils(accords, i);
             if (!sec || accords.length === 0) {
                 this.grille.innerHTML = '<p class="sq-vide">Ajoute un accord à la partie pour régler son rythme ici.</p>';
+                this._htmlPose = null;
                 this._etats = [];
                 this._montres = [];
                 this.limiterHauteur();
@@ -770,6 +784,7 @@
             const html = [];
             // Rangée 1 : nom et degré de chaque accord (un clic le choisit) ; rangée 2 : la règle, numéros de temps seulement.
             const gRoot = (document.getElementById('global-root') || {}).value, gMode = (document.getElementById('global-mode') || {}).value;
+            const tel = this.modeTel(), multi = this.app.multiSelect, groupe = !tel && multi && multi.size >= 2 && (this.app.activeSection || 0) === s ? multi : new Set();
             let tempsAvant = 0;
             for (let c = 0; c < montres[0]; c++) tempsAvant += etats[c].info.croches / 2; // le premier temps montré : celui de l'accord dans la partie
             montres.forEach((c) => {
@@ -778,7 +793,7 @@
                 const nom = flatTight(e.info.chord.getLabel(flats(d)));
                 let degre = '';
                 try { degre = this.app.getRomanNumeral(gRoot, gMode, d.root, d.quality) || ''; } catch (err) { degre = ''; /* tonalité illisible : pas de degré */ }
-                html.push(`<div class="sq-nom${c === i ? ' choisi' : ''}" data-c="${c}" style="grid-row:1;grid-column:${col} / span ${e.info.croches}" title="Choisir ${escapeHtml(nom)}">${nom}${degre ? ` <span class="sq-degre">${escapeHtml(degre)}</span>` : ''}</div>`);
+                html.push(`<div class="sq-nom${c === i ? ' choisi' : ''}${groupe.has(c) ? ' groupe' : ''}" data-c="${c}" style="grid-row:1;grid-column:${col} / span ${e.info.croches}" title="${tel ? `Choisir ${escapeHtml(nom)}` : `Choisir ${escapeHtml(nom)} (glisser ou Maj + clic : plusieurs accords)`}">${nom}${degre ? ` <span class="sq-degre">${escapeHtml(degre)}</span>` : ''}</div>`);
                 for (let k = 0; k < e.info.croches; k++) {
                     const temps = tempsAvant + k / 2;
                     const mot = k % 2 === 0 ? String((Math.floor(temps) % bpb) + 1) : '';
@@ -861,7 +876,7 @@
             if (poigneeLargeur) html.push(`<div class="sq-poignee-largeur" role="separator" aria-orientation="vertical" aria-label="Largeur des croches du séquenceur" title="Tirer pour élargir ou resserrer les croches — double-clic : largeur d'origine (${CROCHE_DEFAUT} px)" style="grid-row:3 / span ${lignes.length};grid-column:${piste}"></div>`);
             const defile = this.grille.scrollLeft; // le défilement de côté survit aux rendus (poser une croche redessine toute la grille)
             const defileV = this.grille.scrollTop; // idem pour le défilement vertical de la vue Piano
-            this.grille.innerHTML = html.join('');
+            this.poserCases(html);
             this._colDebut = colDebut;
             if (this.modeTel()) {
                 // Au téléphone, l'accord du panneau vient sous le doigt dès qu'il change (‹ ›, un autre accord touché) ; sinon on garde la place où l'on était.
@@ -899,6 +914,31 @@
             this.majTrait();
             this.placerReglages();
             this.ajusterBarre();
+        }
+
+        // LE REDESSIN NE TOUCHE QUE CE QUI A CHANGÉ (23/12, « l'utilisation me paraît bien plus fluide » dans d'autres logiciels). Avant, poser une croche recréait les 800 cases de la vue
+        // Piano : l'écran se figeait à chaque geste, et la ligne éclairée sous la souris s'éteignait. `html` a UN élément par entrée, dans l'ordre des enfants de la grille : on compare donc
+        // entrée par entrée avec le dessin précédent. Qui retouche la grille à la main (plage à boucler, renommage d'une note) met `_htmlPose` à null : le redessin suivant est alors entier.
+        poserCases(html) {
+            const g = this.grille, avant = this._htmlPose, enfants = g.children;
+            let change = null;
+            if (avant && avant.length === html.length && enfants.length === html.length) {
+                change = [];
+                for (let j = 0; j < html.length; j++) if (html[j] !== avant[j]) change.push(j);
+                if (change.length > html.length / 2) change = null;   // presque tout a changé : une seule écriture va plus vite
+            }
+            if (change) {
+                const moule = document.createElement('template');
+                moule.innerHTML = change.map(j => html[j]).join('');
+                const neufs = [...moule.content.children], vieux = change.map(j => enfants[j]);
+                vieux.forEach((el, j) => el.replaceWith(neufs[j]));
+                // Les marques passagères d'un geste ou de la lecture disparaissaient avec les cases : elles s'effacent ici comme avant.
+                g.querySelectorAll('.tete, .sq-fantome, .sq-cible, .sq-refus').forEach(x => x.classList.remove('tete', 'sq-fantome', 'sq-cible', 'sq-cible-g', 'sq-cible-d', 'sq-refus'));
+            } else g.innerHTML = html.join('');
+            this._htmlPose = html;
+            // La ligne sous la souris reste éclairée après un redessin (elle s'éteignait jusqu'au changement de ligne suivant).
+            const r = this._ligneSurvolee;
+            if (r != null) { this._ligneSurvolee = null; this.survolerLigne(r); this.survolerNote(g.querySelector('.sq-case.on:hover')); }
         }
 
         amenerPianoSurLesNotes() {
@@ -1410,12 +1450,13 @@
         }
 
         // Choisir un accord SANS le faire entendre en entier (on vient de toucher une de ses notes, c'est elle qu'on entend).
-        choisirSansJouer(c) {
+        // `ecritureSuit` : le geste écrit juste après, et cette écriture redessine déjà toute la grille — la redessiner ici aussi doublait l'attente à chaque note posée (23/12).
+        choisirSansJouer(c, ecritureSuit = false) {
             if (this.app.selectedIndex === c && this.app.activeSection === this._s) return;
             this.app.activeSection = this._s;
             this.app.selectedIndex = c;
             if (this.app.multiSelect) this.app.multiSelect = new Set();
-            this.app.loadProgression();
+            if (!ecritureSuit) this.app.loadProgression();
         }
 
         async jouerNote(c, midi, niveau) {
@@ -1438,6 +1479,14 @@
             if (r != null) this.grille.querySelectorAll(`[data-r="${r}"]`).forEach(x => x.classList.add('sq-survol'));
         }
 
+        // La note ENTIÈRE s'éclaire sous la souris, pas la seule croche survolée : une ronde avait l'air coupée en huit morceaux (essai du 23/12, EF-16).
+        survolerNote(el) {
+            this.grille.querySelectorAll('.sq-survol-note').forEach(x => x.classList.remove('sq-survol-note'));
+            if (!el || el.dataset.v == null || !this._etats[+el.dataset.c]) return;
+            const c = +el.dataset.c, r = el.dataset.r, [d, f] = bornesBarre(this._etats[c], +el.dataset.v, +el.dataset.k);
+            for (let k = d; k <= f; k++) { const q = this.grille.querySelector(`.sq-case[data-c="${c}"][data-r="${r}"][data-k="${k}"]`); if (q) q.classList.add('sq-survol-note'); }
+        }
+
         // ---- Gestes -------------------------------------------------------------------------------------------------------------
         brancher() {
             // Suivre la ligne sous la souris (23/12, « du mal à me raccorder au piano roll sur la gauche ») : la touche à gauche et toute la ligne s'éclairent ensemble. Ordinateur seulement.
@@ -1445,8 +1494,9 @@
                 if (this.modeTel() || e.pointerType === 'touch') return;
                 const el = e.target.closest && e.target.closest('[data-r]');
                 this.survolerLigne(el ? el.dataset.r : null);
+                this.survolerNote(el && el.classList.contains('on') ? el : null);
             });
-            this.grille.addEventListener('pointerleave', () => this.survolerLigne(null));
+            this.grille.addEventListener('pointerleave', () => { this.survolerLigne(null); this.survolerNote(null); });
             this.racine.addEventListener('click', (e) => this.surClic(e));
             this.grille.addEventListener('pointerdown', (e) => this.surAppui(e));
             // La souris est-elle sur les cases ? (la lecture ne change alors pas la ligne montrée, voir tete). Souris seulement : le « survol » d'un doigt reste collé après le toucher.
@@ -1484,11 +1534,15 @@
                 const el = e.target.closest('.sq-case.on');
                 if (el) this.ouvrirMenuNote(el, e.clientX, e.clientY);
             });
-            // Double-clic sur une note (ordinateur) : le même menu qu'au clic droit (essai du 20/11, amélioration 15).
+            // DOUBLE-CLIC SUR UNE NOTE = L'EFFACER (ordinateur ; essai du 23/12, EF-11 : aucun geste direct pour effacer, et le double-clic ouvrait le même menu que le clic droit). Un double-clic
+            // dans le VIDE vient de poser la note : il ne l'efface pas. En mode Intensité, deux clics rapides règlent la force : ils n'effacent rien non plus.
             this.grille.addEventListener('dblclick', (e) => {
-                if (this.modeTel()) return;
+                if (this.modeTel() || this.intensite || e.ctrlKey || e.metaKey || e.shiftKey || performance.now() - (this._poseeA || -1e9) < 700) return;
                 const el = e.target.closest && e.target.closest('.sq-case.on');
-                if (el && el.querySelector('.sq-note')) this.ouvrirMenuNote(el, e.clientX, e.clientY);
+                const n = el && el.dataset.r != null ? this.noteDe({ c: +el.dataset.c, k: +el.dataset.k, midi: this.midiDeLigne(+el.dataset.c, +el.dataset.r) }) : null;
+                if (!n) return;
+                this.sel = [{ c: n.c, k: n.d, midi: n.midi }];
+                this.supprimerSelection();
             });
             const menu = document.getElementById('sq-menu-note');
             if (menu) menu.addEventListener('click', (e) => {
@@ -1553,23 +1607,20 @@
             });
             // Échap pendant un glisser : le geste est ANNULÉ, les notes reviennent où elles étaient (essai du 20/11, ES-11 : la note était posée au lâcher). Le geste
             // n'a écrit que sous UNE annulation : on la défait, puis le relâchement n'écrit plus rien.
+            // (« Immediate » : l'écouteur suivant, qui vide la sélection, est sur le même document ; les notes choisies le restent après un geste abandonné.)
             document.addEventListener('keydown', (e) => {
                 const g = this._geste;
                 if (e.key !== 'Escape' || !g || !this.estOuvert() || this.modeTel()) return;
                 if (g.type === 'deplace' && g.bouge) {
                     // Un déplacement n'écrit qu'AU RELÂCHÉ : il suffit d'oublier le geste (et de ranger le fantôme).
-                    e.stopPropagation(); e.preventDefault();
-                    const f = document.getElementById('sq-fantome');
-                    if (f) { f.hidden = true; f.innerHTML = ''; }
-                    document.body.classList.remove('sq-deplace', 'sq-refus-curseur', 'sq-copie');
-                    this.grille.querySelectorAll('.sq-fantome').forEach(x => x.classList.remove('sq-fantome'));
-                    this.nettoyerCibles();
+                    e.stopImmediatePropagation(); e.preventDefault();
                     this.annulerGeste();
                     return;
                 }
+                if (g.type === 'lasso') { e.stopImmediatePropagation(); e.preventDefault(); this.sel = g.avant; this.annulerGeste(); this.marquerSelection(); return; }
                 if (g.type === 'boucle' && g.avant) {
                     // Un tracé de la plage orange : Échap l'abandonne et remet la plage d'avant (essai du 23/12 ; avant, il l'effaçait et le tracé la refaisait aussitôt).
-                    e.stopPropagation(); e.preventDefault();
+                    e.stopImmediatePropagation(); e.preventDefault();
                     const bande = this.grille.querySelector('.sq-boucle'); if (bande) bande.style.clipPath = '';
                     this._geste = null; this.retirerTrace();
                     this.app.restaurerPlage(g.avant);
@@ -1578,12 +1629,12 @@
                 if (g.trace && !g.annulationPosee) {
                     // Un tracé au pixel (création ou étirement d'une note) n'a RIEN écrit avant le relâchement : Échap retire la barre et oublie le geste (essai du 23/12 :
                     // la touche ne faisait rien, la note était posée au lâcher malgré Échap).
-                    e.stopPropagation(); e.preventDefault();
+                    e.stopImmediatePropagation(); e.preventDefault();
                     this.annulerGeste();
                     return;
                 }
                 if (!g.annulationPosee) return;
-                e.stopPropagation(); e.preventDefault();
+                e.stopImmediatePropagation(); e.preventDefault();
                 this.annulerGeste();
                 this.app.undo();
             }, true);
@@ -1631,7 +1682,7 @@
                 this.marquerSelection();
             }, true);
             // Ctrl / Cmd + C / V sur des NOTES choisies : on copie les notes, pas l'accord (essai du 20/11, EB-06 : Ctrl+V insérait un accord entier dans la grille, 6 mesures -> 7).
-            // Le collage pose la copie juste après le groupe (puis après chaque nouvelle copie : Ctrl+V répété enchaîne) ; si elle ne tient pas, le message dit pourquoi.
+            // Le collage garde le temps des notes et va dans l'accord choisi, ou le suivant (voir collerNotes).
             document.addEventListener('keydown', (e) => {
                 if (!(e.ctrlKey || e.metaKey) || e.altKey || !this.estOuvert() || this.modeTel()) return;
                 const k = e.key.toLowerCase();
@@ -2016,19 +2067,43 @@
             if (id === 'main' && modifs.size && this.app.flashHint) this.app.flashHint('Rythme vidé (Ctrl+Z pour annuler)');
         }
 
-        // Copier / coller des NOTES (Ctrl+C / Ctrl+V, et le menu d'une note). Le collage pose la copie juste après le groupe ; Ctrl+V répété enchaîne.
+        // Copier / coller des NOTES (Ctrl+C / Ctrl+V, et le menu d'une note). Elles se collent AU MÊME TEMPS dans l'accord choisi, ou dans le suivant si c'est celui d'où elles viennent ; Ctrl+V
+        // répété va d'accord en accord (essai du 23/12, EF-05 : elles tombaient juste derrière les originales, hors du temps, sans regarder l'accord choisi).
+        // En vue Accord une note garde sa VOIX (la tierce reste la tierce) ; en vue Piano et pour une note ajoutée, sa hauteur.
         copierNotes() {
-            this.presseNotes = this.sel.map(x => ({ ...x }));
+            const notes = this.sel.map(x => this.noteDe(x)).filter(Boolean), c0 = Math.min(...notes.map(n => n.c));
+            this.presseNotes = notes.map(n => ({ dc: n.c - c0, k: n.d, n: n.n, niveau: niveauDe(this._etats[n.c], n.v, n.d), ligne: { ...this._lignes[n.r] } }));
+            this._presseDernier = { s: this._s, c: c0 };
             this._refPressePapiers = this.app.clipboard;
-            this.app.flashHint && this.app.flashHint(this.sel.length > 1 ? this.sel.length + ' notes copiées' : 'Note copiée');
+            this.app.flashHint && this.app.flashHint(notes.length > 1 ? notes.length + ' notes copiées' : 'Note copiée');
         }
         collerNotes() {
-            this.sel = this.presseNotes.map(x => ({ ...x }));
-            const D = this.decalages(), notes = this.sel.map(it => this.noteDe(it));
-            if (notes.some(n => !n)) { this.app.flashHint && this.app.flashHint('Collage impossible : les notes copiées ont changé'); return; }
-            const debut = Math.min(...notes.map(n => D.off.get(n.c) + n.d)), fin = Math.max(...notes.map(n => D.off.get(n.c) + n.f + 1));
-            if (!this.deplacer(fin - debut, 0, true)) { this.app.flashHint && this.app.flashHint(this.messageRefus().replace('Déplacement impossible', 'Collage impossible')); return; }
-            this.presseNotes = this.sel.map(x => ({ ...x }));   // la copie devient la nouvelle référence : le prochain Ctrl+V se pose encore après
+            const dire = (m) => this.app.flashHint && this.app.flashHint(m);
+            const largeur = Math.max(...this.presseNotes.map(x => x.dc)) + 1, der = this._presseDernier;
+            const ici = der && der.s === this._s ? der.c : null;
+            const c0 = this._i != null && this._i !== ici ? this._i : (ici != null ? ici + largeur : 0);
+            if (!this._etats[c0]) { dire('Collage impossible : il n’y a pas d’accord après celui-ci'); return; }
+            if (!this._montres.includes(c0)) this.choisirSansJouer(c0);   // l'accord suivant est sur une autre ligne : on y va
+            const g = { etats: new Map(), annulationPosee: false }, posees = [];
+            this.presseNotes.forEach(x => {
+                const c = c0 + x.dc;
+                if (!this._etats[c]) return;
+                const croches = this._etats[c].info.croches;
+                const r = this._lignes.findIndex(L => (x.ligne.type === 'voix' ? L.type === 'voix' && L.p === x.ligne.p : L.midi === x.ligne.midi));
+                if (r < 0 || x.k >= croches) return;
+                const m = this.enCours(g, c), v = this.voixDuGeste(m, c, r, true);
+                if (v == null) return;
+                const fin = Math.min(croches - 1, x.k + x.n - 1);
+                faireLaPlace(m.etat, v, x.k, fin);
+                for (let k = x.k; k <= fin; k++) { m.etat.on.add(cle(v, k)); if (k > x.k) m.etat.soude.add(cle(v, k)); }
+                if (x.niveau !== 'normal') m.etat.niveaux.set(cle(v, x.k), x.niveau);
+                posees.push({ c, k: x.k, midi: m.etat.info.voix[v].midi });
+            });
+            if (!posees.length) { dire('Collage impossible : cet accord n’a pas ces lignes'); return; }
+            this._presseDernier = { s: this._s, c: c0 };
+            this.choisirSansJouer(c0, true);
+            this.sel = posees;   // posée AVANT l'écriture : le redessin la marque
+            this.ecrire(new Map(g.etats), g);
         }
         // Les accords que touche un rythme (Rythmes, Coller, Effacer). Ordinateur : TOUS les accords sélectionnés dans la grille (Ctrl + clic, Maj + clic : « 4 accords sélectionnés »),
         // sinon l'accord choisi ; avant, seul le dernier changeait (essai du 20/11, EB-05).
@@ -2150,6 +2225,7 @@
         ouvrirRenommage(midi) {
             const nom = this.grille.querySelector(`.sq-libre-nom[data-midi="${midi}"]`);
             if (!nom || nom.querySelector('input')) return;
+            this._htmlPose = null;   // l'étiquette devient un champ : le prochain redessin sera entier
             const etiq = nom.closest('.sq-etiq'), avant = nom.textContent.trim();
             const champ = document.createElement('input');
             champ.type = 'text'; champ.className = 'sq-libre-saisie'; champ.value = avant; champ.maxLength = 5; champ.size = 3;
@@ -2361,6 +2437,7 @@
         // dont le geste en cours dépend.
         majBoucle() {
             if (!this.grille || !this._etats || !this._colDebut) return;
+            this._htmlPose = null;   // la règle est retouchée à la main : le prochain redessin sera entier
             const s = this._s, boucle = this.boucleMontree(s);
             const dans = (c) => !!boucle && c >= boucle[0] && c <= boucle[1];
             this.grille.querySelectorAll('.sq-temps[data-c], .sq-case[data-c]').forEach((el) => el.classList.toggle('dans-boucle', dans(+el.dataset.c)));
@@ -2468,9 +2545,23 @@
             const nom = t.closest('.sq-nom');
             if (nom) {
                 e.preventDefault();
-                this.app.selectChord(this._s, +nom.dataset.c);
-                // Au téléphone le séquenceur couvre la grille : c'est ici qu'on change d'accord, et le panneau l'y suit (comme avec ‹ ›).
-                if (this.modeTel()) this.app.ouvrirPanneauAccord(this._s, +nom.dataset.c);
+                const c = +nom.dataset.c;
+                if (this.modeTel()) {
+                    this.app.selectChord(this._s, c);
+                    // Au téléphone le séquenceur couvre la grille : c'est ici qu'on change d'accord, et le panneau l'y suit (comme avec ‹ ›).
+                    this.app.ouvrirPanneauAccord(this._s, c);
+                    return;
+                }
+                // Choisir un accord par son nom quitte les notes choisies : Suppr effaçait sinon une note d'un AUTRE accord (essai du 23/12, EF-15).
+                if (this.sel.length) { this.sel = []; this.marquerSelection(); }
+                // PLUSIEURS ACCORDS DEPUIS LE SÉQUENCEUR (EF-04) : Maj + clic étend, Ctrl / Cmd + clic ajoute, glisser sur les noms en prend plusieurs — les mêmes gestes que la grille, que le
+                // séquenceur recouvre sur un petit écran. Coller, Effacer et les rythmes visent alors tous ces accords.
+                const ici = this.app.activeSection === this._s;
+                if ((e.ctrlKey || e.metaKey) && ici) { this.app.toggleGridMultiSelect(this._s, c); return; }
+                if (e.shiftKey && ici && this.app.selectedIndex != null) { this.app.selectionnerPlage(this._s, this.app.selectedIndex, c); return; }
+                this.app.multiSelect = new Set();
+                this.app.selectChord(this._s, c);
+                this._geste = { type: 'noms', c0: c, c1: c, x0: e.clientX, y0: e.clientY };
                 return;
             }
             const caseEl = t.closest('.sq-case[data-r]');
@@ -2482,7 +2573,7 @@
             // ou une case garde son sens ordinaire quand on ne glisse pas : le clic simple n'a rien choisi, la sélection n'est donc pas touchée).
             if (!touch && e.shiftKey && !this.modeTel() && (this.intensite || !t.closest('.sq-note'))) {   // en mode Intensité le lasso part aussi d'une note (rien d'autre n'y est à saisir)
                 e.preventDefault();
-                this._geste = { type: 'lasso', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, ajout: e.ctrlKey || e.metaKey };
+                this._geste = { type: 'lasso', avant: this.sel.slice(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, bouge: false, ajout: e.ctrlKey || e.metaKey };
                 return;
             }
             if (!touch) e.preventDefault(); // au doigt on laisse le navigateur défiler : c'est lui qui annule le geste (pointercancel) si le doigt glisse
@@ -2518,14 +2609,20 @@
                     this.marquerSelection();
                     return;
                 }
-                const bord = t.closest('.sq-bord');
+                // LE VRAI BOUT DE LA NOTE L'ÉTIRE (EF-06) : la poignée s'arrêtait 2 px avant le bord, et tirer sur le bord visible déplaçait la note. La case déborde de 4 px sur une case vide voisine
+                // (style.css) ; un appui là, ou dans la marge de la case, tient le bout le plus proche.
+                let bord = t.closest('.sq-bord'), cote = bord ? (bord.classList.contains('g') ? 'g' : 'd') : null;
+                if (!cote && t === caseEl) {
+                    const b = caseEl.getBoundingClientRect();
+                    if (k === note.f && e.clientX >= b.right - 10) cote = 'd'; else if (k === note.d && e.clientX <= b.left + 10) cote = 'g';
+                }
                 g.note = note;
                 g.selectionSeule = true;   // sans glissé : le clic choisit CETTE note seule (même sur un groupe)
-                if (bord) {
-                    const cote = bord.classList.contains('g') ? 'g' : 'd';
+                if (cote) {
+                    g.etire = { cote, v, fixe: cote === 'd' ? note.d : note.f };
                     if (this.sel.length > 1 && this.dansSel(note)) {
                         // Les poignées d'une note choisie étirent TOUTES les notes choisies du même nombre de croches.
-                        g.type = 'etire-groupe'; g.cote = cote; g.k0 = cote === 'd' ? note.f : note.d; g.fait = 0; g.selectionSeule = false;
+                        g.type = 'etire-groupe'; g.etire = null; g.cote = cote; g.k0 = cote === 'd' ? note.f : note.d; g.fait = 0; g.selectionSeule = false;
                         this._geste = g;
                         return;
                     }
@@ -2541,7 +2638,7 @@
             // Une POIGNÉE de note (13/11) : le glissé étire ou raccourcit CETTE note au lieu de peindre. Sans glissé (un simple clic sur le bord de la note), le geste reste celui de
             // la case : la note s'enlève, comme avant — un bord de 8 px n'est pas un piège pour qui veut juste effacer.
             const poignee = t.closest('.sq-bord');
-            if (poignee && v != null && allume) {
+            if (poignee && !g.etire && v != null && allume) {
                 const cote = poignee.classList.contains('g') ? 'g' : 'd';
                 const [debut, fin] = bornesBarre(etat, v, k);
                 g.etire = { cote, v, fixe: cote === 'd' ? debut : fin };
@@ -2563,13 +2660,12 @@
             if (!r) { r = document.createElement('div'); r.id = 'sq-lasso'; r.className = 'sq-lasso'; document.body.appendChild(r); }
             const x = Math.min(g.x0, g.x), y = Math.min(g.y0, g.y), w = Math.abs(g.x - g.x0), h = Math.abs(g.y - g.y0);
             r.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+            this.prendreAuLasso(g);
         }
-        finLasso(g) {
-            const r = document.getElementById('sq-lasso');
-            if (r) r.remove();
-            if (!g.bouge) return;
+        // Les notes prises s'éclairent PENDANT le tracé (essai du 23/12, EF-16) : la sélection est refaite dès que ce que touche le rectangle change.
+        prendreAuLasso(g) {
             const x1 = Math.min(g.x0, g.x), x2 = Math.max(g.x0, g.x), y1 = Math.min(g.y0, g.y), y2 = Math.max(g.y0, g.y);
-            const choisies = g.ajout ? this.sel.slice() : [];
+            const choisies = g.ajout ? g.avant.slice() : [];
             this.grille.querySelectorAll('.sq-case.on').forEach(el => {
                 const n = el.querySelector('.sq-note');
                 if (!n) return;
@@ -2580,9 +2676,42 @@
                 const it = { c, k, midi: this.midiDeLigne(c, rr) };
                 if (!choisies.some(x => x.c === it.c && x.midi === it.midi && x.k === it.k)) choisies.push(it);
             });
+            const id = choisies.map(x => `${x.c}/${x.midi}/${x.k}`).join();
+            if (id === g.prises) return;
+            g.prises = id;
             this.sel = choisies;
             this.marquerSelection();
-            if (choisies.length) this.choisirSansJouer(choisies[0].c);
+        }
+        finLasso(g) {
+            const r = document.getElementById('sq-lasso');
+            if (r) r.remove();
+            if (g.bouge && this.sel.length) this.choisirSansJouer(this.sel[0].c);
+        }
+
+        // DÉFILEMENT AU BORD (EF-14) : une note ou un lasso tenu près du haut ou du bas des lignes fait défiler la grille, après un quart de seconde ; avant, il fallait lâcher pour aller voir
+        // plus haut. La zone est mince (10 px, et tout ce qui est au-delà) et il faut s'être dirigé vers ce bord : monter d'une ligne la note du haut ne doit pas emporter la vue.
+        defilerAuBord(g, e) {
+            g.souris = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
+            if (g.defile) return;
+            const pas = () => {
+                g.defile = 0;
+                const gr = this.grille;
+                if (this._geste !== g || gr.style.overflowY !== 'auto') return;
+                const regle = gr.querySelector('.sq-temps'), nom = gr.querySelector('.sq-nom'), y = g.souris.clientY;
+                const haut = Math.max(regle ? regle.getBoundingClientRect().bottom : 0, nom ? nom.getBoundingClientRect().bottom : 0), bas = gr.getBoundingClientRect().bottom, zone = 10;
+                const v = y < haut + zone && y < g.y0 - 10 ? -(haut + zone - y) : (y > bas - zone && y > g.y0 + 10 ? y - (bas - zone) : 0);
+                if (!v) { g.auBord = 0; return; }
+                const t = performance.now();
+                if (!g.auBord) g.auBord = t;
+                if (t - g.auBord < 250) { g.defile = requestAnimationFrame(pas); return; }
+                const avant = gr.scrollTop;
+                gr.scrollTop += Math.sign(v) * Math.min(8, 1.5 + Math.abs(v) / 8);
+                const fait = gr.scrollTop - avant;
+                if (!fait) return;
+                if (g.type === 'lasso') { g.y0 -= fait; this.tracerLasso(g, g.souris); } else this.deplacerGeste(g, g.souris);
+                g.defile = requestAnimationFrame(pas);
+            };
+            g.defile = requestAnimationFrame(pas);
         }
 
         annulerGeste() {
@@ -2591,7 +2720,9 @@
             const g = this._geste;
             if (g && g.minuteur) clearTimeout(g.minuteur);
             this._geste = null;
-            document.body.classList.remove('sq-etire');
+            document.body.classList.remove('sq-etire', 'sq-deplace', 'sq-refus-curseur', 'sq-copie');
+            const f = document.getElementById('sq-fantome');
+            if (f && !f.hidden) { f.hidden = true; f.innerHTML = ''; }   // un déplacement interrompu (Échap, pointercancel) ne laisse pas sa copie à l'écran
             if (g && g.type === 'boucle') this.app.validerPlage(); // un tracé interrompu (pointercancel) garde ce qui était posé, et le dit partout
         }
 
@@ -2635,7 +2766,15 @@
             if (g.etire) { this.etirer(g, e); return; }
             if (g.type === 'etire-groupe') { this.etirerGroupe(g, e); return; }
             if (g.type === 'deplace') { this.deplacerGeste(g, e); return; }
-            if (g.type === 'lasso') { this.tracerLasso(g, e); return; }
+            if (g.type === 'lasso') { this.tracerLasso(g, e); this.defilerAuBord(g, e); return; }
+            if (g.type === 'noms') {
+                if (Math.abs(e.clientX - g.x0) < 6 && g.c1 === g.c0) return;
+                const c = this.accordDeRegleSous(e.clientX);
+                if (c == null || c === g.c1) return;
+                g.c1 = c;
+                if (c === g.c0) { this.app.multiSelect = new Set(); this.app.loadProgression(); } else this.app.selectionnerPlage(this._s, g.c0, c);
+                return;
+            }
             if (g.type === 'boucle') {
                 // Un clic sur la bande (pour la retirer) ne devient un glisser qu'au-delà de 6 px : le tremblement d'une main n'efface rien d'autre.
                 if (!g.bouge && Math.abs(e.clientX - g.x0) < 6) return;
@@ -2694,7 +2833,7 @@
             if (k == null) return;
             const m = this.enCours(g, c);
             if (!etirerNote(m.etat, g.etire.v, g.etire.fixe, g.etire.cote, k, m.etat.info.croches)) return;
-            if (!g.annulationPosee) this.choisirSansJouer(c);
+            if (!g.annulationPosee) this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
         }
@@ -2717,15 +2856,47 @@
             return cote === 'fin' ? (x >= milieu - 1.5 ? i + 1 : i) : (x <= milieu + 1.5 ? i : i + 1);   // la moitié de la croche : passé le milieu, la croche compte
         }
         // La barre qui suit le pointeur : un élément posé sur la page (la grille défile, lui non), de couleur de la ligne.
-        poserTrace(g, gauche, droite, refRect, i = 0, r = g.r) {
+        // La couleur qu'aura la note de la ligne `r` dans l'accord `c` : celle de sa voix, ou celle d'une note ajoutée. Avant, la barre prenait la couleur d'une note quelconque de la ligne, et
+        // changeait de couleur au relâchement (essai du 23/12, EF-16).
+        couleurLigne(c, r) {
+            const L = this._lignes[r], e = this._etats[c];
+            if (!L || !e) return '';
+            const v = this._voixLigne(e, L);
+            let x = v != null ? e.info.voix[v] : null;
+            if (!x && L.midi != null) { const d = this.accord(c), i2 = voixDe({ ...d, extraNotes: (d.extraNotes || []).concat([noteDe(L.midi)]) }); x = i2.voix[i2.libres[i2.libres.length - 1]]; }
+            const hex = ((x && ROLE_COLOR[x.role]) || ROLE_COLOR.neutral).replace('#', '');
+            return [0, 2, 4].map(o => parseInt(hex.substr(o, 2), 16)).join(',');
+        }
+        // OÙ LA NOTE VA TOMBER (EF-10) : le contour de la place d'arrivée, dessiné sur les cases elles-mêmes, pendant un tracé, un étirement ou un déplacement. La barre continue de suivre la
+        // souris au pixel par-dessus. `places` : [{ c, r, k, n }].
+        marquerArrivee(g, places, refus = false) {
+            const id = refus + '|' + places.map(p => [p.c, p.r, p.k, p.n].join('/')).join();
+            if (g.arrivee === id) return;
+            g.arrivee = id;
+            this.nettoyerCibles();
+            places.forEach(p => { for (let j = 0; j < p.n; j++) {
+                const el = this.grille.querySelector(`.sq-case[data-c="${p.c}"][data-r="${p.r}"][data-k="${p.k + j}"]`);
+                if (!el) continue;
+                el.classList.add('sq-cible'); el.classList.toggle('sq-refus', refus);
+                if (j === 0) el.classList.add('sq-cible-g');
+                if (j === p.n - 1) el.classList.add('sq-cible-d');
+            } });
+        }
+        // Une suite de cases contiguës → les places qu'elle dessine (une par accord).
+        placesDeCases(cases, r) {
+            const parAccord = new Map();
+            cases.forEach(q => { const p = parAccord.get(q.c); if (!p) parAccord.set(q.c, { c: q.c, r, k: q.k, f: q.k }); else { p.k = Math.min(p.k, q.k); p.f = Math.max(p.f, q.k); } });
+            return [...parAccord.values()].map(p => ({ c: p.c, r, k: p.k, n: p.f - p.k + 1 }));
+        }
+        poserTrace(g, gauche, droite, refRect, i = 0, r = g.r, c = g.depart.c) {
             let t = document.querySelector(`.sq-trace[data-i="${i}"]`);
             if (!t) { t = document.createElement('div'); if (i === 0) t.id = 'sq-trace'; t.className = 'sq-trace'; t.dataset.i = i; t.setAttribute('aria-hidden', 'true'); document.body.appendChild(t); }
-            const note = this.grille.querySelector(`.sq-case[data-r="${r}"] .sq-note`);
-            const rgb = note ? getComputedStyle(note).getPropertyValue('--sq-rgb') : '';
+            const rgb = this.couleurLigne(c, r);
             t.style.cssText = `left:${Math.round(gauche * 10) / 10}px;top:${refRect.top + 2}px;width:${Math.max(4, droite - gauche)}px;height:${refRect.height - 4}px;--sq-rgb:${rgb || '170,150,255'}`;
         }
         retirerTrace() {
             document.querySelectorAll('.sq-trace').forEach(t => t.remove());
+            this.nettoyerCibles();
             this.grille.querySelectorAll('.sq-fantome').forEach(x => x.classList.remove('sq-fantome'));
         }
         // Création : la barre va de la case touchée au pointeur.
@@ -2742,6 +2913,7 @@
             if (x >= S.left) droite = Math.max(droite, Math.min(x, dernier.right - 1));
             else gauche = Math.min(gauche, Math.max(x, cs[0].rect.left + 1));
             this.poserTrace(g, gauche, droite, S);
+            this.marquerArrivee(g, this.placesDeCases(this.crochesPeinture(g), g.r));
         }
         // Les cases que la barre couvre au relâchement, dans l'ordre du tracé (de la case touchée vers le pointeur).
         crochesPeinture(g) {
@@ -2766,17 +2938,23 @@
             g.xTrace = x;
             if (cote === 'd') this.poserTrace(g, cs[d].rect.left + 1, Math.min(Math.max(x, cs[d].rect.right - 1), cs[hi].rect.right - 1), cs[d].rect);
             else this.poserTrace(g, Math.max(Math.min(x, cs[f].rect.left + 1), cs[lo].rect.left + 1), cs[f].rect.right - 1, cs[f].rect);
+            const k = this.crocheEtirement(g);
+            this.marquerArrivee(g, [cote === 'd' ? { c, r: g.r, k: d, n: k - d + 1 } : { c, r: g.r, k, n: f - k + 1 }]);
+        }
+        // La croche où s'arrêtera le bout tiré, au plus proche du pointeur.
+        crocheEtirement(g) {
+            const cote = g.etire.cote, b = this.bordProche(g.cases, g.xTrace, cote === 'd' ? 'fin' : 'debut'), [lo, hi] = g.limites, [d, f] = g.bornes;
+            return cote === 'd' ? borner(b - 1, d, hi) : borner(b, lo, f);
         }
         validerEtirement(g) {
             const { c } = g.depart, { v, fixe, cote } = g.etire;
             const cs = g.cases;
             this.retirerTrace();
             if (!cs || g.xTrace == null) return;
-            const b = this.bordProche(cs, g.xTrace, cote === 'd' ? 'fin' : 'debut'), [lo, hi] = g.limites, [d, f] = g.bornes;
-            const k = cote === 'd' ? borner(b - 1, d, hi) : borner(b, lo, f);
+            const k = this.crocheEtirement(g);
             const m = this.enCours(g, c);
             if (!etirerNote(m.etat, v, fixe, cote, k, m.etat.info.croches)) return;
-            this.choisirSansJouer(c);
+            this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
         }
@@ -2814,9 +2992,11 @@
                 if (!g.muet) this.jouerNote(c, m.etat.info.voix[v].midi, 'normal');
                 if (g.trace) g.muet = true;   // un tracé au pixel : la note ne s'entend qu'une fois, pas à chaque croche posée d'un coup
             }
+            g.pose = true;
+            if (g.lot) return;   // un tracé au pixel : toutes ses croches s'écrivent d'un coup (voir surRelache)
             // Écrit à chaque case traversée (le dessin suit le doigt), sous UNE seule annulation pour tout le geste.
             // L9b : le premier trait CHOISIT l'accord (comme un clic ou l'étirement d'une poignée) : sans accord choisi, la lecture emmènerait la vue sur la ligne qui sonne, loin de ce qu'on dessine.
-            if (!g.annulationPosee) this.choisirSansJouer(c);
+            if (!g.annulationPosee) this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
         }
@@ -2834,7 +3014,8 @@
                 this.app.validerPlage(); // le tracé n'a touché que les bandes : un seul redessin complet, ici
                 return;
             }
-            if (g.type === 'deplace') { this.finDeplacement(g); return; }
+            if (g.type === 'noms') return;   // la sélection s'est faite sous la souris
+            if (g.type === 'deplace') { this.finDeplacement(g, e); return; }
             if (g.type === 'lasso') { this.finLasso(g); return; }
             if (g.type === 'etire-groupe') { if (g.trace) this.validerGroupe(g); return; }   // au doigt, tout est déjà écrit, croche par croche
             if (g.selectionSeule && !g.bouge && g.note) { this.sel = [{ c: g.note.c, k: g.note.d, midi: g.note.midi }]; this.choisirSansJouer(g.note.c); this.marquerSelection(); return; }
@@ -2843,7 +3024,17 @@
                 // Le tracé au pixel s'accroche ICI : à la croche la plus proche du pointeur.
                 const ordre = this.crochesPeinture(g);
                 this.retirerTrace();
-                if (ordre.length > 1) { ordre.forEach(q => this.peindre(g, q.c, q.k)); return; }
+                if (ordre.length > 1) {
+                    // UNE écriture pour tout le tracé : écrire croche par croche redessinait tout le séquenceur huit fois de suite et figeait l'écran au relâché (mesuré le 23/12 : 210 à 420 ms).
+                    g.lot = true;
+                    // La barre montrée est la note posée : ce qu'elle recouvre lui laisse la place (EF-03 : on obtenait trois morceaux autour de la note déjà là).
+                    this.placesDeCases(ordre, g.r).forEach(p => { const m = this.enCours(g, p.c), v = this.voixDuGeste(m, p.c, g.r, true); if (v != null) faireLaPlace(m.etat, v, p.k, p.k + p.n - 1); });
+                    ordre.forEach(q => this.peindre(g, q.c, q.k));
+                    if (!g.pose) return;   // toutes les croches étaient déjà prises : rien à écrire
+                    this.choisirSansJouer(g.depart.c, true);
+                    this.ecrire(new Map(g.etats), g);
+                    return;
+                }
                 g.bouge = false;   // la barre n'a pas dépassé sa croche de départ : c'est un simple clic
             }
             if (g.bouge) return; // un glissé : tout est déjà peint
@@ -2873,11 +3064,12 @@
                 poserCroche(etat, v, k, false);
             } else {
                 poserCroche(etat, v, k, true);
+                this._poseeA = performance.now();   // un double-clic dans le vide pose la note, il ne la pose pas pour l'effacer aussitôt
                 entendre = niveauDe(etat, v, k);
             }
             // La hauteur est lue AVANT d'écrire : une note libre muette élaguée par l'écriture renumérote les voix qui la suivent.
             const midi = etat.info.voix[v] ? etat.info.voix[v].midi : null;
-            this.choisirSansJouer(c);
+            this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]));
             if (entendre && midi != null) this.jouerNote(c, midi, entendre);
         }
@@ -2962,8 +3154,8 @@
             return { off, ordre: this._montres.slice() };
         }
         // Où va la note si on la décale de dG croches et dr lignes ; null si elle ne tient pas ENTIÈRE dans un accord, sort des lignes, ou n'a pas de voix à cet endroit.
-        placer(it, dG, dr, D) {
-            const n = this.noteDe(it);
+        placer(it, dG, dr, D) { return this.placerNote(this.noteDe(it), dG, dr, D); }
+        placerNote(n, dG, dr, D) {
             if (!n) return null;
             const G = D.off.get(n.c) + n.d + dG;
             if (G < 0) return null;
@@ -2976,61 +3168,109 @@
             if (L.type === 'voix' && this._voixLigne(this._etats[c1], L) == null) return null;
             return { c: c1, k: k1, r: r1, n: n.n, midi: this.midiDeLigne(c1, r1) };
         }
-        nettoyerCibles() { this.grille.querySelectorAll('.sq-cible, .sq-refus').forEach(x => x.classList.remove('sq-cible', 'sq-refus')); }
-        // Le glissé d'une note : une copie la SUIT, l'originale reste pâle, les cases d'arrivée sont surlignées, chaque ligne survolée fait entendre sa note.
+        nettoyerCibles() { this.grille.querySelectorAll('.sq-cible, .sq-refus').forEach(x => x.classList.remove('sq-cible', 'sq-cible-g', 'sq-cible-d', 'sq-refus')); }
+        // Le glissé d'une note : une copie de CHAQUE note choisie suit la souris (EF-12 : seule la note saisie bougeait), les originales restent pâles, la place d'arrivée est cernée, chaque
+        // ligne survolée fait entendre sa note.
         deplacerGeste(g, e) {
             const ecart = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+            const f = document.getElementById('sq-fantome');
+            const caseDe = (n, k) => this.grille.querySelector(`.sq-case[data-c="${n.c}"][data-r="${n.r}"][data-k="${k}"]`);
             if (!g.bouge) {
                 if (ecart < 4) return;
                 g.bouge = true;
                 if (!this.dansSel(g.note)) { this.sel = [{ c: g.note.c, k: g.note.d, midi: g.note.midi }]; this.marquerSelection(); }
-                this.sel.forEach(it => { const n = this.noteDe(it); for (let k = n.d; k <= n.f; k++) { const el = this.grille.querySelector(`.sq-case[data-c="${n.c}"][data-r="${n.r}"][data-k="${k}"]`); if (el) el.classList.add('sq-fantome'); } });
-                const f = document.getElementById('sq-fantome'), modele = g.el.querySelector('.sq-note');
-                if (f && modele) { f.innerHTML = ''; const copie = modele.cloneNode(true); copie.querySelectorAll('.sq-bord').forEach(x => x.remove()); f.appendChild(copie); f.style.width = (g.largeur || 34) + 'px'; f.style.height = (g.hauteur || 26) + 'px'; f.hidden = false; }
+                // La note saisie d'abord : c'est elle qui donne la hauteur entendue.
+                g.notes = this.sel.map(it => this.noteDe(it)).filter(Boolean).sort((a, b) => (this.memeNote({ c: b.c, midi: b.midi, k: b.d }, g.note) ? 1 : 0) - (this.memeNote({ c: a.c, midi: a.midi, k: a.d }, g.note) ? 1 : 0));
+                g.copies = [];
+                const ancre = caseDe(g.note, g.note.d), vue = this.grille.getBoundingClientRect();
+                if (f && ancre) {
+                    const a = ancre.getBoundingClientRect();
+                    f.innerHTML = ''; f.style.width = (g.largeur || 34) + 'px'; f.style.height = (g.hauteur || 26) + 'px'; f.hidden = false;
+                    g.notes.forEach((n, i) => {
+                        const q0 = caseDe(n, n.d), q1 = caseDe(n, n.f), modele = q0 && q0.querySelector('.sq-note');
+                        if (!modele || !q1) return;
+                        const r0 = q0.getBoundingClientRect(), r1 = q1.getBoundingClientRect();
+                        if (i > 0 && (r0.bottom < vue.top || r0.top > vue.bottom)) return;   // une note choisie qui a défilé hors de la vue ne flotte pas sur la barre d'outils
+                        const boite = document.createElement('div'), copie = modele.cloneNode(true);
+                        boite.className = 'sq-fantome-note';
+                        boite.style.cssText = `left:${r0.left - a.left}px;top:${r0.top - a.top}px;width:${r1.right - r0.left}px;height:${r0.height}px`;
+                        copie.querySelectorAll('.sq-bord').forEach(x => x.remove());
+                        boite.appendChild(copie); f.appendChild(boite);
+                        g.copies.push({ n, copie });
+                    });
+                }
+                g.notes.forEach(n => { for (let k = n.d; k <= n.f; k++) { const el = caseDe(n, k); if (el) el.classList.add('sq-fantome'); } });
                 document.body.classList.add('sq-deplace');
             }
-            document.body.classList.toggle('sq-copie', !!g.copie);   // Alt + glisser : le curseur dit « copier »
-            const f = document.getElementById('sq-fantome');
-            if (f) f.style.transform = `translate(${Math.round(e.clientX - (g.prise ? g.prise.dx : 0))}px, ${Math.round(e.clientY - (g.prise ? g.prise.dy : 0))}px)`;
-            this.nettoyerCibles(); g.cible = null;
-            // Les cases (26 px) sont posées dans des lignes de 29 px : lâcher dans l'interstice annulait le déplacement sans un mot (essai du 20/11, EB-03). On cherche donc
-            // la case la plus proche autour du pointeur.
-            const sous = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest('#sq-grille .sq-case[data-r]'); };
-            // LA LIGNE DE DÉPART TIENT (23/12, « souris très sensible ») : c'est le milieu de la barre qui suit la souris qui désigne la hauteur (pas le pointeur, qui peut être
-            // au bord de la note), et la note ne quitte SA ligne qu'aux sept dixièmes d'une ligne : avant, 15 px de dérive en glissant de côté changeaient la note.
-            // Au-delà, ou pour un geste surtout VERTICAL, c'est la ligne la plus proche qui compte (EB-03).
-            const h = g.hauteur || 26;
-            let y = g.prise ? e.clientY - g.prise.dy + h / 2 : e.clientY;
-            const depart = this.grille.querySelector(`.sq-case[data-r="${g.note.r}"]`);
-            if (depart && Math.abs(e.clientX - g.x0) > Math.abs(e.clientY - g.y0)) { const r = depart.getBoundingClientRect(), milieu = r.top + r.height / 2; if (Math.abs(y - milieu) <= (r.height + 3) * 0.7) y = milieu; }
-            let cs = sous(e.clientX, y);
-            for (let d = 1; !cs && d <= 8; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) { cs = sous(e.clientX + dx, y + dy); if (cs) break; }
-            if (!cs) return;
-            const o = { c: +cs.dataset.c, k: +cs.dataset.k, r: +cs.dataset.r };
-            g.cible = o;
-            // Le nom de la barre qui suit la souris dit la hauteur de la ligne survolée (essai du 20/11, amélioration 13).
-            const clone = f && f.querySelector('.sq-note'), midiO = this.midiDeLigne(o.c, o.r);
-            if (clone && clone.textContent.trim() && midiO != null && this.contenu === 'notes') clone.textContent = midiToDisplayName(midiO, this.app.useFlatsForRoot(this.accord(o.c).root));
-            if (this.app.sonDeplacementSeq !== false) {
-                const id = o.r + '/' + o.c;
-                if (id !== g.derniere) { g.derniere = id; this.ecouterLigne(o.c, o.r); }
+            g.copie = !!e.altKey;   // Alt se presse ou se relâche à tout moment du glissé : c'est l'état au lâcher qui compte
+            document.body.classList.toggle('sq-copie', g.copie);
+            const px = e.clientX - (g.prise ? g.prise.dx : 0), py = e.clientY - (g.prise ? g.prise.dy : 0);
+            if (f) f.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
+            this.defilerAuBord(g, e);
+            // LA NOTE VA OÙ ON LA VOIT (EF-01) : c'est le chemin parcouru par la NOTE, arrondi à la croche et à la ligne les plus proches, qui dit où elle tombe. Avant, c'était la case sous la
+            // souris : 5 px suffisaient à la décaler d'une croche si on l'avait saisie près d'un trait, et 29 px pouvaient ne rien faire.
+            const depart = caseDe(g.note, g.note.d);
+            if (!depart) return;
+            const r = depart.getBoundingClientRect(), pasX = r.width || 34, pasY = this.pasLigne();
+            const dx = px - r.left, dy = py - r.top;
+            const brut = dx / pasX;
+            // LA LIGNE DE DÉPART TIENT (23/12, « souris très sensible ») : pour un geste surtout horizontal, la note ne quitte sa ligne qu'aux sept dixièmes d'une ligne.
+            let dr = Math.abs(e.clientX - g.x0) > Math.abs(e.clientY - g.y0) && Math.abs(dy) <= pasY * 0.7 ? 0 : Math.round(dy / pasY);
+            const rangs = g.notes.map(n => n.r);
+            dr = borner(dr, -Math.min(...rangs), this._lignes.length - 1 - Math.max(...rangs));
+            const D = this.decalages(), dG = this.calerDansAccord(g.notes, brut, dr, D);
+            const cle2 = `${dG}/${dr}`;
+            if (cle2 === g.vue) return;   // même place d'arrivée : la copie a suivi la souris, le reste est déjà à jour (refaire ces calculs à chaque pixel saccadait les machines lentes)
+            g.vue = cle2;
+            g.cible = { dG, dr };
+            if (dG == null) {
+                // Aucune place ne convient (une ligne que l'accord n'a pas) : la case refusée est montrée en rouge (EB-04).
+                g.refus = 'hors';
+                document.body.classList.add('sq-refus-curseur');
+                this.marquerArrivee(g, g.notes.map(n => ({ c: n.c, r: n.r + dr, k: n.d, n: n.n })), true);
+                return;
             }
-            const D = this.decalages();
-            const dG = D.off.get(o.c) + o.k - (D.off.get(g.note.c) + g.note.d + (g.depart.k - g.note.d)), dr = o.r - g.note.r;
-            const places = this.sel.map(it => this.placer(it, dG, dr, D));
-            // Aperçu rouge quand le dépôt serait refusé (hors de la mesure, ligne qui n'est pas à l'accord, case prise) : on voit POURQUOI rien ne bouge (EB-04).
-            const possible = (dG === 0 && dr === 0) || this.deplacer(dG, dr, g.copie, true);
-            g.refus = possible ? null : this._refus;
-            document.body.classList.toggle('sq-refus-curseur', !possible);
-            if (!possible) cs.classList.add('sq-cible', 'sq-refus');
-            else if (places.every(Boolean)) places.forEach(p => { for (let j = 0; j < p.n; j++) { const d2 = this.grille.querySelector(`.sq-case[data-c="${p.c}"][data-r="${p.r}"][data-k="${p.k + j}"]`); if (d2) d2.classList.add('sq-cible'); } });
+            g.refus = null;
+            document.body.classList.remove('sq-refus-curseur');
+            const places = g.notes.map(n => this.placerNote(n, dG, dr, D));
+            this.marquerArrivee(g, places);
+            // Le nom écrit sur chaque copie dit la hauteur où elle tombe (essai du 20/11, amélioration 13).
+            if (this.contenu === 'notes') g.copies.forEach(o => {
+                const p = places[g.notes.indexOf(o.n)];
+                if (p && p.midi != null && o.copie.textContent.trim()) o.copie.textContent = midiToDisplayName(p.midi, this.app.useFlatsForRoot(this.accord(p.c).root));
+            });
+            if (this.app.sonDeplacementSeq !== false && places[0]) {
+                const id = places[0].r + '/' + places[0].c;
+                if (id !== g.derniere) { g.derniere = id; this.ecouterLigne(places[0].c, places[0].r); }
+            }
+        }
+        // La hauteur d'une ligne à l'écran, interligne compris.
+        pasLigne() {
+            const a = this.grille.querySelector('.sq-etiq[data-r="0"]'), b = this.grille.querySelector('.sq-etiq[data-r="1"]');
+            return a && b ? Math.max(8, b.getBoundingClientRect().top - a.getBoundingClientRect().top) : (a ? a.getBoundingClientRect().height + 3 : 29);
+        }
+        // Le décalage le plus proche de `brut` (en croches, non arrondi) où TOUTES les notes tiennent chacune dans un accord ; null s'il n'y en a pas. Une note longue BUTE contre le bord de
+        // l'accord au lieu d'être refusée (EF-02 : monter une ronde d'un demi-ton échouait pour 4 px de travers), et passe dans l'accord voisin quand on en a fait la moitié.
+        calerDansAccord(notes, brut, dr, D) {
+            const total = D.ordre.reduce((x, c) => x + this._etats[c].info.croches, 0);
+            const essais = [];
+            for (let x = -total; x <= total; x++) essais.push(x);
+            // À égale distance de deux places, la plus proche du DÉPART l'emporte (au centième de croche : sinon un arrondi d'écran décidait à la place de la main).
+            const loin = p => Math.abs(p - brut) + 0.01 * Math.abs(p);
+            essais.sort((p, q) => loin(p) - loin(q));
+            const tient = x => notes.every(n => this.placerNote(n, x, dr, D));
+            // Buter, c'est au plus la moitié de la plus longue note ; plus loin, seulement si la note tient déjà sur sa place de départ. Sinon c'est la LIGNE qui manque à l'accord : la note
+            // sauterait dans un autre accord sans qu'on ait bougé de côté.
+            const portee = tient(0) ? Infinity : Math.max(...notes.map(n => n.n)) / 2 + 0.5;
+            const x = essais.find(x => Math.abs(x - brut) <= portee && tient(x));
+            return x === undefined ? null : x;
         }
         // Entendre la hauteur de la ligne survolée (comme GarageBand), avec l'instrument du morceau.
         ecouterLigne(c, r) {
             const midi = this.midiDeLigne(c, r);
             if (midi != null) this.jouerNote(c, midi, 'normal');
         }
-        finDeplacement(g) {
+        finDeplacement(g, e) {
             const f = document.getElementById('sq-fantome');
             if (f) { f.hidden = true; f.innerHTML = ''; }
             document.body.classList.remove('sq-deplace', 'sq-refus-curseur', 'sq-copie');
@@ -3042,19 +3282,18 @@
                 this.jouerNote(g.note.c, g.note.midi, 'normal');
                 return;
             }
+            if (e && typeof e.altKey === 'boolean') g.copie = e.altKey;
             const o = g.cible;
-            if (!o) return;
-            const D = this.decalages();
-            const dG = D.off.get(o.c) + o.k - (D.off.get(g.note.c) + g.depart.k), dr = o.r - g.note.r;
-            if (dG === 0 && dr === 0) return;
-            if (!this.deplacer(dG, dr, g.copie)) this.app.flashHint && this.app.flashHint(this.messageRefus());
+            if (!o || (o.dG === 0 && o.dr === 0)) return;
+            if (o.dG == null) { this._refus = 'hors'; if (this.app.flashHint) this.app.flashHint(this.messageRefus()); return; }
+            if (!this.deplacer(o.dG, o.dr, g.copie, true) && this.app.flashHint) this.app.flashHint(this.messageRefus());
         }
-        messageRefus() { return this._refus === 'occupee' ? 'Déplacement impossible : une autre note occupe déjà cette place' : 'Déplacement impossible : la note sortirait de la mesure ou de l’accord'; }
+        messageRefus() { return this._refus === 'occupee' ? 'Déplacement impossible : une autre note occupe déjà cette place' : 'Déplacement impossible : la note sortirait de la mesure, ou l’accord n’a pas cette ligne'; }
         // Déplacer toutes les notes choisies du même écart, sous UNE annulation. Une note garde exactement sa longueur ; si l'une d'elles ne tient pas (hors de son accord, sur une
         // autre note), RIEN ne change.
-        // `aBlanc` : on dit seulement si ce serait possible (l'aperçu rouge pendant le glisser), sans rien écrire. Sinon `this._refus` garde la RAISON du refus :
-        // 'hors' (la note sortirait de la mesure ou de l'accord) ou 'occupee' (une autre note est déjà là). Essai du 20/11, EB-04 : « rien ne bouge, aucun message ».
-        deplacer(dG, dr, copie = false, aBlanc = false) {
+        // `ecrase` (à la souris, où l'on voit la place d'arrivée) : la note posée prend la place de celle qui s'y trouvait (EF-03). Aux flèches, une note en travers du chemin ARRÊTE le
+        // déplacement : sans cela, monter une note de trois lignes effacerait celles qu'elle traverse. `this._refus` garde la RAISON d'un refus : 'hors' ou 'occupee' (EB-04).
+        deplacer(dG, dr, copie = false, ecrase = false) {
             const D = this.decalages(), g = { etats: new Map(), annulationPosee: false }, liste = [];
             this._refus = null;
             const ok = this.sel.every(it => { const n = this.noteDe(it), p = this.placer(it, dG, dr, D); if (!n || !p) return false; liste.push({ n, p }); return true; });
@@ -3067,12 +3306,12 @@
                 if (!pose) return;
                 const m = this.enCours(g, x.p.c), v = this.voixDuGeste(m, x.p.c, x.p.r, true);
                 if (v == null) { pose = false; return; }
-                for (let j = 0; j < x.p.n; j++) if (m.etat.on.has(cle(v, x.p.k + j))) { pose = false; return; }
+                if (ecrase) faireLaPlace(m.etat, v, x.p.k, x.p.k + x.p.n - 1);
+                else for (let j = 0; j < x.p.n; j++) if (m.etat.on.has(cle(v, x.p.k + j))) { pose = false; return; }
                 for (let j = 0; j < x.p.n; j++) { const x2 = cle(v, x.p.k + j); m.etat.on.add(x2); if (j > 0) m.etat.soude.add(x2); }
                 if (x.niveau !== 'normal') m.etat.niveaux.set(cle(v, x.p.k), x.niveau);
             });
             if (!pose) { this._refus = 'occupee'; return false; }
-            if (aBlanc) return true;
             this.choisirSansJouer(liste[0].p.c);   // l'accord d'arrivée est choisi dans la grille (avant la sélection : ce redessin-là vide ce qui n'est plus à sa place)
             this.sel = liste.map(x => ({ c: x.p.c, k: x.p.k, midi: x.p.midi }));   // posée AVANT l'écriture : le redessin la marque
             this.ecrire(new Map(g.etats), g);
@@ -3105,22 +3344,29 @@
                 const cs = o.cases, [d, f] = o.bornes, [lo, hi] = o.limites;
                 if (!cs[d] || !cs[f] || !cs[lo] || !cs[hi]) return;
                 const cible = bordX(o) + ecart;
-                if (g.cote === 'd') this.poserTrace(g, cs[d].rect.left + 1, Math.min(Math.max(cible, cs[d].rect.right - 1), cs[hi].rect.right - 1), cs[d].rect, i, o.n.r);
-                else this.poserTrace(g, Math.max(Math.min(cible, cs[f].rect.left + 1), cs[lo].rect.left + 1), cs[f].rect.right - 1, cs[f].rect, i, o.n.r);
+                if (g.cote === 'd') this.poserTrace(g, cs[d].rect.left + 1, Math.min(Math.max(cible, cs[d].rect.right - 1), cs[hi].rect.right - 1), cs[d].rect, i, o.n.r, o.n.c);
+                else this.poserTrace(g, Math.max(Math.min(cible, cs[f].rect.left + 1), cs[lo].rect.left + 1), cs[f].rect.right - 1, cs[f].rect, i, o.n.r, o.n.c);
             });
+            const delta = this.ecartGroupe(g);
+            this.marquerArrivee(g, g.items.map(o => { const k = this.boutGroupe(g, o, delta); return g.cote === 'd' ? { c: o.n.c, r: o.n.r, k: o.bornes[0], n: k - o.bornes[0] + 1 } : { c: o.n.c, r: o.n.r, k, n: o.bornes[1] - k + 1 }; }));
+        }
+        // Étirement en groupe : de combien de croches le bout tiré bouge, et où s'arrête alors le bout de chaque note.
+        ecartGroupe(g) {
+            const ref = g.ref, b = this.bordProche(ref.cases, g.xTrace, g.cote === 'd' ? 'fin' : 'debut');
+            return (g.cote === 'd' ? borner(b - 1, ref.bornes[0], ref.limites[1]) : borner(b, ref.limites[0], ref.bornes[1])) - g.k0;
+        }
+        boutGroupe(g, o, delta) {
+            const [d, f] = o.bornes, [lo, hi] = o.limites;
+            return g.cote === 'd' ? borner(o.n.f + delta, d, hi) : borner(o.n.d + delta, lo, f);
         }
         validerGroupe(g) {
             this.retirerTrace();
             if (!g.items || !g.ref || g.xTrace == null) return;
-            const ref = g.ref, b = this.bordProche(ref.cases, g.xTrace, g.cote === 'd' ? 'fin' : 'debut');
-            const kRef = g.cote === 'd' ? borner(b - 1, ref.bornes[0], ref.limites[1]) : borner(b, ref.limites[0], ref.bornes[1]);
-            const delta = kRef - g.k0;
+            const delta = this.ecartGroupe(g);
             if (!delta) return;
             let touche = false;
             g.items.forEach(o => {
-                const m = this.enCours(g, o.n.c), [d, f] = o.bornes, [lo, hi] = o.limites;
-                const bord = g.cote === 'd' ? o.n.f : o.n.d;
-                const k = g.cote === 'd' ? borner(bord + delta, d, hi) : borner(bord + delta, lo, f);
+                const m = this.enCours(g, o.n.c), k = this.boutGroupe(g, o, delta);
                 if (etirerNote(m.etat, o.n.v, o.fixe, g.cote, k, m.etat.info.croches)) touche = true;
             });
             if (!touche) { if (this.app.flashHint) this.app.flashHint('Étirement impossible : la fin de la mesure ou une autre note est atteinte'); return; }
@@ -3211,7 +3457,7 @@
             else if (acte === 'prolonger') fait = prolongerNote(etat, v, k, etat.info.croches);
             else if (acte === 'supprimer') fait = poserCroche(etat, v, k, false);
             if (!fait) return;
-            this.choisirSansJouer(c);
+            this.choisirSansJouer(c, true);
             this.ecrire(new Map([[c, m]]), g);
             this._etats[c] = { ...m.etat, motif: 'main' };
         }

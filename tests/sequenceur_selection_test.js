@@ -162,18 +162,20 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
     // ======================================================================================================
-    console.log('\n=== D. Les refus ne changent rien ===');
+    console.log('\n=== D. Place occupée, bord de l\'accord (réécrit le 23/12 : ces deux gestes étaient refusés, ils s\'arrangent maintenant ; EF-02 et EF-03) ===');
     await cliquer(p, '#sq-effacer');
     await cliquer(p, caseSel(1, 1)); await cliquer(p, caseSel(1, 4));
     const avant = await pos(p); u0 = await annulations(p);
     await glisser(p, caseSel(1, 1), caseSel(1, 4));
-    check(await pos(p) === avant && await annulations(p) === u0, `sur une AUTRE note : refus, le morceau n'a pas bougé et aucune annulation n'est déposée (${await pos(p)})`);
+    const gagne = await pos(p), uGagne = await annulations(p);
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+    check(gagne === '||4|' && uGagne === u0 + 1 && await pos(p) === avant, `sur une AUTRE note : la dernière posée gagne, sous une seule annulation, et Ctrl+Z rend les deux (${gagne} puis ${await pos(p)})`);
     await cliquer(p, '#sq-effacer');
     await glisser(p, caseSel(1, 5), caseSel(1, 7));
     exiger((await R.lire(p, 0)).pos[2] === '5,6,7', `une note de trois croches (${(await R.lire(p, 0)).pos.join('|')})`);
     const avant2 = await pos(p); u0 = await annulations(p);
-    await glisser(p, caseSel(1, 5), caseSel(1, 7));
-    check(await pos(p) === avant2 && await annulations(p) === u0, `qui déborderait de son accord : refus sans rien changer (${await pos(p)})`);
+    await glisser(p, caseSel(1, 5), caseSel(1, 6));
+    check(await pos(p) === avant2 && await annulations(p) === u0, `qui déborderait de son accord : elle bute contre le bord, rien ne change (${await pos(p)})`);
     // Une note d'un accord à l'autre : elle va dans l'accord voisin (qu'on vide d'abord : plaqué, il n'a pas une croche de libre), à la même croche.
     await R.choisirAccord(p, 1, 500); await cliquer(p, '#sq-effacer');
     await R.choisirAccord(p, 0, 500);

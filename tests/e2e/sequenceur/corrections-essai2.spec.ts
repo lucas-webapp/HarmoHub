@@ -2,7 +2,7 @@
 // Un groupe par constat, avec les gestes de l'utilisateur (souris, clavier).
 import { test, expect } from '../support/fixtures';
 import type { Page, Locator } from '@playwright/test';
-import { C_AM_F_G, celluleNote, grille, ouvrirSurAccord, glisser, rythme, croches } from './aide-sequenceur';
+import { C_AM_F_G, cellule, celluleNote, grille, ouvrirSurAccord, glisser, rythme, croches } from './aide-sequenceur';
 
 const bande = (page: Page): Locator => page.getByRole('group', { name: 'Note libre' });
 const bandeau = (page: Page): Locator => page.locator('#proposition-nom');
@@ -68,7 +68,7 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
     await vide(celluleNote(page, 1, 'G4', 1));
   });
 
-  test('EB-04 : déposer une note sur une place occupée : case d\'arrivée rouge pendant le glisser, message au lâcher, rien ne bouge @critique', async ({ ouvrirAppli }) => {
+  test('EB-04 (revu le 23/12, EF-03) : déposer une note sur une place occupée : la place d\'arrivée est cernée, et la note posée gagne @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await ajouterLigne(page, 'B3');
@@ -77,14 +77,20 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
     await page.mouse.move(dep.x + dep.width / 2, dep.y + dep.height / 2);
     await page.mouse.down();
     await page.mouse.move(arr.x + arr.width / 2, arr.y + arr.height / 2, { steps: 10 });
-    await expect(grille(page).locator('.sq-case.sq-refus')).toHaveCount(1);
-    await page.mouse.up();
+    await expect(grille(page).locator('.sq-case.sq-cible')).toHaveCount(2);
     await expect(grille(page).locator('.sq-case.sq-refus')).toHaveCount(0);
-    await expect(page.locator('#toast')).toContainText(/occupe déjà cette place/);
+    await page.mouse.up();
+    await expect(grille(page).locator('.sq-case.sq-cible')).toHaveCount(0);
+    await vide(celluleNote(page, 1, 'B3', 1));
+    // C4 tenait toute la mesure : la note posée prend les croches 1 et 2, C4 garde les six suivantes (deux notes distinctes).
+    await expect(celluleNote(page, 1, 'C4', 2)).not.toHaveClass(/soude-d/);
+    await expect(celluleNote(page, 1, 'C4', 3)).not.toHaveClass(/soude-g/);
+    await normal(celluleNote(page, 1, 'C4', 8));
+    await page.keyboard.press('Control+z');
     await normal(celluleNote(page, 1, 'B3', 1));
   });
 
-  test('EB-04 : un déplacement qui sortirait de la mesure est montré en rouge et dit pourquoi', async ({ ouvrirAppli }) => {
+  test('EB-04 (revu le 23/12, EF-02) : un déplacement qui sortirait de la mesure bute contre le bord, sans refus ni message', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await ajouterLigne(page, 'B3');
@@ -93,11 +99,24 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
     await page.mouse.move(dep.x + dep.width / 2, dep.y + dep.height / 2);
     await page.mouse.down();
     await page.mouse.move(arr.x + arr.width / 2, arr.y + arr.height / 2, { steps: 8 });
-    await expect(grille(page).locator('.sq-case.sq-refus')).toHaveCount(1);
+    await expect(grille(page).locator('.sq-case.sq-refus')).toHaveCount(0);
     await page.mouse.up();
-    await expect(page.locator('#toast')).toContainText(/sortirait de la mesure/);
     await normal(celluleNote(page, 1, 'B3', 7));
     await normal(celluleNote(page, 1, 'B3', 8));
+  });
+
+  test('EB-04 : une ligne que l\'accord n\'a pas : case rouge pendant le glisser, message au lâcher, rien ne bouge', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: [{ root: 'C', quality: 'dom7' }, { root: 'A', quality: 'min' }] });
+    await ouvrirSurAccord(page, 1);
+    const dep = (await cellule(page, 1, 2, 0).boundingBox())!, haut = (await cellule(page, 0, 3, 0).boundingBox())!;   // la 4e ligne n'existe que pour C7
+    await page.mouse.move(dep.x + dep.width / 2, dep.y + dep.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(dep.x + dep.width / 2, haut.y + haut.height / 2, { steps: 8 });
+    await expect(page.locator('body')).toHaveClass(/sq-refus-curseur/);
+    await page.mouse.up();
+    await expect(page.locator('#toast')).toContainText(/n’a pas cette ligne/);
+    await expect(page.locator('body')).not.toHaveClass(/sq-refus-curseur/);
+    await normal(cellule(page, 1, 2, 0));
   });
 
   test('EB-05 : un rythme choisi s\'applique à TOUS les accords sélectionnés dans la grille @critique', async ({ ouvrirAppli }) => {
@@ -123,8 +142,8 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
     await celluleNote(page, 1, 'G4', 1).click();
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Control+v');
-    await normal(celluleNote(page, 1, 'G4', 3));
-    await normal(celluleNote(page, 1, 'G4', 4));
+    await normal(celluleNote(page, 2, 'G4', 1));   // au même temps dans l'accord suivant (revu le 23/12, EF-05)
+    await normal(celluleNote(page, 2, 'G4', 2));
     expect(await page.locator('.grid-cell[data-section="0"]').count()).toBe(nb);
   });
 
@@ -252,12 +271,12 @@ test.describe('Améliorations du 2e essai neutre @sequenceur @ordinateur', () =>
     expect(q.y - (b.y + b.height)).toBeLessThan(40);
   });
 
-  test('double-clic sur une note : son menu ; « Dupliquer la note » la pose juste après elle', async ({ ouvrirAppli }) => {
+  test('clic droit sur une note : son menu (le double-clic efface depuis le 23/12, EF-11) ; « Dupliquer la note » la pose juste après elle', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await ajouterLigne(page, 'G4');
     await tracer(page, 'G4', 1, 1, 2);
-    await celluleNote(page, 1, 'G4', 1).dblclick();
+    await celluleNote(page, 1, 'G4', 1).click({ button: 'right' });
     const menu = page.locator('#sq-menu-note');
     await expect(menu).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Dupliquer la note' }).click();
@@ -266,7 +285,7 @@ test.describe('Améliorations du 2e essai neutre @sequenceur @ordinateur', () =>
     await normal(celluleNote(page, 1, 'G4', 4));
   });
 
-  test('« Copier la note » du menu puis Ctrl+V : la copie se pose après la note', async ({ ouvrirAppli }) => {
+  test('« Copier la note » du menu puis Ctrl+V : la copie va au même temps dans l\'accord suivant (revu le 23/12, EF-05)', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await ajouterLigne(page, 'G4');
@@ -274,8 +293,8 @@ test.describe('Améliorations du 2e essai neutre @sequenceur @ordinateur', () =>
     await celluleNote(page, 1, 'G4', 1).click({ button: 'right' });
     await page.locator('#sq-menu-note').getByRole('menuitem', { name: 'Copier la note' }).click();
     await page.keyboard.press('Control+v');
-    await normal(celluleNote(page, 1, 'G4', 3));
-    await normal(celluleNote(page, 1, 'G4', 4));
+    await normal(celluleNote(page, 2, 'G4', 1));
+    await normal(celluleNote(page, 2, 'G4', 2));
   });
 
   test('Alt + glisser : le curseur dit « copier » pendant le geste', async ({ ouvrirAppli }) => {

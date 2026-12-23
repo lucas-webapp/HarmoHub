@@ -7249,7 +7249,8 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     #sq-grille .sq-case.sq-sel.sq-sel-g.sq-sel-d { box-shadow: inset 0 0 0 2px #e6e9ee; }
     #sq-grille .sq-case.sq-cible { background: rgba(230, 233, 238, 0.22); }
     #sq-grille .sq-case.sq-fantome { opacity: 0.3; }
-    .sq-fantome-copie { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border-radius: 5px; box-shadow: 0 0 0 2px #e6e9ee, 0 6px 16px rgba(0, 0, 0, 0.45); opacity: 0.92; }
+    .sq-fantome-copie { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; opacity: 0.85; }   /* une boîte par note choisie (.sq-fantome-note) */
+    .sq-fantome-note { position: absolute; border-radius: 5px; box-shadow: 0 0 0 1px #e6e9ee, 0 6px 16px rgba(0, 0, 0, 0.45); }
     .sq-fantome-copie[hidden] { display: none; }
     body.sq-deplace { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 }
@@ -7726,7 +7727,11 @@ body.entetes-gauche #progression-sections .prog-section-menu { margin-left: 0; }
     #sq-grille .sq-case.on, #sq-grille .sq-case.on .sq-note, body.sq-deplace #sq-grille .sq-case, body.sq-deplace #sq-grille .sq-case .sq-note { cursor: default; }
     #sq-grille .sq-case.on .sq-bord { cursor: ew-resize; }
     #sq-grille .sq-case.on .sq-note { transition: filter 0.08s, box-shadow 0.08s; }
-    #sq-grille .sq-case.on:hover .sq-note { filter: brightness(1.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+    /* La note ENTIÈRE s'éclaire (classe posée par survolerNote) ; ses traits verticaux ne sont qu'à ses deux bouts : une ronde n'a plus l'air coupée croche par croche. */
+    #sq-grille .sq-case.sq-survol-note .sq-note { filter: brightness(1.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.45); }
+    #sq-grille .sq-case.sq-survol-note:not(.soude-g):not(.soude-d) .sq-note { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+    #sq-grille .sq-case.sq-survol-note .sq-bord::after { background: rgba(255, 255, 255, 0.4); }
+    #sq-grille .sq-case.sq-survol-note .sq-bord:hover::after { background: rgba(255, 255, 255, 0.95); }
 }
 
 /* Écran tactile large (ordinateur) : le glissé HORIZONTAL est au séquenceur (peindre, étirer, déplacer) ; le glissé vertical fait défiler la grille. Le téléphone garde `pan-x pan-y`. */
@@ -8174,7 +8179,6 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     #sq-grille .sq-case.noire.choisi { background-color: #151a26; }
     /* La ligne sous la souris : une ombre intérieure claire (pas de background-image : la plage à boucler ne teinte pas les cases, les bancs le vérifient). */
     #sq-grille .sq-case.sq-survol { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
-    #sq-grille .sq-case.tete.sq-survol { box-shadow: inset 0 0 0 2px var(--accent); }
     #sq-grille .sq-etiq.sq-survol { filter: brightness(1.18); box-shadow: 0 0 0 1px var(--accent); }
 
     /* 6. Où l'on est : un bandeau « Couplet · ligne 1 sur 2 » au-dessus des notes. Sous 1500 px (où le nom de la barre d'outils est masqué) seulement : au-delà il y est déjà. */
@@ -8206,3 +8210,33 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 /* Menu Fichier sans légendes sous les entrées d'export (23/12) : la ligne garde sa hauteur de cible confortable (40 px, 44 px au doigt) au lieu de rétrécir avec la légende. */
 .file-menu button { min-height: 40px; justify-content: center; }
 @media (pointer: coarse) { .file-menu button { min-height: 44px; } }
+
+/* ======================================================================================================================================================================
+   GESTES DU SÉQUENCEUR PLUS PRATIQUES (essai neutre du 23/12, `tests/reports/2026-12-23-essai-sequenceur-fluidite.md` ; « je veux surtout que ça soit pratique à utiliser,
+   sans que je m'en lasse »). Ordinateur seulement.
+   ====================================================================================================================================================================== */
+@media (min-width: 900px) {
+    /* Où la note va tomber : un contour clair autour de la place d'arrivée, d'un seul tenant (EF-10). La barre qui suit la souris passe par-dessus. */
+    #sq-grille .sq-case.sq-cible { background-color: rgba(230, 233, 238, 0.16); box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-g { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset 2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-d { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset -2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-g.sq-cible-d { box-shadow: inset 0 0 0 2px #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-refus { background-color: rgba(224, 86, 86, 0.38); box-shadow: inset 0 0 0 2px rgba(224, 86, 86, 0.9); }
+    body.sq-copie #sq-grille .sq-case.sq-fantome { opacity: 1; }   /* Alt : l'originale reste, elle ne pâlit pas */
+
+    /* Plusieurs accords choisis par leurs noms (EF-04) : le gris clair de la sélection. */
+    #sq-grille .sq-nom.groupe { background: #3a3f48; color: #f0f2f5; border-left-color: #e6e9ee; }
+
+    /* Le bout d'une note se saisit jusqu'à 4 px au-delà d'elle quand la case voisine est vide (EF-06). La zone appartient à la case de la NOTE : l'appui y tient bien son bout. */
+    #sq-grille .sq-case.on:not(.soude-d)::after, #sq-grille .sq-case.on:not(.soude-g)::before { content: ''; position: absolute; top: 0; bottom: 0; width: 6px; z-index: 2; cursor: ew-resize; }
+    #sq-grille .sq-case.on:not(.soude-d)::after { right: -4px; }
+    #sq-grille .sq-case.on:not(.soude-g)::before { left: -4px; }
+    #sq-grille .sq-case.on:not(.soude-d):has(+ .sq-case.on)::after { right: 0; width: 2px; }
+    #sq-grille .sq-case.on + .sq-case.on:not(.soude-g)::before { left: 0; width: 2px; }
+}
+@media (min-width: 900px) and (hover: hover) {
+    /* Une case vide montre AVANT le clic la note qu'il poserait (EF-10). */
+    body:not(.sq-deplace):not(.sq-etire) #sq-grille .sq-case[data-r]:not(.on):not(.sans-voix):hover::after {
+        content: ''; position: absolute; inset: 2px 1px; border: 1px solid rgba(255, 255, 255, 0.38); border-radius: 5px; background: rgba(255, 255, 255, 0.05); pointer-events: none;
+    }
+}
