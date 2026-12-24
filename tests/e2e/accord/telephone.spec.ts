@@ -73,8 +73,8 @@ test.describe('Panneau d\'accord au téléphone @accord @mobile', () => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     const f = await ouvrirFenetre(page, 0, 1);
     await choisirOnglet(f, 'Rythme');
-    await expect(f.getByText('Cet accord')).toBeVisible();
-    await expect(f.getByText('Toute la partie')).toBeVisible();
+    await expect(f.getByRole('button', { name: 'Cet accord', exact: true })).toBeVisible();        // libellés courts « Partie | Accord » depuis le 24/12
+    await expect(f.getByRole('button', { name: 'Toute la partie', exact: true })).toBeVisible();
     await f.getByRole('button', { name: 'Arpège ↑' }).tap();
     await attendreAccord(page, 0, 1, { motifSeq: 'monte' });
     await expect(f.getByRole('button', { name: 'Arpège ↑' })).toHaveAttribute('aria-pressed', 'true');

@@ -9,7 +9,7 @@
 //   A. « Séquenceur » du panneau Lecture : son nom, le logo de l'ordinateur, 44 px ; il ouvre le panneau de l'accord choisi sur « Rythme », sans rien écrire ;
 //   B. l'onglet Rythme : quatre lignes × huit croches de 44 px, l'accord du panneau seul, ni poignée, ni ×, ni nom d'accord ; tout tient (pas de
 //      défilement de côté) ; outils à 44 px ;
-//   C. toucher une case pose une croche, la retoucher l'enlève, une annulation par toucher, l'accord passe « À la main » ;
+//   C. toucher une case pose une croche, « Effacer » l'enlève (24/12), une annulation par geste, l'accord passe « À la main » ;
 //   D. un motif (Arpège ↑) sur toute la partie, une annulation ;
 //   E. ‹ › : le panneau reste sur « Rythme » et le séquenceur suit l'accord ; toucher une autre case aussi ;
 //   F. le glissé peint d'une seule annulation ;
@@ -133,7 +133,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     check(haut.outils <= 154, `la barre d'outils tient sur trois rangées (${haut.outils} px au lieu de 212 mesurés avant)`);
     check(haut.n === 4 && haut.derniere <= haut.panneau && haut.derniere <= haut.vh && await p.evaluate(() => getComputedStyle(document.querySelector('#panneau-accord .pa-actions')).display) === 'none', `les quatre lignes se voient sans faire défiler, et sans pied de panneau par-dessus (dernière ligne à ${haut.derniere} px, zone visible jusqu'à ${haut.panneau}, écran ${haut.vh})`);
 
-    console.log('\n=== C. Toucher une case pose, retoucher enlève ===');
+    console.log('\n=== C. Toucher une case pose, « Effacer » enlève ===');
     // Plaqué d'origine : la basse tient toute la mesure ; on vide la voix de l'aiguë d'abord par « Effacer », puis on y pose une croche.
     await toucher(p, '#sq-effacer');
     let c0 = await croches(p, 0);
@@ -144,9 +144,9 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     c0 = await croches(p, 0);
     check(c0.pos[3] === '2' && c0.motif === 'main', `toucher une case de l'aiguë y pose une croche, l'accord passe « À la main » (${c0.pos[3]}, ${c0.motif})`);
     check((await etat(p)).undo === u1 + 1, 'une annulation pour ce toucher');
-    await toucher(p, `#sq-grille .sq-case[data-c="0"][data-v="${vAigue}"][data-k="2"]`);
+    await toucher(p, '#sq-note-effacer');
     c0 = await croches(p, 0);
-    check(c0.pos[3] === '' && (await etat(p)).undo === u1 + 2, 'la retoucher l\'enlève (une annulation de plus)');
+    check(c0.pos[3] === '' && (await etat(p)).undo === u1 + 2, '« Effacer » enlève la note qu\'on vient de poser (une annulation de plus)');
     e = await etat(p);
     check(e.rythme && e.parent === 'pa-rythme' && JSON.stringify(e.sur) === '[0,0]', 'le panneau reste ouvert sur Rythme, sur le même accord');
 

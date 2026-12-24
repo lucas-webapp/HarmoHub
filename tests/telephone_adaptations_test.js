@@ -1,10 +1,10 @@
 // TÉLÉPHONE : L'ADAPTATION DES REMARQUES DE L'UTILISATEUR SUR L'ARTEFACT ORDINATEUR (L9c, 15/11 — « je te laisse faire les meilleurs choix pour l'adaptation téléphone »).
 //
 // CE QUI EST ADAPTÉ, avec de vrais gestes au doigt (tap) à 390 × 844 :
-//   A. LA PROPOSITION DE RENOMMER (« Cmaj7 + D : renommer en Cmaj9 ? ») apparaît aussi au téléphone : posée au-dessus de la barre de lecture, sur la largeur, boutons de 44 px ;
+//   A. LA PROPOSITION DE RENOMMER (« Cmaj7 + D : renommer en Cmaj9 ? ») apparaît aussi au téléphone : posée sur les onglets du panneau (24/12 : en bas, elle recouvrait des cases), sur la largeur, boutons de 44 px ;
 //      « Renommer » change la qualité, « Annuler » (du haut) la défait, le × ignore ;
-//   B. LE CYCLE D'INTENSITÉ BOUCLE au doigt aussi : normal → fort → doux → normal (« je ne peux plus revenir à une intensité haute ; si je reclique dessus elle se supprime ») ;
-//   C. POSER UNE CROCHE LA FAIT ENTENDRE ; en toucher une l'enlève sans bruit (le geste du téléphone ne change pas).
+//   B. p · mf · f RÈGLE LA NOTE CHOISIE, dans tous les sens (avant le 24/12 : un mode et un cycle ; « je ne peux plus revenir à une intensité haute ; si je reclique dessus elle se supprime ») ;
+//   C. POSER UNE CROCHE LA FAIT ENTENDRE ; en toucher une la fait entendre et la choisit, « Effacer » l'enlève sans bruit (24/12).
 // Ce qui n'est PAS porté au téléphone (décidé à la reprise du 15/11, voir CLAUDE-HARMOHUB.md) : octaves au-dessus / en dessous (pas de vue Piano de demi-tons), en-tête de partie à gauche,
 // séquenceur étirable (le panneau d'accord est déjà plein écran).
 const { chromium } = require('playwright');
@@ -47,9 +47,9 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const prop = (p) => p.evaluate(() => {
         const b = document.getElementById('proposition-nom');
         if (b.hidden) return null;
-        const r = b.getBoundingClientRect(), bl = document.getElementById('barre-lecture').getBoundingClientRect();
+        const r = b.getBoundingClientRect(), og = document.querySelector('#panneau-accord .pa-onglets').getBoundingClientRect(), so = document.querySelector('.sq-outils').getBoundingClientRect();
         const ok = document.getElementById('proposition-nom-ok').getBoundingClientRect(), x = document.getElementById('proposition-nom-fermer').getBoundingClientRect();
-        return { texte: document.getElementById('proposition-nom-texte').textContent, g: r.left, d: r.right, b: r.bottom, hl: bl.top, larg: window.innerWidth, hOk: ok.height, hX: x.height, lX: x.width };
+        return { texte: document.getElementById('proposition-nom-texte').textContent, g: r.left, d: r.right, b: r.bottom, oh: og.top, so: so.top, h: r.top, larg: window.innerWidth, hOk: ok.height, hX: x.height, lX: x.width };
     });
     const centre = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
@@ -72,7 +72,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     let pr = await prop(p);
     exiger(pr !== null, 'quatre croches posées (la moitié de l\'accord) : la proposition apparaît au téléphone');
     check(/Cmaj7/.test(pr.texte) && /D/.test(pr.texte) && /Cmaj9/.test(pr.texte), `« ${pr.texte} »`);
-    check(pr.g >= 0 && pr.d <= pr.larg && pr.b <= pr.hl + 0.5 && pr.hl - pr.b < 40, `elle tient dans l'écran, juste au-dessus de la barre de lecture (bas ${Math.round(pr.b)} pour ${Math.round(pr.hl)}, largeur ${Math.round(pr.g)}–${Math.round(pr.d)} sur ${pr.larg})`);
+    check(pr.g >= 0 && pr.d <= pr.larg && pr.b <= pr.so + 1 && pr.h > pr.oh - 30, `elle tient dans l'écran, sur les onglets, sans couvrir ni les outils ni les notes (${Math.round(pr.h)}–${Math.round(pr.b)} pour des outils à ${Math.round(pr.so)}, largeur ${Math.round(pr.g)}–${Math.round(pr.d)} sur ${pr.larg})`);
     check(pr.hOk >= 44 && pr.hX >= 44 && pr.lX >= 44, `ses boutons font 44 px au moins (Renommer ${pr.hOk}, × ${pr.hX} × ${pr.lX})`);
     check((await accord(p)).q === 'maj7', 'rien n\'est renommé sans le toucher');
     await toucher(p, '#proposition-nom-ok', 600);
@@ -92,24 +92,21 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.close(); await ctx.close();
 
     // ======================================================================================================
-    console.log('\n=== B. Le cycle d\'intensité boucle aussi au doigt ===');
+    console.log('\n=== B. p · mf · f règle la note choisie (24/12 : le mode « Intensité » a disparu) ===');
     ({ p, ctx } = await ouvrir());
-    await toucher(p, '#sq-intensite', 300);
-    check(await p.evaluate(() => document.getElementById('sq-intensite').getAttribute('aria-pressed') === 'true'), 'le bouton Intensité est allumé');
     const note = '#sq-grille .sq-case.on[data-c="0"][data-r="0"][data-k="0"]';
     exiger(await p.locator(note).count() === 1, 'une note à régler (première croche de la première ligne)');
     const nivo = async () => { const d = JSON.parse((await accord(p)).iv); const k = Object.keys(d); return k.length ? d[k[0]] : undefined; };
     await toucher(p, note, 400);
-    check(await nivo() === 90, `premier toucher : « fort » (${await nivo()})`);
-    await toucher(p, note, 400);
-    check(await nivo() === 55, `deuxième toucher : « doux » (${await nivo()})`);
-    await toucher(p, note, 400);
-    check(await nivo() === undefined && await p.locator(note).count() === 1, `troisième toucher : retour à « normal », la note n'est PAS enlevée (${await nivo()})`);
-    await toucher(p, note, 400);
-    check(await nivo() === 90, 'quatrième toucher : « fort » de nouveau — on revient à une intensité haute');
-    await toucher(p, '#sq-intensite', 300);
-    await toucher(p, note, 400);
-    check(await p.locator(note).count() === 0, 'Intensité éteinte, toucher la note l\'enlève (le geste du téléphone ne change pas)');
+    check(await p.isVisible('#sq-niveaux') && await nivo() === undefined, 'toucher la note montre p · mf · f, sans rien changer');
+    await toucher(p, '#sq-niveau-fort', 400);
+    check(await nivo() === 90, `« f » : fort (${await nivo()})`);
+    await toucher(p, '#sq-niveau-doux', 400);
+    check(await nivo() === 55, `« p » : doux (${await nivo()})`);
+    await toucher(p, '#sq-niveau-normal', 400);
+    check(await nivo() === undefined && await p.locator(note).count() === 1, `« mf » : retour à « normal », la note n'est PAS enlevée (${await nivo()})`);
+    await toucher(p, '#sq-note-effacer', 400);
+    check(await p.locator(note).count() === 0, '« Effacer » enlève la note choisie');
     await p.close(); await ctx.close();
 
     // ======================================================================================================
@@ -135,7 +132,10 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     check(await p.evaluate(() => window.__sons.length) === 1, `et on l'entend (${await p.evaluate(() => window.__sons.length)} note jouée)`);
     await p.evaluate(() => { window.__sons = []; });
     await toucher(p, cible, 500);
-    check(await p.locator(cible + '.on').count() === 0 && await p.evaluate(() => window.__sons.length) === 0, 'toucher une croche posée l\'enlève, sans bruit');
+    check(await p.locator(cible + '.on').count() === 1 && await p.evaluate(() => window.__sons.length) === 1, 'toucher une croche posée la fait entendre, sans l\'enlever');
+    await p.evaluate(() => { window.__sons = []; });
+    await toucher(p, '#sq-note-effacer', 500);
+    check(await p.locator(cible + '.on').count() === 0 && await p.evaluate(() => window.__sons.length) === 0, '« Effacer » l\'enlève, sans bruit');
     await p.close(); await ctx.close();
 
     check(erreurs.length === 0, `aucune erreur de page ni de console (${erreurs.slice(0, 3).join(' | ')})`);

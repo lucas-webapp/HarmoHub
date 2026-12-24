@@ -212,7 +212,10 @@ const graine = (S) => {
     check(gauche1 === gauche0, `la grille n'a pas défilé pendant le glissé (${gauche0} → ${gauche1})`);
     await toucher(caseSq(0, vt, 2));
     e = await etat(t);
-    check(e.pos[3] === '', `et un toucher sur la note l'enlève en entier comme avant (${e.pos[3]})`);
+    const gardee = e.pos[3];
+    await toucher('#sq-note-effacer');
+    e = await etat(t);
+    check(gardee === '1,2,3' && e.pos[3] === '', `un toucher sur la note la choisit (${gardee}), « Effacer » l'enlève en entier (${e.pos[3]}) — geste du 24/12`);
     await ctx.close();
 
     // ======================================================================================================

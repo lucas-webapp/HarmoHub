@@ -6960,3 +6960,29 @@ Piège : après un tracé, un clic pose une note longue ; un banc qui veut une c
 
 Résultats : `sequenceur` + `lecture/plage-en-direct` sur sept projets : 989 verts, 2 rouges : `plein-ecran` sur tablette (d'où les lignes de 26 px gardées au doigt ; corrigé, tablette et Chromium rejoués verts) et `EB-16` (iPhone),
 déjà rouge avant. `avant-envoi` : 448 verts. Balayage ciblé (30 suites) : 24 verts, 5 rouges, 1 sans verdict : `sequenceur_notes` corrigé, les quatre autres = ligne de base (`sequenceur_barre`, `sequenceur_tailles`, `sequenceur` « trois sons », `sequenceur_toucher`).
+
+## Session du 24/12 — le séquenceur au doigt, au téléphone
+
+**Demande** : « Le séquenceur sur téléphone est compliqué à utiliser… la vue saute, les consignes pour créer ou modifier des barres ne sont pas claires, je fais beaucoup d'erreurs entre le scroll et la mise en place d'une barre ».
+
+**Mesuré avant** (Playwright, vrais évènements tactiles, Pixel 7 et iPhone 15) :
+- « Toutes les notes » : après avoir défilé, poser ou enlever une note remontait la grille de 108 px (tout en haut) : `limiterGrilleTel` relâchait la hauteur pour mesurer, ce qui remet `scrollTop` à zéro ;
+- glisser de côté dans la grille ne faisait RIEN (ni défiler, il n'y a rien à défiler à une mesure par page, ni tracer) : il fallait allumer le crayon, expliqué seulement dans une infobulle, invisible au doigt ;
+- un toucher qui tremblait de 9 px était perdu ; un toucher sur une note tenue de quatre temps l'effaçait en entier ;
+- iPhone (659 px de haut avec les barres de Safari) : DEUX lignes de notes visibles, sous 386 px de réglages ;
+- la bulle « Renommer » recouvrait la case suivante (`EB-16`, rouge sur iPhone).
+
+**La règle, sans mode à allumer** : de haut en bas le doigt défile (`touch-action: pan-y` sur les cases et leurs poignées, `none` sur la note choisie), de côté il agit sur les notes.
+- case vide : toucher = une croche, glisser → = une note longue, au pixel ; note : toucher = la choisir et l'entendre, glisser = la déplacer ; ses bouts (14 px dedans, 14 px dehors quand elle est choisie) = l'étirer ; choisie, elle change aussi de ligne ;
+- effacer : bouton « Effacer », ou deux touchers rapprochés (450 ms, comme le double-clic) ; appui long : son menu, inchangé ;
+- le tracé, l'étirement et le déplacement passent par le code de l'ordinateur (suivi au pixel, place d'arrivée cernée) : l'ancien chemin « croche par croche » du doigt, le mode Intensité et le crayon du téléphone sont retirés (le crayon reste sur écran tactile large).
+- **Consigne** d'une ligne au-dessus des notes (`#sq-consigne`), qui suit l'état ; pendant un geste elle dit la note et sa durée (« C4 · 2 temps »), que le doigt cache.
+- **Note choisie** : p · mf · f, Effacer et × prennent la place de la portée et de Copier · Coller · Vider, à hauteur égale (rien ne bouge dessous).
+- **Vue** : `placerVueTel` tient la ligne du haut par sa hauteur de note ; le panneau suit l'accord de la note touchée sans défiler de côté ; à l'ouverture de « Toutes », les notes de l'accord sont amenées dans la vue.
+- **Place** : deux rangées d'outils au lieu de trois (« Voix | Toutes », « Partie | Accord ») ; sous 760 px de haut, repère de partie masqué et poignée plus fine ; lignes de 36 px sous 720 px. iPhone : quatre lignes au lieu de deux.
+- Glisser le nom de l'accord = accord suivant ou précédent ; si l'accord dépasse de l'écran (deux mesures), le nom est l'endroit d'où l'on fait défiler de côté.
+- « Renommer » se pose sur les onglets du panneau : `EB-16` est vert.
+
+**Tests** : `tests/e2e/sequenceur/telephone-doigt.spec.ts` (16 au téléphone, 1 à l'ordinateur) ; `notes`, `intensite`, `copier-coller`, `ouverture`, `vues`, `corrections-essai2` réécrits pour le nouveau geste. Bancs réécrits : `sequenceur_toucher` (20 / 0, il était rouge dans la ligne de base), `telephone_adaptations`, `telephone_sequenceur_mesures`, `sequenceur_telephone`, `sequenceur_poignees`, `sequenceur_selection`, `sequenceur_tactile_large`, `telephone_editeur_notes`, `editeur_notes_outils`, `intensite_reparee`, `_retrait_ancien`. Sabotages : 12, tous vus. L'un d'eux (la prise à côté de la note) restait invisible et a révélé un vrai défaut : Chrome « aimante » le doigt vers l'élément tactile voisin, et toucher une case vide à 8 px de la note choisie visait la note. `surAppui` relit maintenant ce qui est sous le doigt (`elementFromPoint`).
+**Au passage** : `sequenceur/formes` « Enregistrer la forme… » (Android), noté intermittent, était rouge 8 fois sur 8 avant comme après ce lot. La garde de 350 ms posée à l'ouverture de la feuille d'accord avalait tout clic hors de la feuille, menu « Tous les rythmes » compris : il en est exempté.
+**Limite** : WebKit (iPhone) ne fabrique pas de vrais évènements tactiles dans Playwright ; le partage défilement / geste y est vérifié par les évènements « pointeur » seulement, à confirmer sur un vrai iPhone.

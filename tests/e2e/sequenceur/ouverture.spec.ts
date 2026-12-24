@@ -3,7 +3,7 @@
 // de la feuille d'accord, ouverte par le panneau « Lecture » (bouton « … » de la barre de lecture).
 import { test, expect } from '../support/fixtures';
 import {
-  C_AM_F_G, RYTHMES, sequenceur, grille, bouton, rythme, boutonLibre, boutonIntensite, boutonCopier, boutonColler, boutonEffacer, vueAccord, vuePiano,
+  C_AM_F_G, RYTHMES, sequenceur, grille, bouton, rythme, boutonLibre, boutonCopier, boutonColler, boutonEffacer, vueAccord, vuePiano,
   ouvrirSequenceur, ouvrirSurAccord, choisirAccord, fenetre, nombreAllume,
 } from './aide-sequenceur';
 
@@ -109,7 +109,6 @@ test.describe('Ouvrir le séquenceur — téléphone @sequenceur @mobile', () =>
     await expect(f).toHaveAccessibleName('Accord C');
     await expect(f.getByRole('button', { name: 'Rythme', exact: true })).toHaveAttribute('aria-pressed', 'true');
     for (const [nom, id] of RYTHMES) { await expect(rythme(page, id)).toBeVisible(); await expect(rythme(page, id)).toContainText(nom); }
-    await expect(boutonIntensite(page)).toBeVisible();
     await expect(boutonCopier(page)).toBeVisible();
     await expect(boutonColler(page)).toBeDisabled();
     await expect(boutonEffacer(page)).toBeVisible();

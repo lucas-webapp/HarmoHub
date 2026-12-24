@@ -6,7 +6,7 @@
 // les poignées d'une note choisie étirent TOUTES les notes choisies ; chaque ligne survolée fait entendre sa note (Paramètres › Audio « Son au déplacement »).
 //
 // CE QUE LE BANC TIENT : chaque geste lu dans le MODÈLE (jamais dans les pixels seuls), une annulation par geste, le refus qui ne change rien, la copie et les cases d'arrivée,
-// le son au survol et son réglage, et que le téléphone n'a pas bougé (un toucher sur une note l'enlève encore).
+// le son au survol et son réglage, et qu'au téléphone un toucher choisit la note sans l'enlever (24/12 ; il l'effaçait).
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('séquenceur : sélection et déplacement des notes');
 const { estBruitReseau } = require('./_harness');
@@ -215,14 +215,14 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.close(); await ctx.close();
 
     // ======================================================================================================
-    console.log('\n=== G. Le téléphone n\'a pas bougé ===');
+    console.log('\n=== G. Au téléphone, un toucher choisit la note ===');
     ({ p, ctx } = await ouvrir(TEL));
     await p.tap('#bl-plus'); await p.waitForTimeout(400);
     await p.tap('#pl-notes'); await p.waitForTimeout(800);
     const avantTel = await p.evaluate(() => document.querySelectorAll('#sq-grille .sq-case.on').length);
     await p.tap('#sq-grille .sq-case.on'); await p.waitForTimeout(500);
     const apresTel = await p.evaluate(() => ({ n: document.querySelectorAll('#sq-grille .sq-case.on').length, sel: window.app.sequenceur.sel.length, marquees: document.querySelectorAll('#sq-grille .sq-sel').length, fantome: document.getElementById('sq-fantome').hidden }));
-    check(apresTel.n < avantTel && apresTel.sel === 0 && apresTel.marquees === 0 && apresTel.fantome, `au téléphone, un toucher sur une note l'enlève encore (${avantTel} → ${apresTel.n} croches), rien n'est sélectionné`);
+    check(apresTel.n === avantTel && apresTel.sel === 1 && apresTel.marquees > 0 && apresTel.fantome, `au téléphone, un toucher sur une note la choisit sans l'enlever (${avantTel} → ${apresTel.n} croches, ${apresTel.sel} note choisie)`);
     await p.close(); await ctx.close();
 
     check(erreurs.length === 0, `aucune erreur de page ni de console (${erreurs.slice(0, 3).join(' | ')})`);

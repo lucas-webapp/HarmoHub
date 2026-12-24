@@ -59,7 +59,7 @@ const montres = (p) => p.evaluate(() => ({
 }));
 // Les bords de chaque rangée d'outils : premier bouton, dernier bouton (rangées lues d'après leur ordonnée).
 const bords = (p) => p.evaluate(() => {
-    const ids = ['#sq-motif-main', '#sq-motif-plaque', '#sq-motif-monte', '#sq-motif-descend', '#sq-motif-pompe', '#sq-motif-ballade', '#sq-forme-enregistrer', '.sq-outils > .sq-seg', '.sq-outils > .sq-seg.sq-portee', '#sq-intensite', '#sq-dessin', '#sq-copier', '#sq-coller', '#sq-effacer'];
+    const ids = ['#sq-motif-main', '#sq-motif-plaque', '#sq-motif-monte', '#sq-motif-descend', '#sq-motif-pompe', '#sq-motif-ballade', '#sq-forme-enregistrer', '.sq-outils > .sq-seg', '.sq-outils > .sq-seg.sq-portee', '#sq-copier', '#sq-coller', '#sq-effacer'];
     const e = ids.map(s => { const el = document.querySelector('#pa-rythme ' + s); if (!el) return null; const r = el.getBoundingClientRect(); return { s, l: Math.round(r.left), r: Math.round(r.right), y: Math.round(r.top) }; }).filter(x => x && x.r > x.l);
     const rangees = {};
     e.forEach(x => { (rangees[x.y] = rangees[x.y] || []).push(x); });
@@ -138,8 +138,8 @@ const bords = (p) => p.evaluate(() => {
             ({ p, ctx } = await ouvrir(nav, tel(l), erreurs, l + ' outils : '));
             await ouvrirRythme(p);
             const r = await bords(p);
-            check(r.length >= 3 && r.every(x => Math.abs(x.gauche - 12) <= 1 && Math.abs(x.droite - (l - 12)) <= 1),
-                `à ${l} px, chaque rangée d'outils (trois, ou quatre quand les deux groupes segmentés ne tiennent plus côte à côte) va de 12 à ${l - 12} (${r.map(x => `${x.gauche}→${x.droite}`).join(' / ')})`);
+            check(r.length === 2 && r.every(x => Math.abs(x.gauche - 12) <= 1 && Math.abs(x.droite - (l - 12)) <= 1),
+                `à ${l} px, deux rangées d'outils seulement (trois avant le 24/12), chacune va de 12 à ${l - 12} (${r.map(x => `${x.gauche}→${x.droite}`).join(' / ')})`);
             await ctx.close();
         }
         ({ p, ctx } = await ouvrir(nav, tel(600), erreurs, 'tablette : '));

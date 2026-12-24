@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612240200">
+    <link rel="stylesheet" href="style.css?v=202612241500">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612240200">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612241500">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -1978,26 +1978,27 @@
                     <span class="sq-vue-ordi"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12"/><path d="M4 10h16"/><path d="M4 14h10"/><path d="M4 18h14"/></svg>Accord</span>
                 </button>
                 <button type="button" id="sq-vue-notes" aria-pressed="false" title="Piano : toutes les hauteurs de la partie, comme un piano-roll">
-                    <span class="sq-vue-tel">Toutes les notes</span>
+                    <span class="sq-vue-tel">Toutes</span>
                     <span class="sq-vue-ordi"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="6" height="16" rx="1"/><path d="M12 7h9"/><path d="M12 12h6"/><path d="M12 17h8"/></svg>Piano</span>
                 </button>
             </div>
             <!-- Masqué à l'ordinateur (L3, 14/11, « ces boutons compliquent un peu l'application ») : tout y agit sur l'accord choisi ; le téléphone le garde jusqu'à L7. -->
             <div class="sq-seg sq-portee" role="group" aria-label="Le motif s'applique à">
-                <button type="button" id="sq-portee-partie" aria-pressed="true">Toute la partie</button>
-                <button type="button" id="sq-portee-accord" aria-pressed="false">Cet accord</button>
+                <button type="button" id="sq-portee-partie" aria-pressed="true" aria-label="Toute la partie" title="Un rythme s'applique à toute la partie">Partie</button>
+                <button type="button" id="sq-portee-accord" aria-pressed="false" aria-label="Cet accord" title="Un rythme s'applique à cet accord seul">Accord</button>
             </div>
-            <!-- Niveau des notes choisies (23/12, « comment gérer l'intensité des notes déjà en place ? ») : doux (p), normal (mf), fort (f). Ordinateur : toujours là, grisé sans note choisie. Le bouton « mf » qui suit est un mode, au téléphone seulement (EF-08). -->
+            <!-- Niveau des notes choisies (23/12, « comment gérer l'intensité des notes déjà en place ? ») : doux (p), normal (mf), fort (f). Ordinateur : toujours là, grisé sans note choisie. Au téléphone, il n'apparaît qu'avec une note choisie (24/12). -->
             <div id="sq-niveaux" class="sq-seg sq-niveaux" role="group" aria-label="Intensité des notes choisies" hidden>
                 <button type="button" id="sq-niveau-doux" data-niveau="doux" aria-pressed="false" aria-label="Doux" title="Doux : les notes choisies sonnent plus bas"><i>p</i></button>
                 <button type="button" id="sq-niveau-normal" data-niveau="normal" aria-pressed="false" aria-label="Normal" title="Normal : les notes choisies suivent l'intensité de l'accord"><i>mf</i></button>
                 <button type="button" id="sq-niveau-fort" data-niveau="fort" aria-pressed="false" aria-label="Fort" title="Fort : les notes choisies sonnent plus haut"><i>f</i></button>
             </div>
-            <!-- Logo du mode studio, repris tel quel (ICONS.studio de script.js). -->
-            <button type="button" id="sq-intensite" class="icon-btn" aria-pressed="false" aria-label="Intensité">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21v-6"/><path d="M5 11V3"/><circle cx="5" cy="13" r="2" fill="currentColor" stroke="none"/><path d="M12 21v-2"/><path d="M12 15V3"/><circle cx="12" cy="17" r="2" fill="currentColor" stroke="none"/><path d="M19 21v-10"/><path d="M19 7V3"/><circle cx="19" cy="9" r="2" fill="currentColor" stroke="none"/></svg>
-            </button>
-            <!-- Mode « Dessiner » (au doigt seulement, voir style.css) : le doigt peint d'un trait une note tenue au lieu de faire défiler. Logo du crayon de l'appli (ICONS.pencil de script.js), repris tel quel. -->
+            <!-- LA NOTE CHOISIE AU TÉLÉPHONE (24/12) : avec p · mf · f, ces deux boutons prennent la place de la portée et de Copier · Coller · Vider tant qu'une note est choisie. Logo de la corbeille repris tel quel. -->
+            <div id="sq-note-outils" class="sq-note-outils" role="group" aria-label="Note choisie" hidden>
+                <button type="button" id="sq-note-effacer" class="icon-btn" title="Effacer la note choisie"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg><span class="sq-mot">Effacer</span></button>
+                <button type="button" id="sq-note-fini" class="icon-btn" aria-label="Ne plus choisir la note" title="Ne plus choisir la note"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <!-- Mode « Dessiner » (écran tactile LARGE seulement depuis le 24/12, voir style.css) : la grille ne défile plus sous le doigt. Logo du crayon de l'appli (ICONS.pencil de script.js), repris tel quel. -->
             <button type="button" id="sq-dessin" class="icon-btn" aria-pressed="false" aria-label="Dessiner">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
             </button>
@@ -2051,6 +2052,8 @@
         </div>
         <!-- Où l'on est dans le morceau (23/12) : la partie montrée et sa ligne. Sous 1500 px le nom de la barre d'outils est masqué faute de place ; ce bandeau le dit à tous les écrans larges. -->
         <div id="sq-partie" class="sq-partie" aria-live="polite" hidden><span class="sq-partie-trait" aria-hidden="true"></span><b class="sq-partie-nom"></b><span class="sq-partie-n"></span></div>
+        <!-- Ce que fait le doigt, en une ligne, au téléphone (24/12, « les consignes pour créer ou modifier des barres ne sont pas claires ») ; le texte suit l'état, voir majConsigne. -->
+        <p id="sq-consigne" class="sq-consigne" hidden></p>
         <div id="sq-grille" class="sq-grille" role="grid" aria-label="Notes de la partie, une ligne par voix"></div>
         <!-- Tête de lecture de l'ordinateur : une fine barre verte qui glisse en continu (sequenceur.js, tete / animerTete). Au téléphone la case reste entourée. -->
         <div id="sq-tete" class="sq-tete" aria-hidden="true" hidden></div>
@@ -2333,19 +2336,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612240200"></script>
+    <script src="synchro-cloud.js?v=202612241500"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612240200"></script>
-    <script src="sequenceur.js?v=202612240200"></script>
+    <script src="synchro-doigtes.js?v=202612241500"></script>
+    <script src="sequenceur.js?v=202612241500"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612240200"></script>
+    <script src="script.js?v=202612241500"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612240200"></script>
+    <script src="synchro-harmohub.js?v=202612241500"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

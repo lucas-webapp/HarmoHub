@@ -22,10 +22,11 @@ export const RYTHMES: [string, string][] = [['Plaqué', 'plaque'], ['Arpège ↑
 export const bouton = (page: Page, nom: string): Locator => sequenceur(page).getByRole('button', { name: nom, exact: true });
 export const rythme = (page: Page, id: string): Locator => page.locator(`#sq-motif-${id}`);
 export const boutonLibre = (page: Page): Locator => page.locator('#sq-motif-main');   // le « + » : rythme libre
-// L'intensité : un MODE au téléphone (bouton « Intensité ») ; à l'ordinateur, on choisit une note puis p · mf · f (depuis le 23/12, EF-08).
-export const boutonIntensite = (page: Page): Locator => page.locator('#sq-intensite');
+// L'intensité : on choisit une note, puis p · mf · f (ordinateur depuis le 23/12, EF-08 ; téléphone depuis le 24/12).
 export const boutonNiveau = (page: Page, n: 'doux' | 'normal' | 'fort'): Locator => page.locator(`#sq-niveau-${n}`);
-export async function regler(page: Page, note: Locator, n: 'doux' | 'normal' | 'fort') { await note.click(); await boutonNiveau(page, n).click(); }
+export async function regler(page: Page, note: Locator, n: 'doux' | 'normal' | 'fort') { await toucher(page, note); await toucher(page, boutonNiveau(page, n)); }
+// Au téléphone, les outils de la note choisie remplacent Copier · Coller · Vider : la croix les referme.
+export async function finirNote(page: Page) { if (await page.locator('#sq-note-outils').isVisible()) await page.locator('#sq-note-fini').tap(); }
 export const boutonCopier = (page: Page): Locator => page.locator('#sq-copier');
 export const boutonColler = (page: Page): Locator => page.locator('#sq-coller');
 export const boutonEffacer = (page: Page): Locator => page.locator('#sq-effacer');

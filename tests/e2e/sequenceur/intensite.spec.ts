@@ -4,7 +4,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  C_AM_F_G, cellule, notesAllumees, nombreAllume, ouvrirSurAccord, boutonEffacer, boutonIntensite, boutonNiveau, regler, etirerVers, poigneeDroite, attendreNiveau, motifStocke,
+  C_AM_F_G, cellule, notesAllumees, nombreAllume, ouvrirSurAccord, boutonEffacer, boutonNiveau, regler, etirerVers, poigneeDroite, attendreNiveau, motifStocke,
   toucher, estMobile, sequenceur,
 } from './aide-sequenceur';
 import { repondreAuxConfirmations } from '../grille/aide-grille';
@@ -15,17 +15,13 @@ async function accordVide(page: Page, n = 1) {
   await (estMobile(page) ? boutonEffacer(page).tap() : boutonEffacer(page).click());
   await expect.poll(() => nombreAllume(page, n)).toBe(0);
 }
-const allumerIntensite = async (page: Page) => {
-  await boutonIntensite(page).tap();
-  await expect(boutonIntensite(page)).toHaveAttribute('aria-pressed', 'true');
-};
 
 test.describe('Intensité — ordinateur @sequenceur @ordinateur', () => {
   test('p · mf · f est toujours dans la barre, à la même place, grisé sans note choisie ; plus de mode à allumer @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await accordVide(page);
     await expect(page.locator('#sq-niveaux')).toBeVisible();
-    await expect(boutonIntensite(page)).toBeHidden();
+    await expect(page.locator('#sq-intensite')).toHaveCount(0);
     for (const n of ['doux', 'normal', 'fort'] as const) await expect(boutonNiveau(page, n)).toBeDisabled();
     const avant = (await boutonNiveau(page, 'fort').boundingBox())!;
     await cellule(page, 1, 1, 3).click();   // pose la note
@@ -110,27 +106,28 @@ test.describe('Intensité — ordinateur @sequenceur @ordinateur', () => {
   });
 });
 
+// Revu le 24/12 : plus de mode « Intensité » au téléphone non plus, on choisit la note puis p · mf · f.
 test.describe('Intensité — téléphone @sequenceur @mobile', () => {
-  test('le cycle fort → doux → normal boucle, sans jamais enlever la note @critique', async ({ ouvrirAppli }) => {
+  test('p, mf et f règlent la note choisie, dans tous les sens, sans jamais l\'enlever @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await accordVide(page);
     await toucher(page, cellule(page, 1, 1, 3));
     await attendreNiveau(cellule(page, 1, 1, 3), 'normal');
-    await allumerIntensite(page);
     for (const attendu of ['fort', 'doux', 'normal', 'fort', 'doux'] as const) {
-      await toucher(page, cellule(page, 1, 1, 3));
+      await boutonNiveau(page, attendu).tap();
       await attendreNiveau(cellule(page, 1, 1, 3), attendu);
     }
     expect(await nombreAllume(page, 1)).toBe(1);
   });
 
-  test('éteinte, un toucher sur une note l\'enlève au lieu de changer sa force', async ({ ouvrirAppli }) => {
+  test('toucher une note forte la choisit sans changer sa force ni l\'enlever', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await accordVide(page);
     await toucher(page, cellule(page, 1, 1, 3));
-    await attendreNiveau(cellule(page, 1, 1, 3), 'normal');
-    await expect(boutonIntensite(page)).toHaveAttribute('aria-pressed', 'false');
+    await boutonNiveau(page, 'fort').tap();
+    await page.locator('#sq-note-fini').tap();
     await toucher(page, cellule(page, 1, 1, 3));
-    await attendreNiveau(cellule(page, 1, 1, 3), 'vide');
+    await expect(boutonNiveau(page, 'fort')).toHaveAttribute('aria-pressed', 'true');
+    await attendreNiveau(cellule(page, 1, 1, 3), 'fort');
   });
 });

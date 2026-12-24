@@ -253,6 +253,9 @@ test.describe('Corrections du 2e essai neutre — téléphone @sequenceur @mobil
     for (const k of [1, 2, 3, 4, 5]) await celluleNote(page, 1, 'G3', k).tap();
     await expect(bandeau(page)).toBeVisible({ timeout: 5000 });
     await expect(texte(page)).toContainText('Am7');
+    // Il ne recouvre plus la grille (24/12 : il interceptait le toucher de la note suivante), ni la barre d'outils.
+    const h = (await bandeau(page).boundingBox())!, o = (await page.locator('.sq-outils').boundingBox())!;
+    expect(h.y + h.height).toBeLessThanOrEqual(o.y + 1);
     const poignee = (await grille(page).locator('.sq-bord').first().boundingBox())!;
     expect(poignee.width).toBeGreaterThanOrEqual(12);
   });

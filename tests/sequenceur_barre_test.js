@@ -92,7 +92,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const vues = await p.evaluate(() => ['sq-vue-voix', 'sq-vue-notes'].map(id => { const b = document.getElementById(id), o = b.querySelector('.sq-vue-ordi'); return { texte: o.textContent.trim(), svg: !!o.querySelector('svg'), tel: getComputedStyle(b.querySelector('.sq-vue-tel')).display }; }));
     check(vues[0].texte === 'Accord' && vues[1].texte === 'Piano' && vues.every(v => v.svg && v.tel === 'none'), `les vues s'appellent « Accord » et « Piano », avec un logo (${vues.map(v => v.texte).join(' | ')})`);
     check(await p.evaluate(() => getComputedStyle(document.querySelector('.sq-portee')).display) === 'none', 'plus de choix « Toute la partie | Cet accord » à l\'ordinateur');
-    check(await visible(p, '#sq-niveaux') && !await visible(p, '#sq-intensite') && await p.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].map(b => b.textContent.trim()).join()) === 'p,mf,f', 'l\'intensité : p · mf · f, toujours là, sans mode à allumer (réécrit le 23/12, EF-08)');
+    check(await visible(p, '#sq-niveaux') && await p.getByRole('button', { name: /^Intensité/ }).count() === 0 && await p.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].map(b => b.textContent.trim()).join()) === 'p,mf,f', 'l\'intensité : p · mf · f, toujours là, sans mode à allumer (réécrit le 23/12, EF-08)');
     // Un rythme n'agit que sur l'accord choisi.
     await cliquer(p, '#sq-motif-pompe');
     const m2 = await motifs(p);

@@ -244,7 +244,8 @@ test.describe('Notes — ordinateur @sequenceur @ordinateur', () => {
 });
 
 test.describe('Notes — téléphone @sequenceur @mobile', () => {
-  test('un toucher pose une croche sur une case vide, un second toucher l\'enlève @critique', async ({ ouvrirAppli, garde }) => {
+  // Revu le 24/12 : un toucher sur une note la CHOISIT (il l'effaçait, même une note tenue de quatre temps) ; « Effacer » l'enlève.
+  test('un toucher pose une croche sur une case vide, « Effacer » l\'enlève @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await accordVide(page);
     const c = cellule(page, 1, 1, 3);
@@ -253,33 +254,23 @@ test.describe('Notes — téléphone @sequenceur @mobile', () => {
     expect(await notesAllumees(page, 1)).toEqual(['1.3:normal']);
     await expect(noteDe(c)).toHaveText('C4');
     await expect.poll(async () => (await motifStocke(page, 0, 1)).arpPattern?.split(';').slice(6, 8)).toEqual(['1', '1t']);
-    await toucher(page, c);
+    await page.locator('#sq-note-effacer').tap();
     await attendreNiveau(c, 'vide');
     expect(await nombreAllume(page, 1)).toBe(0);
     expect(garde.bloquees).toEqual([]);
   });
 
-  test('toucher une note d\'un rythme prédéfini l\'enlève et le rythme passe en « rythme libre »', async ({ ouvrirAppli }) => {
+  test('effacer une note d\'un rythme prédéfini le passe en « rythme libre »', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await page.locator('#sq-portee-accord').tap();
     await rythme(page, 'pompe').tap();
     await expect.poll(() => nombreAllume(page, 1)).toBe(8);
     await toucher(page, cellule(page, 1, 1, 2));   // la note de l'accord, croche 3 (une croche)
+    expect(await nombreAllume(page, 1)).toBe(8);
+    await page.locator('#sq-note-effacer').tap();
     await expect.poll(() => nombreAllume(page, 1)).toBe(7);
     await expect(rythme(page, 'pompe')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#sq-motif-main')).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  test('« Dessiner » s\'allume et s\'éteint ; allumé, la grille ne défile plus', async ({ ouvrirAppli }) => {
-    const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await ouvrirSurAccord(page, 1);
-    const dessin = page.locator('#sq-dessin');
-    await expect(dessin).toHaveAttribute('aria-pressed', 'false');
-    await dessin.tap();
-    await expect(dessin).toHaveAttribute('aria-pressed', 'true');
-    await expect(dessin).toHaveAttribute('title', /Dessiner allumé/);
-    await dessin.tap();
-    await expect(dessin).toHaveAttribute('aria-pressed', 'false');
   });
 });

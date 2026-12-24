@@ -128,7 +128,7 @@ test.describe('Vues — téléphone @sequenceur @mobile', () => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
     await expect(vueAccord(page).locator('.sq-vue-tel')).toHaveText('Voix');   // le bouton garde aussi le libellé de l'ordinateur, masqué
-    await expect(vuePiano(page).locator('.sq-vue-tel')).toHaveText('Toutes les notes');
+    await expect(vuePiano(page).locator('.sq-vue-tel')).toHaveText('Toutes');
     await expect(vueAccord(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(etiquettes(page)).toHaveText(['E4', 'C4', 'A3']);
     await vuePiano(page).tap();

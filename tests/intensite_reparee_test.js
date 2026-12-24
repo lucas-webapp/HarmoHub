@@ -153,7 +153,7 @@ const clicDroitSurCase = async (page, i) => {
     // Réécrit le 23/12 (EF-08) : plus de mode à allumer à l'ordinateur, le groupe p · mf · f est toujours là et ne s'active qu'avec une note choisie.
     check(await page.evaluate(() => !!document.querySelector('#sequenceur .sq-outils #sq-niveaux') && !document.querySelector('#toggle-studio-mode')),
         'p · mf · f est dans la barre d\'outils du séquenceur, l\'ancien mode studio n\'est plus là');
-    check(await page.isVisible('#sq-niveaux') && !await page.isVisible('#sq-intensite'), 'il est visible d\'emblée, sans bouton à allumer');
+    check(await page.isVisible('#sq-niveaux') && await page.getByRole('button', { name: /^Intensité/ }).count() === 0, 'il est visible d\'emblée, sans bouton à allumer');
     check(await page.evaluate(() => [...document.querySelectorAll('#sq-niveaux button')].every(b => b.disabled)), 'grisé tant qu\'aucune note n\'est choisie');
     const fort = await R.intensite(page, 0);
     check(fort.ok, `une note choisie puis « f » : elle passe en « fort » (${fort.detail})`);

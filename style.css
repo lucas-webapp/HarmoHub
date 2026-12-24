@@ -7793,8 +7793,7 @@ body.entetes-gauche #progression-sections .prog-section-menu { margin-left: 0; }
     .pa-rythme .sq-outils > .sq-motifs { order: 0; flex: 0 0 100%; }
     .pa-rythme .sq-outils > .sq-seg { order: 1; flex: 1 1 auto; }
     .pa-rythme .sq-outils > .sq-seg > button { flex: 1 1 auto; justify-content: center; }
-    .pa-rythme .sq-outils > #sq-intensite, .pa-rythme .sq-outils > #sq-dessin, .pa-rythme .sq-outils > .sq-rythme { order: 3; }
-    .pa-rythme .sq-outils > #sq-intensite, .pa-rythme .sq-outils > #sq-dessin { flex: 1 1 0; min-width: 0; width: auto; }
+    .pa-rythme .sq-outils > .sq-rythme { order: 3; }
     .pa-rythme .sq-outils > .sq-rythme { flex: 3 1 0; min-width: 0; display: flex; gap: 6px; }
     .pa-rythme .sq-outils > .sq-rythme > .icon-btn { flex: 1 1 0; min-width: 0; width: auto; }
     .pa-rythme .sequenceur.sans-noms-rythmes .sq-motifs { width: 100%; flex-wrap: nowrap; overflow-x: visible; justify-content: space-between; }
@@ -8240,8 +8239,79 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     body #sq-grille .sq-case.sq-apercu.sq-apercu-g::after { left: 1px; border-left-width: 1px; border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
     body #sq-grille .sq-case.sq-apercu.sq-apercu-d::after { right: 1px; border-right-width: 1px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
 }
-/* L'intensité n'est plus un mode à l'ordinateur (EF-08) : p · mf · f, toujours à la même place, remplace le bouton « mf » (gardé au téléphone). */
 @media (min-width: 900px) {
-    .sq-outils > #sq-intensite { display: none; }
     .vues-courtes .sq-vue-ordi { font-size: 0; gap: 0; }   /* les mots restent dans le nom lu par un lecteur d'écran et dans l'infobulle */
+}
+
+/* ======================================================================================================
+   LE SÉQUENCEUR AU DOIGT, TÉLÉPHONE (24/12). L'utilisateur : « la vue saute, les consignes pour créer ou modifier des barres ne sont pas claires, je fais beaucoup d'erreurs entre le scroll
+   et la mise en place d'une barre ». De haut en bas le doigt défile, de côté il agit sur les notes, sans mode à allumer (sequenceur.js, surAppui) : `pan-y` sur les cases ET leurs poignées
+   (une poignée en `none` empêchait de défiler quand le doigt tombait dessus). La note choisie retient le doigt dans tous les sens, pour pouvoir changer de ligne. En FIN de feuille (cascade).
+   ====================================================================================================== */
+#sq-consigne[hidden], #sq-note-outils[hidden] { display: none; }
+.sq-mot { display: none; }
+@media (min-width: 900px) { #sq-consigne, #sq-note-outils { display: none; } }
+@media (max-width: 899px) {
+    #sq-dessin { display: none; }
+    #pa-rythme #sq-grille .sq-case, #pa-rythme #sq-grille .sq-case .sq-note, #pa-rythme #sq-grille .sq-bord { touch-action: pan-y; }
+    #pa-rythme #sq-grille .sq-case.sq-sel, #pa-rythme #sq-grille .sq-case.sq-sel .sq-note, #pa-rythme #sq-grille .sq-case.sq-sel .sq-bord { touch-action: none; }
+    #pa-rythme #sq-grille .sq-nom { touch-action: none; }
+    /* Un accord plus large que l'écran : la ligne des noms grandit et fait défiler la grille de côté. */
+    #pa-rythme #sq-grille.sq-large .sq-nom { touch-action: pan-x; height: 34px; padding-top: 6px; background: #20242b; }
+    #pa-rythme #sq-grille.sq-large :is(.sq-temps, .sq-boucle) { top: 37px; }
+
+    /* La consigne : une ligne, toujours à la même place. */
+    #pa-rythme .sq-consigne { margin: 0 0 6px; height: 16px; line-height: 16px; font-size: 12px; color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pa-rythme .sq-consigne.en-geste { color: #f0f2f5; font-weight: 700; }
+    #pa-rythme .sq-consigne.refus { color: #ff9c9c; }
+
+    /* DEUX RANGÉES D'OUTILS au lieu de trois (24/12) : sur un iPhone, la barre de Safari ne laissait que deux lignes de notes à l'écran. Les rythmes, puis tout le reste ; une note choisie
+       remplace la portée et Copier · Coller · Vider par ses propres outils, à la même place et à la même hauteur. */
+    #pa-rythme .sq-outils > .sq-seg:not(.sq-motifs), #pa-rythme .sq-outils > .sq-rythme { order: 3; margin-bottom: 0; }
+    #pa-rythme .sq-outils > .sq-rythme { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+    #pa-rythme .sq-outils > .sq-rythme > .icon-btn { flex: none; width: 44px; min-width: 0; }
+    #pa-rythme .sq-outils > .sq-seg button { padding: 0 5px; }
+    #pa-rythme .sq-outils .sq-mot { display: inline; white-space: nowrap; font-size: 13px; font-weight: 600; }
+    #pa-rythme .note-choisie .sq-outils > :is(.sq-rythme, .sq-portee), #pa-rythme .sq-outils > .sq-niveaux[hidden] { display: none; }
+    #pa-rythme .sq-outils > .sq-niveaux { flex: 0 0 auto; }
+    #pa-rythme .note-choisie .sq-outils > .sq-seg { flex: 0 0 auto; }
+    #pa-rythme .sq-outils > .sq-niveaux button { width: 36px; padding: 0; }
+    #pa-rythme .sq-outils > .sq-niveaux button i { font: italic 800 15px Georgia, 'Times New Roman', serif; }
+    #pa-rythme .sq-outils > .sq-note-outils:not([hidden]) { order: 3; flex: 1 1 0; min-width: 0; display: flex; gap: 6px; }
+    #pa-rythme .sq-note-outils > #sq-note-effacer { flex: 1 1 0; width: auto; min-width: 0; max-width: 200px; gap: 6px; padding: 0 6px; }
+    #pa-rythme .sq-note-outils > #sq-note-fini { flex: none; width: 44px; }
+    #pa-rythme .sq-note { padding-left: 9px; }   /* le nom de la note passait sous sa poignée */
+
+    /* La note choisie, la place d'arrivée et la copie qui suit le doigt : comme à l'ordinateur. */
+    #sq-grille .sq-case.sq-sel { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee; filter: brightness(1.2); z-index: 3; }
+    #sq-grille .sq-case.sq-sel.sq-sel-g { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset 2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-sel.sq-sel-d { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset -2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-sel.sq-sel-g.sq-sel-d { box-shadow: inset 0 0 0 2px #e6e9ee; }
+    #sq-grille .sq-case.sq-sel .sq-bord::after { background: #fff; width: 4px; }
+    #sq-grille .sq-case.sq-cible { background-color: rgba(230, 233, 238, 0.16); box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-g { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset 2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-d { box-shadow: inset 0 2px 0 #e6e9ee, inset 0 -2px 0 #e6e9ee, inset -2px 0 0 #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-cible-g.sq-cible-d { box-shadow: inset 0 0 0 2px #e6e9ee; }
+    #sq-grille .sq-case.sq-cible.sq-refus { background-color: rgba(224, 86, 86, 0.38); box-shadow: inset 0 0 0 2px rgba(224, 86, 86, 0.9); }
+    #sq-grille .sq-case.sq-fantome { opacity: 0.3; }
+    .sq-fantome-copie { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; opacity: 0.85; }
+    .sq-fantome-copie[hidden] { display: none; }
+    .sq-fantome-note { position: absolute; border-radius: 5px; box-shadow: 0 0 0 1px #e6e9ee, 0 6px 16px rgba(0, 0, 0, 0.45); }
+}
+@media (max-width: 379px) {
+    #pa-rythme .sq-consigne { font-size: 11px; }
+    #pa-rythme .sq-outils > .sq-seg button { padding: 0 5px; font-size: 11.5px; }
+    #pa-rythme .sq-outils > .sq-rythme { gap: 4px; }
+    #pa-rythme .sq-outils > .sq-rythme > .icon-btn { width: 32px; }
+    #pa-rythme .sq-outils > .sq-niveaux button { width: 30px; }
+}
+@media (max-width: 349px) {
+    #pa-rythme .sq-outils > .sq-seg:not(.sq-niveaux) button { padding: 0 2px; font-size: 11px; }
+    #pa-rythme .sq-outils > .sq-rythme > .icon-btn { width: 30px; }
+    #pa-rythme #sq-note-effacer .icon { display: none; }
+}
+/* Écran court (un iPhone avec les barres de Safari : 659 px) : le haut du panneau se resserre dans l'onglet Rythme, pour voir les quatre notes d'un accord de septième. */
+@media (max-width: 899px) and (max-height: 760px) {
+    .panneau-accord.pa-onglet-rythme .bulle-repere { display: none; }
+    .panneau-accord.pa-onglet-rythme .pa-poignee { height: 18px; }
 }

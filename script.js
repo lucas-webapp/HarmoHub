@@ -10255,7 +10255,7 @@ class HarmoHubApp {
         // (assurerCaseVisiblePanneau), et le point touché devient un autre élément — au lot 10e, la barre-résumé collante, dont une case de réglage
         // s'ouvrait toute seule (telephone_panneau_accord). Un clic moins de 350ms après l'ouverture, hors du panneau, n'est pas un geste : il est avalé.
         document.addEventListener('click', (e) => {
-            if (this._paOuvertA && performance.now() - this._paOuvertA < 350 && !e.target.closest('#panneau-accord')) { e.stopPropagation(); e.preventDefault(); }
+            if (this._paOuvertA && performance.now() - this._paOuvertA < 350 && !e.target.closest('#panneau-accord, #sq-biblio')) /* le menu des rythmes appartient à la feuille */ { e.stopPropagation(); e.preventDefault(); }
         }, true);
         // LE SECOND TOUCHER D'UN DOUBLE TOUCHER. Le premier ouvre le panneau et fait défiler la page pour garder la case visible : le second tombe
         // alors sur le panneau, pas sur la case. Le doigt, lui, n'a pas bougé : un appui dans le panneau dans le temps du double toucher (420ms,

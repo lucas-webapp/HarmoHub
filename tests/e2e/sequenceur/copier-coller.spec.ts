@@ -3,7 +3,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  C_AM_F_G, rythme, boutonCopier, boutonColler, boutonEffacer, boutonIntensite, regler, cellule, notesAllumees, nombreAllume, ouvrirSurAccord, choisirAccord,
+  C_AM_F_G, rythme, boutonCopier, boutonColler, boutonEffacer, finirNote, regler, cellule, notesAllumees, nombreAllume, ouvrirSurAccord, choisirAccord,
   attendreNiveau, motifStocke, estMobile, toucher,
 } from './aide-sequenceur';
 
@@ -62,12 +62,8 @@ for (const [etiquette, tag] of [['ordinateur', '@ordinateur'], ['téléphone', '
       await toucher(page, cellule(page, 1, 0, 1));
       await toucher(page, cellule(page, 1, 2, 5));
       await expect.poll(() => nombreAllume(page, 1)).toBe(2);
-      if (estMobile(page)) {
-        await appuyer(page, boutonIntensite(page));
-        await toucher(page, cellule(page, 1, 0, 1));   // fort
-        await toucher(page, cellule(page, 1, 2, 5));
-        await toucher(page, cellule(page, 1, 2, 5));   // doux
-      } else { await regler(page, cellule(page, 1, 0, 1), 'fort'); await regler(page, cellule(page, 1, 2, 5), 'doux'); }
+      await regler(page, cellule(page, 1, 0, 1), 'fort'); await regler(page, cellule(page, 1, 2, 5), 'doux');
+      await finirNote(page);
       await expect.poll(() => notesAllumees(page, 1)).toEqual(['0.1:fort', '2.5:doux']);
       await appuyer(page, boutonCopier(page));
       await choisirAccord(page, estMobile(page) ? 1 : 2);

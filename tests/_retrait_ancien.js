@@ -275,7 +275,7 @@ async function ouvrirRythmeTel(p) {
     return { ok: r.rythme && r.parent === 'pa-rythme' && r.cases > 0, detail: `onglet Rythme ${r.rythme}, séquenceur dans ${r.parent}, ${r.cases} cases` };
 }
 
-// Au téléphone, toucher une case de l'onglet Rythme pose une croche, la retoucher l'enlève (remplace le crayon et la gomme de la feuille « Séq. »).
+// Au téléphone, toucher une case de l'onglet Rythme pose une croche, la retoucher la choisit, « Effacer » l'enlève (24/12 ; remplace le crayon et la gomme de la feuille « Séq. »).
 async function poserCrocheTel(p) {
     const c = await p.evaluate(() => window.app._bulle.index);
     await toucher(p, '#sq-effacer'); await p.waitForTimeout(300);
@@ -284,9 +284,11 @@ async function poserCrocheTel(p) {
     await toucher(p, sel); await p.waitForTimeout(300);
     const e1 = await lire(p, c);
     await toucher(p, sel); await p.waitForTimeout(300);
+    const gardee = (await lire(p, c)).pos[e1.pos.length - 1];
+    await toucher(p, '#sq-note-effacer'); await p.waitForTimeout(300);
     const e2 = await lire(p, c);
-    const ok = e0.pos.every(x => x === '') && e1.pos[e1.pos.length - 1] === '2' && e2.pos.every(x => x === '');
-    return { ok, detail: `vide → aiguë « ${e1.pos[e1.pos.length - 1]} » → retouchée « ${e2.pos.join('|')} »` };
+    const ok = e0.pos.every(x => x === '') && e1.pos[e1.pos.length - 1] === '2' && gardee === '2' && e2.pos.every(x => x === '');
+    return { ok, detail: `vide → aiguë « ${e1.pos[e1.pos.length - 1]} » → retouchée « ${gardee} » → effacée « ${e2.pos.join('|')} »` };
 }
 
 // Au téléphone, onglet Rythme ouvert : « Lecture » de la barre de lecture joue, la croche qui sonne s'allume dans le séquenceur du panneau, « Stop » l'éteint
@@ -299,16 +301,16 @@ async function teteLectureTel(p) {
     return { ok: vu && r.eteint && r.rythme, detail: `tête vue ${vu}, éteinte au Stop ${r.eteint}, panneau toujours sur Rythme ${r.rythme}` };
 }
 
-// Au téléphone, onglet Rythme ouvert : Intensité allumée, toucher une note qui joue la passe en « fort » (remplace la bande d'intensité de la feuille).
+// Au téléphone, onglet Rythme ouvert : toucher une note qui joue puis « f » la passe en « fort » (remplace la bande d'intensité de la feuille).
 async function intensiteTel(p) {
     const c = await p.evaluate(() => window.app._bulle.index);
     const e0 = await lire(p, c);
     const v = e0.positions[0], k0 = e0.pos[0] ? +e0.pos[0].split(',')[0] : null;
     if (k0 == null) return { ok: false, detail: 'la basse ne joue pas : rien à régler' };
-    await toucher(p, '#sq-intensite'); await p.waitForTimeout(300);
     await toucher(p, `#sq-grille .sq-case[data-c="${c}"][data-v="${v}"][data-k="${k0}"]`); await p.waitForTimeout(300);
+    await toucher(p, '#sq-niveau-fort'); await p.waitForTimeout(300);
     const e1 = await lire(p, c);
-    await toucher(p, '#sq-intensite'); await p.waitForTimeout(300);
+    await toucher(p, '#sq-note-fini'); await p.waitForTimeout(300);
     return { ok: / ?\d+:\d+=fort/.test(' ' + e1.niveaux), detail: `niveaux « ${e1.niveaux} »` };
 }
 
@@ -319,10 +321,10 @@ async function fermerRythmeTel(p) {
     return { ok: r.ferme && r.place && r.cache, detail: `panneau fermé ${r.ferme}, séquenceur à sa place ${r.place}, caché ${r.cache}` };
 }
 
-// Au téléphone, onglet Rythme ouvert : les outils du séquenceur (Intensité, copier, coller, effacer) en icônes de 44 px sans mot (remplace la barre d'outils
+// Au téléphone, onglet Rythme ouvert : les outils du séquenceur (copier, coller, effacer) en icônes de 44 px sans mot (remplace la barre d'outils
 // de la feuille « Séq. » : sélection, crayon, gomme, corbeille).
 async function outilsTel(p) {
-    const r = await p.evaluate(() => ['sq-intensite', 'sq-copier', 'sq-coller', 'sq-effacer'].map(id => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return { id, h: Math.round(q.height), w: Math.round(q.width), mot: b.innerText.trim() }; }));
+    const r = await p.evaluate(() => ['sq-copier', 'sq-coller', 'sq-effacer'].map(id => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return { id, h: Math.round(q.height), w: Math.round(q.width), mot: b.innerText.trim() }; }));
     return { ok: r.every(b => b.h === 44 && b.w === 44 && b.mot === ''), detail: r.map(b => `${b.id} ${b.w}×${b.h}${b.mot ? ' « ' + b.mot + ' »' : ''}`).join(', ') };
 }
 
@@ -341,6 +343,7 @@ async function peindreTel(p) {
     await p.mouse.up(); await p.waitForTimeout(400);
     const e1 = await lire(p, c);
     const u1 = await p.evaluate(() => window.app.undoStack.length);
+    await toucher(p, '#sq-note-fini'); await p.waitForTimeout(300);   // la note tracée reste choisie (24/12) : × rend les outils de l'accord
     return { ok: e1.pos[e1.pos.length - 1] === '1,2,3,4,5' && u1 === u0 + 1, detail: `aiguë « ${e1.pos[e1.pos.length - 1]} », ${u1 - u0} annulation(s)` };
 }
 
@@ -348,7 +351,7 @@ async function peindreTel(p) {
 // à pincer ni à faire défiler de côté (remplace les zooms, le pincement, les défilements et la loupe de la feuille « Séq. »).
 async function tientTel(p) {
     // 13/11, PLEIN ÉCRAN : « Toute la partie » montre tous les accords et la grille défile de côté ; ce qui doit tenir, c'est l'accord DU PANNEAU : huit croches par ligne, une ligne
-    // par voix, des lignes de 40 px, dans la largeur de la grille (elle l'a fait défiler jusqu'à lui). Les autres accords sont à un glissé de côté.
+    // par voix, des lignes de 40 px (36 sur un écran court), dans la largeur de la grille (elle l'a fait défiler jusqu'à lui). Les autres accords sont à un glissé de côté.
     const r = await p.evaluate(() => {
         const g = document.getElementById('sq-grille'), idx = window.app._bulle.index;
         const cs = [...g.querySelectorAll(`.sq-case[data-r][data-c="${idx}"]`)];
@@ -357,7 +360,7 @@ async function tientTel(p) {
         return { n: cs.length, lignes: new Set(cs.map(x => x.dataset.r)).size, voix: SequenceurHarmo.voixDe(d).positions.length, h: Math.round(cs[0].getBoundingClientRect().height),
             gauche: Math.round(Math.min(...cs.map(x => x.getBoundingClientRect().left)) - gr.left), droite: Math.round(Math.max(...cs.map(x => x.getBoundingClientRect().right)) - gr.right), larg: window.innerWidth };
     });
-    return { ok: r.lignes === r.voix && r.n === r.lignes * 8 && r.h === 40 && r.gauche >= -1 && r.droite <= 1,
+    return { ok: r.lignes === r.voix && r.n === r.lignes * 8 && (r.h === 40 || r.h === 36) && r.gauche >= -1 && r.droite <= 1,
         detail: `${r.lignes} lignes pour ${r.voix} voix, ${r.n} cases de ${r.h} px, l'accord du panneau dans la grille (gauche ${r.gauche}, droite ${r.droite})` };
 }
 

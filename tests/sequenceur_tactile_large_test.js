@@ -69,7 +69,7 @@ const graine = () => {
     check(barre.on === 4 && barre.soudees === 3, `un glissé du doigt sur quatre croches pose UNE barre de quatre croches (${JSON.stringify(barre)})`);
     await ctx.close();
 
-    console.log('\n=== B. Téléphone (390 px) : le geste d\'avant (un toucher enlève la note) ===');
+    console.log('\n=== B. Téléphone (390 px) : un toucher choisit la note, « Effacer » l\'enlève (24/12) ===');
     ({ p, ctx, cdp } = await ouvrir({ width: 390, height: 844 }));
     for (let t = 0; t < 2; t++) { const b = await p.locator('#progression-sections .grid-cell[data-index="0"]').first().boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(600); }
     const rr = await R.ouvrirRythmeTel(p);
@@ -77,7 +77,9 @@ const graine = () => {
     const avantTel = await notes(p);
     const nt = await centre(p, '#sq-grille .sq-case.on[data-c="0"][data-k="3"]');
     await p.touchscreen.tap(nt.x, nt.y); await p.waitForTimeout(500);
-    check(await notes(p) < avantTel, `au téléphone, un toucher sur une note l'enlève encore (${avantTel} → ${await notes(p)})`);
+    const gardees = await notes(p), ef = await centre(p, '#sq-note-effacer');
+    await p.touchscreen.tap(ef.x, ef.y); await p.waitForTimeout(500);
+    check(gardees === avantTel && await notes(p) < avantTel, `au téléphone, un toucher sur une note la garde (${avantTel} → ${gardees}), « Effacer » l'enlève (${await notes(p)})`);
     await ctx.close();
 
     check(erreurs.length === 0, `aucune erreur JavaScript (${erreurs.length ? erreurs.join(' | ') : 'aucune'})`);
