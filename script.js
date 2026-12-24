@@ -5194,6 +5194,7 @@ class HarmoHubApp {
         // `ancre` = le bouton qui OUVRE le popup. Il faut l'exclure, sinon le clic d'ouverture le
         // refermerait dans la foulée — ou, pour les boutons qui gèrent leur propre bascule, ferait
         // le travail deux fois.
+        this.garderMenusAppuiLong();
         this._popups = [
             { id: 'context-menu', close: () => this.closeContextMenu() },
             // Le menu d'une note du séquenceur (clic droit, appui long) : clic à côté et Échap le referment.
@@ -15740,6 +15741,18 @@ class HarmoHubApp {
             document.getElementById('import-conflict-apply').onclick = () => fermer(lu());
             document.getElementById('import-conflict-cancel').onclick = () => fermer(tout(L.annulation));
         });
+    }
+
+    // UN CLIC SUR UN MENU DOIT AVOIR COMMENCÉ SUR CE MENU (24/12). L'appui long ouvre le menu avant que le doigt se relève ; le clic fabriqué au relâchement pouvait tomber sur une ligne et
+    // l'exécuter sans que personne l'ait voulu. Le menu des notes s'en gardait pendant 600 ms (un doigt posé plus longtemps passait), celui de la structure pas du tout. Vaut pour tous les
+    // `.context-menu` ; la souris et le clavier (detail 0) ne sont pas concernés.
+    garderMenusAppuiLong() {
+        let appui = null;
+        document.addEventListener('pointerdown', (e) => { appui = { doigt: e.pointerType === 'touch', menu: e.target.closest ? e.target.closest('.context-menu') : null }; }, true);
+        document.addEventListener('click', (e) => {
+            const menu = e.target.closest && e.target.closest('.context-menu');
+            if (menu && e.detail !== 0 && appui && appui.doigt && appui.menu !== menu) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
     }
 
     // ---------- Menu contextuel (clic droit / appui long) ----------

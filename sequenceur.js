@@ -1646,9 +1646,7 @@
             });
             const menu = document.getElementById('sq-menu-note');
             if (menu) menu.addEventListener('click', (e) => {
-                // Au doigt, le menu s'ouvre SOUS l'appui long (ou calé contre le bas de l'écran) : le clic fabriqué au relâchement tombait sur un de ses boutons et l'exécutait (« Scinder »
-                // sans que personne l'ait voulu). Un clic tactile dans les 600 ms qui suivent l'ouverture n'est que ce relâchement.
-                if (e.pointerType === 'touch' && performance.now() - (this._menuNoteOuvertA || 0) < 600) return;
+                // Le relâchement de l'appui long qui a ouvert le menu n'arrive pas jusqu'ici : voir garderMenusAppuiLong (script.js).
                 const b = e.target.closest('button[data-sq-acte]');
                 if (b && !b.disabled) this.agirNote(b.dataset.sqActe);
             });
@@ -3562,11 +3560,16 @@
             };
             menu.querySelectorAll('button[data-sq-acte]').forEach(b => { b.disabled = !peut[b.dataset.sqActe]; b.hidden = (b.dataset.sqActe === 'copier' || b.dataset.sqActe === 'dupliquer') && this.modeTel(); });   // copier / dupliquer : ordinateur seulement
             menu.hidden = false;
-            this._menuNoteOuvertA = performance.now();
             // Posé près du doigt ou du pointeur, jamais hors de l'écran.
             const larg = menu.offsetWidth, haut = menu.offsetHeight;
             menu.style.left = Math.max(8, Math.min(x, window.innerWidth - larg - 8)) + 'px';
-            menu.style.top = Math.max(8, Math.min(y, window.innerHeight - haut - 8)) + 'px';
+            let haut0 = y;
+            if (this.modeTel()) {
+                // Au doigt : au-dessus de la note (sinon dessous), jamais SOUS le doigt, qui cachait la première ligne ; et la note dont on parle reste visible (24/12).
+                const r = el.getBoundingClientRect();
+                haut0 = r.top - haut - 8 >= 8 ? r.top - haut - 8 : r.bottom + 8;
+            }
+            menu.style.top = Math.max(8, Math.min(haut0, window.innerHeight - haut - 8)) + 'px';
         }
 
         fermerMenuNote() {

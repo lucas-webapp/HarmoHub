@@ -792,3 +792,12 @@ html.integre main { padding-top: 12px; }
 .poignee-valeur.a-droite { right: 6px; top: calc(50% - 40px); }
 .poignee-valeur.en-bas { bottom: 6px; transform: translateX(-50%); }
 body.pdf-export-mode .poignee, body.pdf-export-mode .poignee-valeur { display: none; }
+
+/* ===== APPUI LONG AU DOIGT : L'INTERFACE NE SE SÉLECTIONNE PAS (24/12) =====
+   L'utilisateur, capture d'iPhone : « Souvent cela surligne le texte du Popover, c'est un problème ». Un appui long ouvre un menu sous le doigt ; l'iPhone, qui voit un doigt posé sur du texte,
+   surlignait « Scinder ». Interdire la sélection sur le menu seul ne suffit pas : iOS surligne alors le texte voisin. Au doigt, seuls les champs où l'on écrit se sélectionnent ; à la souris
+   rien ne change. L'exception est indispensable : sous un parent en `none`, Safari refuse la SAISIE dans un champ. */
+@media (pointer: coarse) {
+    body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+}

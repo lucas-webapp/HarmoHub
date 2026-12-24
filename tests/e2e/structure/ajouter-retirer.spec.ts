@@ -242,6 +242,7 @@ test.describe('Commentaires d\'une occurrence @structure', () => {
     await expect(dialogueCommentaire(page)).toBeVisible();
     await expect(dialogueCommentaire(page)).toHaveAccessibleName('Modifier le commentaire');
     await expect(champCommentaire(page)).toHaveValue('batterie seule');
+    await expect(champCommentaire(page)).toBeFocused();   // l'appli place le curseur en fin de texte 30 ms après l'ouverture : écrire avant AJOUTAIT au lieu de remplacer
     await champCommentaire(page).fill('batterie et basse');
     await appuyer(page, dialogueCommentaire(page).getByRole('button', { name: 'Valider' }));
     await expect(dialogueCommentaire(page)).toBeHidden();
