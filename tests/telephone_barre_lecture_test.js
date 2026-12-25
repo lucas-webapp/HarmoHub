@@ -98,7 +98,7 @@ const panneauOuvert = (p) => p.evaluate(() => !document.getElementById('panneau-
         const fin = await boite(p, '#add-section');
         const debord = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(fin.b <= barre.y && await atteint(p, '#add-section') && debord <= 0,
-            `la fin de la page s'arrête au-dessus de la barre : « Ajouter section » reste touchable, défilé jusqu'en bas (bas ${Math.round(fin.b)} ≤ ${barre.y}) ; pas de débordement (${debord}px)`);
+            `la fin de la page s'arrête au-dessus de la barre : « Ajouter partie » reste touchable, défilé jusqu'en bas (bas ${Math.round(fin.b)} ≤ ${barre.y}) ; pas de débordement (${debord}px)`);
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
 
         // ===== B. LA LECTURE =========================================================================================================

@@ -4,7 +4,7 @@
 //   - « les boutons à gauche de la barre d'outils doivent être placés sur le bord gauche, aligné avec le logo HarmoHub » : la rangée de réglages, la barre
 //     du séquenceur et la barre de lecture commencent toutes à 26 px, à 1920 px comme à 1280 px (`main` n'est plus plafonné ni centré) ;
 //   - Enregistrer : logo seul, fond ORANGE quand il y a des modifications non enregistrées, retour au vert une fois enregistré ;
-//   - « Fichier » devient « Fichiers » (l'ordinateur seulement : le téléphone attend le lot 7) ;
+//   - « Fichier » devient « Fichiers » (partout depuis le lot C du 25/12) ;
 //   - la tonalité tient en notation internationale courte sur la puce : « C », « Am », « B♭ », « D dor » (nom complet en infobulle) ;
 //   - onglets Grille / Structure / Paroles à 132 px au moins, séparés d'un fin trait qui s'efface sous l'onglet actif et au survol ; par paliers
 //     (132 / 112 / 104 px, puis largeur naturelle) quand l'écran se resserre, et la pastille du compte plafonnée : jamais de recouvrement d'« Annuler ».
@@ -190,7 +190,7 @@ const graine = () => {
         sepGrille: getComputedStyle(document.getElementById('structure-btn'), '::before').content,
     }));
     check(tel.ton === 'C majeur', `la case de tonalité garde son nom complet (« ${tel.ton} »)`);
-    check(tel.mot === 'Fichier', `le bouton garde « ${tel.mot} »`);
+    check(tel.mot === 'Fichiers', `le bouton garde « ${tel.mot} »`);
     check(tel.saveW === 44, `Enregistrer garde ses 44 px (${tel.saveW})`);
     check(tel.mainG !== '26px' && tel.marge !== '0px' || tel.mainG === '20px', `la colonne garde ses marges (${tel.mainG})`);
     check(tel.onglet < 132 && tel.sepGrille === 'none', `les onglets n'ont ni les 132 px ni le trait (${tel.onglet} px, trait ${tel.sepGrille})`);

@@ -9,7 +9,7 @@ import { reglagesMorceau } from '../grille/aide-grille';
 import type { Accord } from '../support/appli';
 
 export { C_AM_F_G, estMobile, cases, noms, caseN, titres, reglagesMorceau } from '../grille/aide-grille';
-export { titre, etat, toast, boutonEnregistrer, champNomMorceau, bibliotheque, morceauxStockes, morceauCourantId, enregistrerSous, modifierLeMorceau, ouvrirMesMorceaux, fenetreMorceaux, ligne, telecharger, jsonDe, lireMidi, choisirDansMenuFichiers, choisirDansMenuMorceau, ouvrirMenuMorceau, menuMorceau, creerMorceau } from '../fichiers/aide-fichiers';
+export { titre, sauvegarder, etat, toast, boutonEnregistrer, champNomMorceau, bibliotheque, morceauxStockes, morceauCourantId, enregistrerSous, modifierLeMorceau, ouvrirMesMorceaux, fenetreMorceaux, ligne, telecharger, jsonDe, lireMidi, choisirDansMenuFichiers, choisirDansMenuMorceau, ouvrirMenuMorceau, menuMorceau, creerMorceau } from '../fichiers/aide-fichiers';
 
 // ---------- erreurs de la page ----------
 // Les exceptions JavaScript NON interceptées de la page (ce que l'utilisateur ne voit pas, mais qui dit qu'un geste a planté en route).

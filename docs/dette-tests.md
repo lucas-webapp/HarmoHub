@@ -7037,3 +7037,16 @@ bouton Séquenceur neutre fermé (`grille_l5b`, `telephone_rangee_haut`), curseu
 
 **Résultats** : `avant-envoi` 454 verts ; séquenceur, affichage et tiroir sur Chromium 204 verts ; les tests du lot verts sur les six autres appareils. Balayage complet (18 min) : 262 verts, 22 rouges, 4 sans verdict, tous connus.
 `sequenceur_tailles` réécrit en partie après ce balayage (51 / 5) : ses cinq rouges restants sont ceux des Paramètres par onglets, déjà notés.
+
+## Session du 25/12 (suite) — lot C : menus et mots
+
+- **Clic droit d'un accord** (proposition 2) : 17 lignes, 13 maintenant, en quatre groupes. Toutes les fonctions sont gardées ; celles qui vont par deux partagent une ligne (`.ctx-rangee`, `.ctx-seg`).
+  (décidé) Le pinceau dit « Reprendre / Appliquer ». Même menu au téléphone.
+- **Un seul mot par chose** (proposition 7) : « Partie » (plus de « Section ») et « Fichiers » (plus de « Fichier ») partout, téléphone et Paramètres compris.
+- **Un seul endroit pour exporter** (proposition 8) : le menu « Fichiers ». (décidé) Importer et exporter quittent le menu du titre, qui ne parle plus que des morceaux. Les trois sauvegardes sont nommées :
+  « Sauvegarde du morceau… », « Sauvegarde de toute la bibliothèque », « Reprendre une sauvegarde ».
+
+**Bancs réécrits** : `barre_haut_l5a`, `telephone_barre_haut`, `filet_toujours_visible` (« Fichiers », import et export absents du menu du titre), et les libellés des autres bancs qui les citaient.
+
+**Résultats** : `avant-envoi` 455 verts. Sur Firefox, WebKit, iPhone et tablette : 623 verts, 9 rouges pendant que d'autres passages tournaient sur la même machine ; les huit tests concernés rejoués seuls sont verts (37 / 37).
+Sabotages tous vus. Balayage ciblé, 36 bancs : 28 verts, 7 rouges, 1 sans verdict ; trois rouges venaient du lot (réécrits, verts), les autres sont connus.

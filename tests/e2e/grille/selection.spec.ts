@@ -108,7 +108,7 @@ test.describe('Sélection — ordinateur @grille @ordinateur', () => {
 
   test('la sélection multiple fonctionne d\'une partie à l\'autre : chaque partie garde ses cases', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await page.getByRole('button', { name: 'Ajouter une section' }).click();
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
     const plus2 = page.getByRole('textbox', { name: 'Ajouter un accord à la fin de cette partie' }).nth(1);
     await plus2.fill('Dm//G'); await plus2.press('Enter');
     await caseN(page, 1, 0).click();

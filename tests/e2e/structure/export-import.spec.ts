@@ -7,13 +7,11 @@ import {
   structureStockee,
 } from './aide-structure';
 import {
-  telecharger, jsonDe, fichierJson, preparerImport, choisirDansMenuMorceau, ouvrirMenuMorceau, menuMorceau, morceauxStockes, ouvrirMesMorceaux, ligne, fenetreMorceaux,
+  telecharger, jsonDe, fichierJson, preparerImport, sauvegarder, reprendreUneSauvegarde, morceauxStockes, ouvrirMesMorceaux, ligne, fenetreMorceaux,
 } from '../fichiers/aide-fichiers';
 
 async function exporterCeMorceau(page: Page) {
-  await ouvrirMenuMorceau(page);
-  await menuMorceau(page).getByRole('menuitem', { name: 'Exporter…' }).click();
-  return jsonDe(await telecharger(page, () => page.getByText('Ce morceau', { exact: true }).click()));
+  return jsonDe(await telecharger(page, () => sauvegarder(page, 'ce morceau')));
 }
 async function arranger(page: Page) {
   await ouvrirStructure(page);
@@ -30,7 +28,7 @@ async function importerEtOuvrir(page: Page, sauvegarde: any, nom: string, f: (s:
   s.id = 'importe-' + nom; s.name = nom;
   f(s);
   await preparerImport(page, fichierJson(`${nom}.json`, copie));
-  await choisirDansMenuMorceau(page, 'Importer…');
+  await reprendreUneSauvegarde(page);
   await expect.poll(async () => (await morceauxStockes(page)).map(m => m.name)).toContain(nom);
   await ouvrirMesMorceaux(page);
   await ligne(page, nom).getByRole('button', { name: 'Ouvrir' }).click();

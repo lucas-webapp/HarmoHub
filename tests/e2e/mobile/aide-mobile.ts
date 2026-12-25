@@ -1,5 +1,5 @@
 // Aides communes aux specs du module « mobile » (ce n'est pas une spec : le nom ne finit pas par .spec.ts).
-// Ce module couvre la mise en page « téléphone » (< 900 px) : barre du haut, onglets, bande du bas, « + Accord », « + Section », gestes au doigt.
+// Ce module couvre la mise en page « téléphone » (< 900 px) : barre du haut, onglets, bande du bas, « + Accord », « + Partie », gestes au doigt.
 // Les parcours fins (ajout rapide, sélection, annuler, tempo, séquenceur, fichiers…) sont déjà éprouvés au téléphone par les modules grille, accord,
 // lecture, sequenceur et fichiers : ici seulement ce qui est propre au téléphone et qu'ils ne couvrent pas.
 import { expect } from '../support/fixtures';
@@ -46,7 +46,7 @@ export const voirGuitare = (page: Page): Locator => page.locator('#pl-guitare');
 export const voirSequenceur = (page: Page): Locator => page.locator('#pl-notes');
 
 export const boutonAccord = (page: Page, partie: number): Locator => page.locator('#progression-sections .prog-section-ajout').nth(partie);   // « + Accord »
-export const boutonSection = (page: Page): Locator => page.locator('#add-section');                                                           // « + Section »
+export const boutonSection = (page: Page): Locator => page.locator('#add-section');                                                           // « + Partie »
 export const panneauAjout = (page: Page): Locator => page.getByRole('dialog', { name: 'Ajouter des accords' });
 export const saisieAjout = (page: Page): Locator => page.locator('#quick-add-input');
 export const menuContextuel = (page: Page): Locator => page.locator('#context-menu');

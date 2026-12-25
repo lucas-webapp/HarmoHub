@@ -44,9 +44,9 @@ test.describe('La structure suit la grille @structure', () => {
     expect(garde.bloquees).toEqual([]);
   });
 
-  test('« Ajouter une section » dans la grille ajoute une ligne « vide » à la structure', async ({ ouvrirAppli }) => {
+  test('« Ajouter une partie » dans la grille ajoute une ligne « vide » à la structure', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauTroisParties());
-    await appuyer(page, page.getByRole('button', { name: 'Ajouter une section' }));
+    await appuyer(page, page.getByRole('button', { name: 'Ajouter une partie' }));
     await expect(parties(page)).toHaveCount(4);
     await ouvrirStructure(page);
     await expect(lignes(page)).toHaveCount(4);
@@ -58,7 +58,7 @@ test.describe('La structure suit la grille @structure', () => {
 
   test('les accords tapés dans une nouvelle partie apparaissent dans sa ligne, et dans le déroulé', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauTroisParties());
-    await appuyer(page, page.getByRole('button', { name: 'Ajouter une section' }));
+    await appuyer(page, page.getByRole('button', { name: 'Ajouter une partie' }));
     await expect(parties(page)).toHaveCount(4);
     const titre = titresParties(page).nth(3);
     await appuyer(page, titre);

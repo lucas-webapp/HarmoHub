@@ -17,7 +17,7 @@ const traceDroite = (page: Page) => page.locator('#sq-trace').evaluate(e => e.ge
 const traceGauche = (page: Page) => page.locator('#sq-trace').evaluate(e => e.getBoundingClientRect().left);
 
 test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => {
-  test('1. séquenceur ouvert, « Ajouter section » disparaît ; il revient à la fermeture @critique', async ({ ouvrirAppli }) => {
+  test('1. séquenceur ouvert, « Ajouter partie » disparaît ; il revient à la fermeture @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await expect(page.locator('#add-section')).toBeVisible();
     await ouvrirSequenceur(page);

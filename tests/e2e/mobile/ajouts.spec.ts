@@ -1,4 +1,4 @@
-// MODULE « mobile » — « + Accord » dans l'en-tête de chaque partie et « + Section » discret sous la grille. Au téléphone il n'y a plus de « + » nu au bout des lignes.
+// MODULE « mobile » — « + Accord » dans l'en-tête de chaque partie et « + Partie » discret sous la grille. Au téléphone il n'y a plus de « + » nu au bout des lignes.
 // La saisie rapide elle-même (« C//Am//F//G », « Bbadd9/C », « xyz ») est éprouvée au téléphone par le module grille (ajout-rapide.spec.ts) : ici la destination,
 // le panneau, les accords de la tonalité et la création d'une section.
 import { test, expect } from '../support/fixtures';
@@ -9,7 +9,7 @@ import {
 // une puce d'accord : la rangée « Souvent après … » (si elle y est) puis celle des accords de la tonalité ; `.last()` vise la rangée de la tonalité, toujours complète
 const puce = (page: any, nom: string) => panneauAjout(page).getByRole('button', { name: new RegExp(`^${nom} `) }).last();
 
-test.describe('« + Accord » et « + Section » au téléphone @mobile', () => {
+test.describe('« + Accord » et « + Partie » au téléphone @mobile', () => {
   test('chaque partie a son « + Accord » à droite de son en-tête, petit et sans « + » nu au bout des lignes @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
     for (const [i, nom] of [[0, 'Couplet'], [1, 'Refrain']] as const) {
@@ -111,11 +111,11 @@ test.describe('« + Accord » et « + Section » au téléphone @mobile', () => 
     expect(await noms(page)).toEqual(['Am(add9)', 'Am(add9)', 'Am(maj7)']);
   });
 
-  test('« + Section » est sous le pli, apparaît en défilant, reste petit et pointillé @critique', async ({ ouvrirAppli }) => {
+  test('« + Partie » est sous le pli, apparaît en défilant, reste petit et pointillé @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
     const b = boutonSection(page);
-    await expect(b).toHaveAccessibleName('Ajouter une section');
-    await expect(b).toHaveText(/section/i);
+    await expect(b).toHaveAccessibleName('Ajouter une partie');
+    await expect(b).toHaveText(/partie/i);
     // au départ il est caché sous la barre de lecture (en bas de la page), pas encore offert au doigt
     expect((await boite(b)).y).toBeGreaterThanOrEqual((await boite(barreLecture(page))).y);
     await defiler(page, 400);
@@ -127,7 +127,7 @@ test.describe('« + Accord » et « + Section » au téléphone @mobile', () => 
     await tientDansL_ecran(page, b);
   });
 
-  test('« + Section » ajoute une partie vide ; on la nomme, on y ajoute un accord ; Annuler retire le tout @critique', async ({ ouvrirAppli }) => {
+  test('« + Partie » ajoute une partie vide ; on la nomme, on y ajoute un accord ; Annuler retire le tout @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
     await defiler(page, 400);
     await boutonSection(page).tap();
@@ -156,7 +156,7 @@ test.describe('« + Accord » et « + Section » au téléphone @mobile', () => 
     expect(await noms(page, 2)).toEqual(['Am']);
   });
 
-  test('plusieurs « + Section » de suite : chaque partie a son propre « + Accord »', async ({ ouvrirAppli }) => {
+  test('plusieurs « + Partie » de suite : chaque partie a son propre « + Accord »', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await defiler(page, 400);
     await boutonSection(page).tap();

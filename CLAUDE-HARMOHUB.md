@@ -14,14 +14,14 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». **Lots A et B livrés le 25/12, le suivant est le lot C.** `/reprise` continue le premier lot non coché, sans redemander d'accord. **Enchaîner TOUS les lots** (25/12 : « Tu pourras enchainer tous les lots jusqu'à épuisement des tokens avec Clear et reprise »), en mode `/silencieux`.
+**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». **Lots A, B et C livrés le 25/12, le suivant est le lot D.** `/reprise` continue le premier lot non coché, sans redemander d'accord. **Enchaîner TOUS les lots** (25/12 : « Tu pourras enchainer tous les lots jusqu'à épuisement des tokens avec Clear et reprise »), en mode `/silencieux`.
 
 **Source** : `tests/reports/2026-12-24-essai-simplicite.md` (constats, mesures, points à signaler ; à lire au début de chaque lot). Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (les « après » sont des maquettes, pas une cote exacte).
 
 **Les lots** (ordre décidé, ajustable ; un commit et un envoi par lot) :
 - [x] **A. Défauts** D1 à D5 (journal, « Session du 25/12 — lot A »).
 - [x] **B. Boutons cohérents** : 1 et 9, plus le fond des notes du séquenceur, demandé en route (journal, « lot B »).
-- [ ] **C. Menus et mots** : 2 clic droit d'un accord, 17 lignes → 13 en quatre groupes, toutes les fonctions gardées · 7 « Partie » et « Fichiers » partout · 8 un seul endroit pour exporter, « Sauvegarde » nommée.
+- [x] **C. Menus et mots** : 2, 7 et 8 (journal, « lot C »).
 - [ ] **D. Fenêtres** : 10 supprimer une partie sans fenêtre du navigateur, message « supprimé · Annuler » (il dit aussi les lignes de la Structure touchées et « Annuler » les rend, SN-08) · 11 boutons au même endroit, modèle export PDF.
 - [ ] **E. Grille** : 4 grille vide (champ large, exemple Am / F / C / G, suites à cliquer ; « + » qui s'élargit) · 12 « O3 » seulement si l'octave diffère du reste.
 - [ ] **F. Fenêtre d'accord** : 3 à droite de la grille si l'écran est assez large, sinon sous la case comme avant (remplace la décision du 12/11).
@@ -67,7 +67,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612251800`) et celui de `paroles.css` dans `paroles.html` (actuel 27), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612252000`) et celui de `paroles.css` dans `paroles.html` (actuel 27), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».

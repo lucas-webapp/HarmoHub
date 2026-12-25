@@ -160,7 +160,7 @@ const graine = ({ src, noms, courant }) => {
     check(morceaux.length === 3, `le menu s'ouvre sur la liste des morceaux : ${morceaux.length} morceaux (changer de morceau = deux clics, comme avant)`);
     check(morceaux.filter(x => x.coche === 'true').length === 1 && /Blues|Ballade/.test(morceaux.find(x => x.coche === 'true').t), 'le morceau ouvert est coché, et un seul');
     const actions = entrees.filter(x => x.a !== 'ouvrir-id').map(x => x.a);
-    check(JSON.stringify(actions) === JSON.stringify(['mes-morceaux', 'nouveau', 'renommer', 'dupliquer', 'importer', 'exporter', 'historique', 'rangement']), `les entrées, dans l'ordre de la maquette : ${actions.join(' · ')}`);
+    check(JSON.stringify(actions) === JSON.stringify(['mes-morceaux', 'nouveau', 'renommer', 'dupliquer', 'historique', 'rangement']), `les entrées, dans l'ordre (importer et exporter sont dans « Fichiers » depuis le lot C, 25/12) : ${actions.join(' · ')}`);
     check(await p.evaluate(() => document.activeElement && document.activeElement.closest('#tb-menu') !== null), 'le focus passe dans le menu (clavier utilisable)');
     await p.keyboard.press('ArrowDown');
     const f1 = await p.evaluate(() => document.activeElement.dataset.songId || document.activeElement.dataset.tbAction);
@@ -237,12 +237,12 @@ const graine = ({ src, noms, courant }) => {
     await p.click('#tb-save'); await p.waitForTimeout(200);
 
     // IMPORTER / EXPORTER
-    const [choix] = await Promise.all([p.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null), (async () => { await p.click('#tb-titre'); await p.click('#tb-menu [data-tb-action="importer"]'); })()]);
-    check(!!choix, '« Importer… » ouvre le sélecteur de fichier (le même champ que l\'ancienne flèche)');
-    await p.click('#tb-titre'); await p.click('#tb-menu [data-tb-action="exporter"]');
+    const [choix] = await Promise.all([p.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null), (async () => { await p.click('#file-menu-btn'); await p.click('#file-menu [data-file-action="reprendre"]'); })()]);
+    check(!!choix, 'Fichiers › « Reprendre une sauvegarde » ouvre le sélecteur de fichier (le même champ que l\'ancienne flèche)');
+    await p.click('#file-menu-btn');
     await p.waitForTimeout(150);
-    const portee = await p.evaluate(() => { const m = document.getElementById('backup-scope-menu'); return { ouvert: !m.hidden, boutons: [...m.querySelectorAll('button')].map(b => b.textContent.trim()) }; });
-    check(portee.ouvert && portee.boutons.length === 2 && /morceau/i.test(portee.boutons[0]) && /biblioth/i.test(portee.boutons[1]), `« Exporter… » demande la portée (${portee.boutons.join(' / ')}), comme l'ancienne flèche`);
+    const portee = await p.evaluate(() => { const m = document.getElementById('file-menu'); return { ouvert: !m.hidden, boutons: [...m.querySelectorAll('[data-file-action^="sauver-"] .file-menu-label')].map(b => b.textContent.trim()) }; });
+    check(portee.ouvert && portee.boutons.length === 2 && /morceau/i.test(portee.boutons[0]) && /biblioth/i.test(portee.boutons[1]), `« Fichiers » offre la sauvegarde dans ses deux portées (${portee.boutons.join(' / ')})`);
     await p.mouse.click(900, 500);
     // MES MORCEAUX
     await p.click('#tb-titre'); await p.click('#tb-menu [data-tb-action="mes-morceaux"]');

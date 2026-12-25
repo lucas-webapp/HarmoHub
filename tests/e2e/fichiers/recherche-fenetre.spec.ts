@@ -135,7 +135,7 @@ test.describe('Mes morceaux : recherche, replis, en-têtes @fichiers', () => {
       expect(b.height, `bouton ${i}`).toBeGreaterThanOrEqual(43.5);
       expect(b.x + b.width, `bouton ${i} dans la fenêtre`).toBeLessThanOrEqual(fen.x + fen.width + 1);
     }
-    await expect(fenetreMorceaux(page).getByRole('button', { name: 'Importer une bibliothèque' })).toBeInViewport();
+    await expect(fenetreMorceaux(page).getByRole('button', { name: 'Reprendre une sauvegarde' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

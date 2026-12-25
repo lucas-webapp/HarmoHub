@@ -3,8 +3,9 @@
 // Les temps ne sont PAS mesurés au plus juste (la machine de test varie) : seul un plafond large dit qu'un geste n'est pas devenu interminable.
 import { test, expect } from '../support/fixtures';
 import {
+  sauvegarder,
   estMobile, cases, noms, collecterErreurs, morceauLong, accordsVaries, titre, etat, boutonEnregistrer, bibliotheque, morceauxStockes, enregistrerSous,
-  ouvrirMesMorceaux, fenetreMorceaux, ligne, telecharger, jsonDe, lireMidi, choisirDansMenuFichiers, choisirDansMenuMorceau, ouvrirMenuMorceau, menuMorceau,
+  ouvrirMesMorceaux, fenetreMorceaux, ligne, telecharger, jsonDe, lireMidi, choisirDansMenuFichiers, choisirDansMenuMorceau,
   reglagesMorceau,
 } from './aide-robustesse';
 import type { Page } from '@playwright/test';
@@ -85,11 +86,7 @@ test.describe('Un très long morceau (640 accords, 40 parties) @robustesse', () 
     const page = await ouvrirAppli({ reglages: morceauLong(PARTIES, PAR_PARTIE) });
     const erreurs = collecterErreurs(page);
     await expect(cases(page)).toHaveCount(TOTAL, { timeout: 30_000 });
-    const json = await telecharger(page, async () => {
-      await ouvrirMenuMorceau(page);
-      await menuMorceau(page).getByRole('menuitem', { name: 'Exporter…' }).click();
-      await page.getByText('Ce morceau', { exact: true }).click();
-    });
+    const json = await telecharger(page, () => sauvegarder(page, 'ce morceau'));
     const morceau = jsonDe(json).songs[0];
     expect(morceau.name).toBe('Long');
     expect(morceau.sections).toHaveLength(PARTIES);

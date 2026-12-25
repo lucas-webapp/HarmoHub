@@ -51,7 +51,7 @@ const graine = () => {
     });
     const groupe = (p) => p.evaluate(() => [...window.app.multiSelect].sort((a, b) => a - b).join(','));
     const bs = async (p, id) => { await p.click(`#${id}`); await p.waitForTimeout(300); };
-    const menu = (p) => p.evaluate(() => [...document.querySelectorAll('#context-menu button')].filter(b => !b.hidden).map(b => b.querySelector('.ctx-label').textContent));
+    const menu = (p) => p.evaluate(() => [...document.querySelectorAll('#context-menu button')].filter(b => !b.hidden).map(b => (b.querySelector('.ctx-label') || { textContent: b.getAttribute('aria-label') }).textContent));
     const ctrlZ = async (p) => { await p.keyboard.press('Control+z'); await p.waitForTimeout(300); };
 
     // ======================================================================================================

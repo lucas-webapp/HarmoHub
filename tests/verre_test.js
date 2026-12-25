@@ -151,11 +151,11 @@ async function fermerTout(p) { if (await p.evaluate(() => !document.getElementBy
             const menu = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById('context-menu')); return { img: cs.backgroundImage, couleur: cs.backgroundColor }; });
             check(/gradient/.test(menu.img) && /rgba\(7, 11, 18, 0\.6\)/.test(menu.couleur), 'et lui aussi a sa sous-couche sombre (sinon il grisonne sur ce qu\'il recouvre)');
             // L5b / L5c : les surfaces nouvelles. La popover « Barre de lecture » (.context-menu) et le menu du vide de la grille (.tb-menu) prennent le flou des menus ; le bandeau
-            // « + Section », collé en bas de la zone de la grille (du contenu défile dessous), a un fond de barre translucide mais bien présent, jamais un trou.
+            // « + Partie », collé en bas de la zone de la grille (du contenu défile dessous), a un fond de barre translucide mais bien présent, jamais un trou.
             check(/blur\(24px\)/.test(await flou('#bl-reglages-pop')) && /blur\(24px\)/.test(await flou('#grille-vide-menu')), 'la popover « Barre de lecture » et le menu du vide de la grille floutent comme les autres menus');
             const bandeau = await p.evaluate(() => getComputedStyle(document.getElementById('add-section')).backgroundColor);
             const alpha = (/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(bandeau) || [])[4];
-            check(alpha === undefined ? /rgb\(/.test(bandeau) : +alpha >= 0.3, `le bandeau « + Section » garde un fond de barre sous le verre (${bandeau})`);
+            check(alpha === undefined ? /rgb\(/.test(bandeau) : +alpha >= 0.3, `le bandeau « + Partie » garde un fond de barre sous le verre (${bandeau})`);
             // RÉÉCRIT AU RETRAIT DE L'ANCIEN SÉQUENCEUR (4a, 12/11) : la bande d'intensité et la règle de l'éditeur de notes ont disparu avec lui. LA MÊME EXIGENCE vaut
             // pour le séquenceur du bloc « Vues » : sa barre d'outils, collée en haut quand ses lignes défilent dessous, est OPAQUE ; lui-même floute comme les autres barres.
             await fermerTout(p);
@@ -214,7 +214,7 @@ async function fermerTout(p) { if (await p.evaluate(() => !document.getElementBy
                 return { allume: false, texte: '', faibles: [] };
             };
             const toastOff = await toastMesure(off.page), toastOn = await toastMesure(on.page);
-            check(toastOn.allume && toastOff.allume && /prélevé/.test(toastOn.texte) && toastOn.faibles.length === 0,
+            check(toastOn.allume && toastOff.allume && /repris/.test(toastOn.texte) && toastOn.faibles.length === 0,
                 `le message éphémère (« ${toastOn.texte.slice(0, 16)}… ») reste lisible verre allumé, mesuré pendant qu'il est affiché (allumé ${toastOff.allume}/${toastOn.allume}, faibles : ${JSON.stringify(toastOn.faibles.concat(toastOff.faibles))})`);
             let total = 0; const nouveaux = [];
             for (const [nom, aller] of Object.entries(ETATS)) {

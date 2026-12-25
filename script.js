@@ -5492,7 +5492,7 @@ class HarmoHubApp {
         // trop sa place dans le bouton fichiers").
         document.getElementById('file-menu-btn').onclick = (e) => this.openFileMenu(e.currentTarget);
         // L'onglet Paroles ouvre la vue INTÉGRÉE (lot 4b à l'ordinateur, lot 10b au téléphone), sans fichier téléchargé ni nouvel onglet. Le fichier
-        // .json pour Paroles reste produit par l'export intégral (menu Fichier).
+        // .json pour Paroles reste produit par l'export intégral (menu Fichiers).
         document.getElementById('lyrics-btn').onclick = () => (this.vuesIntegrees() ? this.basculerVueParoles() : this.exportLyricsData());
         // Le champ de fichier reste caché : c'est une entrée de menu qui le déclenche, un champ de
         // fichier natif ne se mettant pas au style du reste.
@@ -8870,7 +8870,7 @@ class HarmoHubApp {
             <div class="prog-section">
                 <div class="prog-section-head">
                     <div class="psh-nom">
-                        <input type="text" class="prog-title" data-section="${si}" placeholder="Section" value="${titleVal}">
+                        <input type="text" class="prog-title" data-section="${si}" placeholder="Partie" value="${titleVal}">
                         ${measureCountEl}
                         ${repEl}
                     </div>
@@ -12005,8 +12005,6 @@ class HarmoHubApp {
             nouveau: ico('<path d="M12 5v14M5 12h14"/>'),
             renommer: ico('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
             dupliquer: ico('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
-            exporter: ico('<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/>'),
-            importer: ico('<path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M5 3h14"/>'),
             disque: ico('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'),
             historique: ico('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
         };
@@ -12028,9 +12026,7 @@ class HarmoHubApp {
             + item('renommer', IC.renommer, 'Renommer')
             + item('dupliquer', IC.dupliquer, 'Dupliquer')
             + '<div class="tb-sep" role="separator"></div>'
-            + item('importer', IC.importer, 'Importer…')
-            + item('exporter', IC.exporter, 'Exporter…')
-            + '<div class="tb-sep" role="separator"></div>'
+            // Lot C (25/12) : « Exporter… » donnait ici une SAUVEGARDE, alors que PDF, MIDI et MP3 sont dans « Fichiers ». Tout ce qui entre ou sort est maintenant dans « Fichiers », sauvegarde comprise.
             + item('historique', IC.historique, 'Historique du morceau…')
             + item('rangement', IC.disque, disponible ? (dossier ? `Rangement : ${escapeHtml(dossier)}` : 'Rangement sur le disque…') : 'Rangement indisponible ici', disponible ? '' : ' disabled');
         menu.querySelectorAll('.tb-mi').forEach(btn => {
@@ -12039,7 +12035,6 @@ class HarmoHubApp {
                 const action = btn.dataset.tbAction;
                 // Le sélecteur de dossier doit s'ouvrir DANS le geste de l'utilisateur (voir openFileMenu) : on l'appelle avant tout await.
                 if (action === 'rangement') { this.fermerMenuMorceau(); this.choisirDossierExports(); return; }
-                if (action === 'exporter') { this.fermerMenuMorceau(); this.openTransferScopeMenu(titre); return; }
                 this.fermerMenuMorceau();
                 if (action === 'ouvrir-id') this.onSongSelectChange(btn.dataset.songId);
                 else if (action === 'mes-morceaux') this.openFilesWindow();
@@ -12047,7 +12042,6 @@ class HarmoHubApp {
                 else if (action === 'renommer') this.startInlineRenameSongMain();
                 else if (action === 'dupliquer') this.dupliquerMorceau();
                 else if (action === 'historique') this.ouvrirHistorique();
-                else if (action === 'importer') { const inp = document.getElementById('song-import-input'); if (inp) inp.click(); }
             });
         });
         menu.hidden = false;
@@ -14661,10 +14655,10 @@ class HarmoHubApp {
                 <button type="button" id="disk-files-btn" class="btn-sec files-dedup-btn" title="Voir, reprendre ou supprimer les morceaux présents dans le dossier">Fichiers du disque</button>` : ''}
                 ${groupesDeDoublons(songs).length ? `<button type="button" id="dedup-btn" class="btn-sec files-dedup-btn" title="Regrouper les morceaux qui portent le même titre">${groupesDeDoublons(songs).length} titre(s) en double</button>` : ''}
                 <div class="files-toolbar-spacer"></div>
-                <button type="button" id="library-export-btn" class="icon-btn" title="Exporter toute la bibliothèque (sauvegarde)" aria-label="Exporter toute la bibliothèque">
+                <button type="button" id="library-export-btn" class="icon-btn" title="Sauvegarde de toute la bibliothèque" aria-label="Sauvegarde de toute la bibliothèque">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
                 </button>
-                <button type="button" id="library-import-btn" class="icon-btn" title="Importer une bibliothèque (restauration)" aria-label="Importer une bibliothèque">
+                <button type="button" id="library-import-btn" class="icon-btn" title="Reprendre une sauvegarde" aria-label="Reprendre une sauvegarde">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M5 3h14"/></svg>
                 </button>
                 <input type="file" id="library-import-input" accept="application/json" hidden>
@@ -14776,7 +14770,7 @@ class HarmoHubApp {
                             <button type="button" class="icon-btn" data-action="rename" title="Renommer" aria-label="Renommer">
                                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                             </button>
-                            <button type="button" class="icon-btn" data-action="export" title="Exporter ce morceau en JSON" aria-label="Exporter ce morceau en JSON">
+                            <button type="button" class="icon-btn" data-action="export" title="Sauvegarde de ce morceau" aria-label="Sauvegarde de ce morceau">
                                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
                             </button>
                             <button type="button" class="icon-btn" data-action="delete" title="Supprimer" aria-label="Supprimer">
@@ -14912,7 +14906,7 @@ class HarmoHubApp {
                 <option value="__aucun__">Sans dossier</option>
                 ${dossiers.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
             </select>
-            <button type="button" class="btn-sec" id="files-sel-export" title="Exporter les morceaux choisis dans un seul fichier">Exporter</button>
+            <button type="button" class="btn-sec" id="files-sel-export" title="Sauvegarde des morceaux choisis, dans un seul fichier">Sauvegarde</button>
             <button type="button" class="btn-sec" id="files-sel-supprimer" title="Supprimer les morceaux choisis">Supprimer</button>
             <button type="button" class="btn-sec" id="files-sel-aucun" title="Tout désélectionner">Désélectionner</button>`;
         document.getElementById('files-sel-dossier').onchange = (e) => {
@@ -17556,7 +17550,12 @@ class HarmoHubApp {
             { id: 'midi', label: 'Exporter en MIDI' },
             { id: 'audio', label: 'Exporter en MP3' },
             { sep: true },
+            // LA SAUVEGARDE (lot C, 25/12) : le fichier qu'HarmoHub sait relire. Elle s'appelait « Exporter… » et vivait dans le menu du titre, loin des autres exports.
+            { id: 'sauver-morceau', label: 'Sauvegarde de ce morceau', hint: 'Un fichier à rouvrir dans HarmoHub' },
+            { id: 'sauver-bibliotheque', label: 'Sauvegarde de toute la bibliothèque' },
+            { sep: true },
             { id: 'import-midi', label: 'Importer un MIDI' },
+            { id: 'reprendre', label: 'Reprendre une sauvegarde' },
         ];
         menu.innerHTML = entrees.map(e => e.sep
             ? '<div class="file-menu-sep"></div>'
@@ -17576,7 +17575,10 @@ class HarmoHubApp {
                 else if (action === 'pdf') this.openPdfExportDialog();
                 else if (action === 'midi') this.exportMidi();
                 else if (action === 'audio') this.exportAudio();
+                else if (action === 'sauver-morceau') this.exportCurrentSong();
+                else if (action === 'sauver-bibliotheque') this.exportLibrary();
                 else if (action === 'import-midi') this._midiInput.click();
+                else if (action === 'reprendre') { const inp = document.getElementById('song-import-input'); if (inp) inp.click(); }
             };
         });
         anchorEl.setAttribute('aria-expanded', 'true');
@@ -17889,7 +17891,7 @@ class HarmoHubApp {
         const modal = document.getElementById('disk-files-modal');
         if (!modal) return;
         const racine = await preparerRangement();
-        if (!racine) { this.flashHint('Choisis d\'abord un dossier de rangement (menu Fichier)', 3600); return; }
+        if (!racine) { this.flashHint('Choisis d\'abord un dossier de rangement (menu Fichiers)', 3600); return; }
         modal.hidden = false;
         this.lockBodyScroll();
         this._diskFilesCancel = () => { modal.hidden = true; this.unlockBodyScroll(); this._diskFilesCancel = null; };
@@ -18217,7 +18219,7 @@ class HarmoHubApp {
 
     async exporterCeQuiAChange() {
         const racine = await preparerRangement();
-        if (!racine) { this.flashHint('Choisis d\'abord un dossier de rangement (menu Fichier)', 3600); return; }
+        if (!racine) { this.flashHint('Choisis d\'abord un dossier de rangement (menu Fichiers)', 3600); return; }
         const aEcrire = await this.morceauxAEcrire(racine);
         if (!aEcrire.length) { this.flashHint('Tout est déjà à jour sur le disque', 2800); return; }
 
@@ -20051,11 +20053,6 @@ class HarmoHubApp {
             o.parent.insertBefore(btn, o.suivant && o.suivant.parentNode === o.parent ? o.suivant : null);
         }
         document.body.classList.toggle('fichier-en-haut', enHaut);
-        // L5a (14/11, « le bouton fait plein de choses : import, export PDF / MIDI / MP3, sauvegarde ») : « Fichiers » à l'ordinateur ; le téléphone garde
-        // « Fichier » jusqu'au lot 7 (sa bande du bas).
-        const mot = btn.querySelector('.btn-label');
-        const nom = enHaut ? 'Fichiers' : 'Fichier';
-        if (mot && mot.textContent !== nom) mot.textContent = nom;
     }
 
     // Suit le franchissement du seuil ordinateur/téléphone pour replacer le transport (voir placeGlobalTransport) et remettre à jour le dock de
@@ -22490,7 +22487,7 @@ class HarmoHubApp {
             intensity: chord.intensity,
             guitarLock: chord.guitarLock ? { ...chord.guitarLock } : null,
         };
-        this.flashHint('Accord prélevé — clic droit sur un autre accord puis « Coller l\'accord »');
+        this.flashHint('Accord repris — clic droit sur un autre accord, puis « Appliquer : accord »');
     }
 
     pasteChordIdentity(section, index) {
@@ -22545,7 +22542,7 @@ class HarmoHubApp {
             intensityPerStep: { ...(data.intensityPerStep || {}) },
             steps: pattern.length,
         };
-        this.flashHint('Rythme prélevé — clic droit sur un autre accord puis « Coller le rythme »');
+        this.flashHint('Rythme repris — clic droit sur un autre accord, puis « Appliquer : rythme »');
     }
 
     pasteChordRhythm(section, index) {
@@ -22750,7 +22747,7 @@ class HarmoHubApp {
         const data = sections[section] && sections[section].chords[index];
         if (!data) return;
         this.chordAllClipboard = JSON.parse(JSON.stringify(data));
-        this.flashHint('Accord entier prélevé — clic droit sur un autre accord puis « Coller tout »');
+        this.flashHint('Accord entier repris — clic droit sur un autre accord, puis « Appliquer : tout »');
     }
 
     pasteChordAll(section, index) {

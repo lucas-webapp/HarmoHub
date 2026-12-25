@@ -106,7 +106,7 @@ test.describe('Rangement sur le disque @fichiers @disque @ordinateur', () => {
     await ouvrirSiPossible(page, ouvrirAppli);
     await choisirLeDossier(page);
     await ouvrirMesMorceaux(page);
-    await fenetreMorceaux(page).getByRole('button', { name: 'Exporter toute la bibliothèque' }).click();
+    await fenetreMorceaux(page).getByRole('button', { name: 'Sauvegarde de toute la bibliothèque' }).click();
     await expect.poll(async () => (await arbreDuDossier(page)).filter(c => c.startsWith('Bibliotheque/')).length).toBeGreaterThanOrEqual(1);
   });
 

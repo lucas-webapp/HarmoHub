@@ -48,8 +48,7 @@ const BUREAU = [
 ];
 const BUREAU_MENU = [
     ['#tb-menu [data-tb-action="mes-morceaux"]', 'le bouton fichiers (« Mes morceaux… » du menu)'],
-    ['#tb-menu [data-tb-action="importer"]',     'le bouton importer (menu du morceau)'],
-    ['#tb-menu [data-tb-action="exporter"]',     'le bouton exporter (menu du morceau)'],
+    ['#file-menu-btn',                           'le bouton « Fichiers » (importer, exporter et sauvegarde depuis le lot C, 25/12)'],
 ];
 // LOT 10a : le téléphone a la même barre du haut (titre, Enregistrer, menu du morceau), à 44px ; la carte Morceau a perdu son en-tête. Les sept
 // adresses d'origine (#song-select, #song-files…) n'y sont donc plus à l'écran : on éprouve les mêmes que l'ordinateur — le titre et Enregistrer
@@ -189,7 +188,12 @@ async function fermerMenu(page) {
     const modeTel = await m.evaluate(() => window.app.appMode);
     check(modeTel === 'edit', `téléphone : double toucher puis « Réglages du son » font entrer en mode Modification — mode ${modeTel}`);
     await eprouver(m, 'téléphone, mode Modification', TELEPHONE);
-    await eprouver(m, 'téléphone, mode Modification, menu du morceau ouvert', await ouvrirMenu(m, BUREAU_MENU));
+    // Le panneau d'accord couvre la bande du bas, donc « Fichiers » : « Mes morceaux » (qui porte aussi les sauvegardes) reste atteignable par le titre,
+    // et « Fichiers » revient dès que le panneau est fermé.
+    await eprouver(m, 'téléphone, mode Modification, menu du morceau ouvert', await ouvrirMenu(m, BUREAU_MENU.slice(0, 1)));
+    await fermerMenu(m);
+    await m.keyboard.press('Escape'); await m.waitForTimeout(500);
+    await eprouver(m, 'téléphone, panneau d\'accord refermé', BUREAU_MENU.slice(1));
 
     check(erreurs.length === 0, `aucune erreur JavaScript pendant le parcours — ${erreurs.join(' | ') || 'aucune'}`);
     await browser.close();

@@ -4,8 +4,8 @@
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
-  bibliotheque, morceauxStockes, titre, toast, ouvrirMenuMorceau, menuMorceau, ouvrirMesMorceaux, fenetreMorceaux, ligne,
-  telecharger, jsonDe, fichierJson, preparerImport, repondreAuxBoitesNatives, modifierLeMorceau, choisirDansMenuMorceau, noms, Telechargement,
+  bibliotheque, morceauxStockes, titre, toast, sauvegarder, reprendreUneSauvegarde, ouvrirMenuMorceau, menuMorceau, ouvrirMesMorceaux, fenetreMorceaux, ligne,
+  telecharger, jsonDe, fichierJson, preparerImport, repondreAuxBoitesNatives, modifierLeMorceau, noms, Telechargement,
 } from './aide-fichiers';
 
 const DEUX = [
@@ -14,23 +14,19 @@ const DEUX = [
 ];
 const ouvrirAvecDeux = (ouvrirAppli: (o?: any) => Promise<Page>) => ouvrirAppli({ reglages: bibliotheque(DEUX, 'a') });
 
-async function exporterDepuisLeMenu(page: Page, cible: 'Ce morceau' | 'Toute la bibliothèque'): Promise<Telechargement> {
-  await ouvrirMenuMorceau(page);
-  await menuMorceau(page).getByRole('menuitem', { name: 'Exporter…' }).click();
-  return telecharger(page, () => page.getByText(cible, { exact: true }).click());
-}
+const exporterDepuisLeMenu = (page: Page, cible: 'ce morceau' | 'toute la bibliothèque'): Promise<Telechargement> => telecharger(page, () => sauvegarder(page, cible));
 const accordsDuFichier = (s: any): string[] => s.sections.flatMap((p: any) => p.chords.map((c: any) => c.root + (c.quality || '')));
 const importerPar = async (page: Page, declencher: () => Promise<unknown>, fichier: ReturnType<typeof fichierJson>) => {
   await preparerImport(page, fichier);
   await declencher();
 };
 const importerParLeMenu = (page: Page, fichier: ReturnType<typeof fichierJson>) =>
-  importerPar(page, () => choisirDansMenuMorceau(page, 'Importer…'), fichier);
+  importerPar(page, () => reprendreUneSauvegarde(page), fichier);
 
 test.describe('Export JSON @fichiers', () => {
-  test('« Exporter… » › « Ce morceau » télécharge une sauvegarde JSON du seul morceau ouvert @critique', async ({ ouvrirAppli, garde }) => {
+  test('Fichiers › « Sauvegarde de ce morceau » télécharge une sauvegarde JSON du seul morceau ouvert @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const t = await exporterDepuisLeMenu(page, 'Ce morceau');
+    const t = await exporterDepuisLeMenu(page, 'ce morceau');
     expect(t.nom).toMatch(/^HarmoHub - Alpha - Morceau - \d{4}-\d{2}-\d{2} \d{4}\.json$/);
     const j = jsonDe(t);
     expect(j.app).toBe('HarmoHub');
@@ -43,9 +39,9 @@ test.describe('Export JSON @fichiers', () => {
     expect(garde.bloquees).toEqual([]);
   });
 
-  test('« Exporter… » › « Toute la bibliothèque » télécharge tous les morceaux @critique', async ({ ouvrirAppli }) => {
+  test('Fichiers › « Sauvegarde de toute la bibliothèque » télécharge tous les morceaux @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const t = await exporterDepuisLeMenu(page, 'Toute la bibliothèque');
+    const t = await exporterDepuisLeMenu(page, 'toute la bibliothèque');
     expect(t.nom).toMatch(/^HarmoHub - Bibliotheque - \d{4}-\d{2}-\d{2} \d{4}\.json$/);
     const j = jsonDe(t);
     expect(j.kind).toBe('library-backup');
@@ -57,17 +53,17 @@ test.describe('Export JSON @fichiers', () => {
   test('la fenêtre « Mes morceaux » exporte un morceau (bouton de sa ligne) ou toute la bibliothèque @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
     await ouvrirMesMorceaux(page);
-    const un = await telecharger(page, () => ligne(page, 'Bravo').getByRole('button', { name: 'Exporter ce morceau en JSON' }).click());
+    const un = await telecharger(page, () => ligne(page, 'Bravo').getByRole('button', { name: 'Sauvegarde de ce morceau' }).click());
     expect(un.nom).toMatch(/^HarmoHub - Bravo - Morceau - /);
     expect(jsonDe(un).songs.map((s: any) => s.name)).toEqual(['Bravo']);
-    const tout = await telecharger(page, () => fenetreMorceaux(page).getByRole('button', { name: 'Exporter toute la bibliothèque' }).click());
+    const tout = await telecharger(page, () => fenetreMorceaux(page).getByRole('button', { name: 'Sauvegarde de toute la bibliothèque' }).click());
     expect(tout.nom).toMatch(/^HarmoHub - Bibliotheque - /);
     expect(jsonDe(tout).songs).toHaveLength(2);
   });
 
   test('le fichier garde les réglages du morceau (tonalité, mesure, tempo, parties) et son identifiant', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const s = jsonDe(await exporterDepuisLeMenu(page, 'Ce morceau')).songs[0];
+    const s = jsonDe(await exporterDepuisLeMenu(page, 'ce morceau')).songs[0];
     expect(s.id).toBe('a');
     expect(s.sections.map((p: any) => p.title)).toEqual(['Couplet']);
     expect(s.sections[0].chords[0]).toMatchObject({ root: 'C', beats: 4 });
@@ -76,14 +72,14 @@ test.describe('Export JSON @fichiers', () => {
 
   test('un morceau sans modification exporté depuis le menu contient bien ce qui est à l\'écran', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const s = jsonDe(await exporterDepuisLeMenu(page, 'Ce morceau')).songs[0];
+    const s = jsonDe(await exporterDepuisLeMenu(page, 'ce morceau')).songs[0];
     expect(accordsDuFichier(s)).toEqual(await noms(page));
   });
 
   test('« Ce morceau » exporte les modifications non enregistrées de l\'écran', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
     await modifierLeMorceau(page, 'Refrain');
-    const s = jsonDe(await exporterDepuisLeMenu(page, 'Ce morceau')).songs[0];
+    const s = jsonDe(await exporterDepuisLeMenu(page, 'ce morceau')).songs[0];
     expect(s.sections[0].title).toBe('Refrain');
   });
 });
@@ -91,12 +87,12 @@ test.describe('Export JSON @fichiers', () => {
 test.describe('Import JSON @fichiers', () => {
   // Un fichier de sauvegarde fabriqué à partir d'un vrai export (même forme), puis retouché.
   async function fichierDeSauvegarde(page: Page, retouche: (song: any) => void, nom = 'sauvegarde.json') {
-    const j = jsonDe(await exporterDepuisLeMenu(page, 'Ce morceau'));
+    const j = jsonDe(await exporterDepuisLeMenu(page, 'ce morceau'));
     retouche(j.songs[0]);
     return fichierJson(nom, j);
   }
 
-  test('« Importer… » ajoute un morceau absent de la bibliothèque, sans toucher aux autres @critique', async ({ ouvrirAppli, garde }) => {
+  test('« Reprendre une sauvegarde » ajoute un morceau absent de la bibliothèque, sans toucher aux autres @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
     const f = await fichierDeSauvegarde(page, (s) => { s.id = 'etranger'; s.name = 'Étranger'; s.sections[0].chords = s.sections[0].chords.slice(0, 1); });
     await importerParLeMenu(page, f);
@@ -212,14 +208,14 @@ test.describe('Import JSON @fichiers', () => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
     repondreAuxBoitesNatives(page, true);
     await ouvrirMesMorceaux(page);
-    const sauvegarde = await telecharger(page, () => fenetreMorceaux(page).getByRole('button', { name: 'Exporter toute la bibliothèque' }).click());
+    const sauvegarde = await telecharger(page, () => fenetreMorceaux(page).getByRole('button', { name: 'Sauvegarde de toute la bibliothèque' }).click());
     await ligne(page, 'Bravo').getByRole('button', { name: 'Supprimer' }).click();
     await expect(ligne(page, 'Bravo')).toHaveCount(0);
     await ligne(page, 'Alpha').getByRole('button', { name: 'Supprimer' }).click();
     await expect(fenetreMorceaux(page).locator('.file-row')).toHaveCount(0);
     expect(await morceauxStockes(page)).toEqual([]);
     await preparerImport(page, fichierJson(sauvegarde.nom, sauvegarde.texte));
-    await fenetreMorceaux(page).getByRole('button', { name: 'Importer une bibliothèque' }).click();
+    await fenetreMorceaux(page).getByRole('button', { name: 'Reprendre une sauvegarde' }).click();
     await expect.poll(async () => (await morceauxStockes(page)).map(m => m.name).sort()).toEqual(['Alpha', 'Bravo']);
     const retrouves = await morceauxStockes(page);
     expect(retrouves.find(m => m.name === 'Alpha')!.accords).toEqual(['C', 'G']);
@@ -227,11 +223,11 @@ test.describe('Import JSON @fichiers', () => {
     await expect(ligne(page, 'Bravo')).toContainText('3 accord(s)');
   });
 
-  test('« Importer une bibliothèque » avec un fichier invalide ne change rien', async ({ ouvrirAppli }) => {
+  test('« Reprendre une sauvegarde » (Mes morceaux) avec un fichier invalide ne change rien', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
     await ouvrirMesMorceaux(page);
     await preparerImport(page, fichierJson('mauvais.json', { pas: 'une sauvegarde' }));
-    await fenetreMorceaux(page).getByRole('button', { name: 'Importer une bibliothèque' }).click();
+    await fenetreMorceaux(page).getByRole('button', { name: 'Reprendre une sauvegarde' }).click();
     await expect(toast(page)).toContainText('Fichier invalide');
     await expect(fenetreMorceaux(page).locator('.file-row')).toHaveCount(2);
   });

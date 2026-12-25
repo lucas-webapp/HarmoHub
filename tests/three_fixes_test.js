@@ -52,20 +52,20 @@ plan(14);
 
     // « Exporter… » ouvre d'abord un choix de portée : un clic ne télécharge donc plus directement. LOT 3 : le geste est désormais
     // titre du morceau → « Exporter… » (l'ancienne flèche de la carte Morceau est masquée sur ordinateur) ; le code derrière est le même.
-    await page.click('#tb-titre');
-    await page.click('#tb-menu [data-tb-action="exporter"]');
+    // LOT C (25/12) : la sauvegarde est dans « Fichiers », ses deux portées y sont deux lignes.
+    await page.click('#file-menu-btn');
     await page.waitForTimeout(300);
     const menu = await page.evaluate(() => {
-        const m = document.getElementById('backup-scope-menu');
-        return { visible: m && !m.hidden, portees: m ? [...m.querySelectorAll('button')].map(b => b.dataset.backupScope) : [] };
+        const m = document.getElementById('file-menu');
+        return { visible: m && !m.hidden, portees: m ? [...m.querySelectorAll('[data-file-action^="sauver-"]')].map(b => b.dataset.fileAction) : [] };
     });
     console.log(JSON.stringify(menu));
-    check(menu.visible && menu.portees.join(',') === 'song,library',
+    check(menu.visible && menu.portees.join(',') === 'sauver-morceau,sauver-bibliotheque',
         `le bouton propose bien les deux portées avant d'exporter — ${JSON.stringify(menu.portees)}`);
 
     const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 10000 }),
-        page.click('#backup-scope-menu button[data-backup-scope="library"]'),
+        page.click('#file-menu [data-file-action="sauver-bibliotheque"]'),
     ]);
     console.log('export téléchargé :', download.suggestedFilename());
     check(download.suggestedFilename().endsWith('.json'),
@@ -79,14 +79,14 @@ plan(14);
         window.__importOrig = input.click;
         input.click = () => { window.__importClique = true; };
     });
-    await page.click('#tb-titre');
-    await page.click('#tb-menu [data-tb-action="importer"]');
+    await page.click('#file-menu-btn');
+    await page.click('#file-menu [data-file-action="reprendre"]');
     const importCable = await page.evaluate(() => {
         const input = document.getElementById('song-import-input');
         input.click = window.__importOrig;
         return window.__importClique;
     });
-    check(importCable, "l'entrée « Importer… » du menu déclenche bien le champ de fichier caché");
+    check(importCable, "l'entrée « Reprendre une sauvegarde » du menu déclenche bien le champ de fichier caché");
 
     console.log('=== 2. Resizing a chord in the grid extends with HELD notes, not the looped preset ===');
     await page.evaluate(() => {

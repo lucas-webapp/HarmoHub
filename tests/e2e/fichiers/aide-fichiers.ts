@@ -62,8 +62,8 @@ export async function enregistrerSous(page: Page, nom: string) {
 
 // Une modification d'utilisateur qui marche aussi au téléphone : changer le titre de la partie (le champ « Section »).
 export async function modifierLeMorceau(page: Page, texte = 'Refrain') {
-  await page.getByRole('textbox', { name: 'Section' }).first().fill(texte);
-  await page.getByRole('textbox', { name: 'Section' }).first().press('Enter');
+  await page.getByRole('textbox', { name: 'Partie', exact: true }).first().fill(texte);
+  await page.getByRole('textbox', { name: 'Partie', exact: true }).first().press('Enter');
   await expect(etat(page)).toContainText('Non enregistré');
 }
 
@@ -170,6 +170,10 @@ export async function choisirDansMenuFichiers(page: Page, entree: RegExp | strin
   await ouvrirMenuFichiers(page);
   await page.getByRole('button', { name: entree }).click();
 }
+
+// La SAUVEGARDE (le fichier qu'HarmoHub sait relire) : dans « Fichiers » avec les autres exports depuis le lot C (25/12), au lieu du « Exporter… » du menu du titre.
+export const sauvegarder = (page: Page, cible: 'ce morceau' | 'toute la bibliothèque') => choisirDansMenuFichiers(page, new RegExp(`^Sauvegarde de ${cible}`));
+export const reprendreUneSauvegarde = (page: Page) => choisirDansMenuFichiers(page, 'Reprendre une sauvegarde');
 
 export const jsonDe = (t: Telechargement) => JSON.parse(t.texte);
 

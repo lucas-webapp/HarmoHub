@@ -160,14 +160,14 @@ const sonde = (sel) => {
     check(bureau.originalSeq && bureau.originalClose,
         'ordinateur : et pour cause, le bouton du séquenceur ET la croix de fermeture y sont déjà à l\'écran');
 
-    console.log('\n=== E. Non-régression de libellé : « Ajouter section » ===');
+    console.log('\n=== E. Non-régression de libellé : « Ajouter partie » ===');
     // Signalé par l'utilisateur : « Tu avais également modifié l'encadré vert "Ajouter une partie" en
-    // "Ajouter section" sous la grille, j'ai l'impression que cela a régressé. » Vérifié dans
+    // "Ajouter partie" sous la grille, j'ai l'impression que cela a régressé. » Vérifié dans
     // l'historique : le commit 69d70ea avait bien renommé le bouton, et ee19b67 — celui qui le passait
     // en vert — a réécrit la ligne entière et remis l'ancien libellé au passage. Un banc plutôt qu'une
     // promesse : c'est le genre de retour en arrière qu'une réécriture de ligne refait sans le vouloir.
     const libelle = await page.evaluate(() => (document.getElementById('add-section').textContent || '').trim());
-    check(libelle === 'Ajouter section', `le bouton sous la grille dit « ${libelle} » (attendu « Ajouter section »)`);
+    check(libelle === 'Ajouter partie', `le bouton sous la grille dit « ${libelle} » (attendu « Ajouter partie »)`);
 
     check(erreurs.length === 0, `aucune erreur JavaScript — ${erreurs.join(' | ') || 'aucune'}`);
     await browser.close();

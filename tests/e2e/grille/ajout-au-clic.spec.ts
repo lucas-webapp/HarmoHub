@@ -48,7 +48,7 @@ test.describe('Ajout au clic @grille @ordinateur', () => {
 
   test('l\'insertion dans la seconde partie ne touche pas la première', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await page.getByRole('button', { name: 'Ajouter une section' }).click();
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
     await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
     const plus2 = page.getByRole('textbox', { name: 'Ajouter un accord à la fin de cette partie' }).nth(1);
     await plus2.fill('Dm//G'); await plus2.press('Enter');

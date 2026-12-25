@@ -111,8 +111,8 @@ const nbAccords = (p) => p.evaluate(() => loadProgressionSections()[0].chords.le
             return { ouvert: !m.hidden, dansEcran: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, lignes: [...new Set(lignes.map(b => Math.round(b.getBoundingClientRect().height)))], actions: lignes.map(b => b.dataset.tbAction) };
         });
         check(menu.ouvert && menu.dansEcran, `toucher le titre ouvre le menu du morceau, entièrement dans l'écran (${JSON.stringify(menu.dansEcran)})`);
-        check(JSON.stringify(menu.lignes) === '[44]' && ['mes-morceaux', 'nouveau', 'renommer', 'dupliquer', 'importer', 'exporter', 'historique'].every(a => menu.actions.includes(a)),
-            `ses lignes sont à 44px (${menu.lignes}) et il offre tout ce que portait la carte Morceau (mes morceaux, nouveau, renommer, importer, exporter…)`);
+        check(JSON.stringify(menu.lignes) === '[44]' && ['mes-morceaux', 'nouveau', 'renommer', 'dupliquer', 'historique'].every(a => menu.actions.includes(a)) && !menu.actions.includes('exporter'),
+            `ses lignes sont à 44px (${menu.lignes}) et il offre mes morceaux, nouveau, renommer, dupliquer, historique ; importer et exporter sont dans « Fichiers » (lot C, 25/12)`);
         await toucher(p, '#tb-menu [data-song-id="s2"]');
         await p.waitForTimeout(400);
         const ouvert = await p.evaluate(() => ({ id: localStorage.getItem('harmohubCurrentSongId'), titre: document.getElementById('tb-titre-nom').textContent, menu: document.getElementById('tb-menu').hidden }));

@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612251800">
+    <link rel="stylesheet" href="style.css?v=202612252000">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612251800">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612252000">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -103,7 +103,7 @@
 
     <!-- Menu ⋯ d'un en-tête de partie (lot 5c) : un seul pour toutes les parties, rempli à l'ouverture (voir ouvrirMenuPartie). -->
     <div id="partie-menu" class="tb-menu partie-menu" role="menu" aria-label="Partie" hidden></div>
-    <!-- Clic droit dans le VIDE de la grille (L5b, 14/11, « le clic droit marche bien, on le laisse ») : « Ajouter une section ». Un seul article, mêmes classes que le
+    <!-- Clic droit dans le VIDE de la grille (L5b, 14/11, « le clic droit marche bien, on le laisse ») : « Ajouter une partie ». Un seul article, mêmes classes que le
          menu ⋯ d'une partie (le verre les habille déjà). Ordinateur seulement ; déclaré dans this._popups (voir ouvrirMenuGrilleVide). -->
     <!-- PROPOSITION DE RENOMMER (L6bis, 15/11) : « si j'ajoute une 9e, j'aimerais que l'application me propose de renommer l'accord » (l'utilisateur). Remplie par proposerRenommage (sequenceur.js)
          quand une note ajoutée au séquenceur, tenue assez longtemps, complète exactement une autre qualité d'accord. Ordinateur seulement. -->
@@ -113,7 +113,7 @@
         <button type="button" id="proposition-nom-fermer" class="icon-btn" aria-label="Ignorer" title="Ignorer"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="grille-vide-menu" class="tb-menu partie-menu" role="menu" aria-label="Grille" hidden>
-        <button type="button" role="menuitem" class="tb-mi" id="gvm-section" data-vide-action="section"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="tb-mi-libelle">Ajouter une section</span></button>
+        <button type="button" role="menuitem" class="tb-mi" id="gvm-section" data-vide-action="section"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="tb-mi-libelle">Ajouter une partie</span></button>
     </div>
     <!-- FENÊTRE D'AJOUT AU CLIC (L6c, 14/11, lettre Q.3 : « je n'aurais pas toujours envie d'utiliser le clavier ») : un double-clic sur le « + » du bout d'une partie ouvre cette fenêtre
          (le style de la bulle d'accord) : la fondamentale en 12 notes, le type, « Ajouter » ; elle reste ouverte pour enchaîner. Remplace le bouton « + Accord » de l'en-tête de partie à
@@ -140,69 +140,32 @@
         <button type="button" id="bs-fermer" class="bs-btn bs-icone" data-bs="fermer" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="context-menu" class="context-menu" hidden>
-        <!-- Clic droit sur une case, ordinateur (lot 7b) : « clic droit = copier, coller, pipettes, insérer, dupliquer, supprimer ». Copier / Coller sont ceux de
-             Ctrl+C / Ctrl+V (une NOUVELLE case), d'où la touche affichée — à ne pas confondre avec les pipettes plus bas, qui retouchent une case existante. -->
-        <!-- Essai neutre du 02/12 (LE-05) : « lire d'ici » existait sans le dire (case choisie + Lecture). Le menu le dit, et il joue vraiment d'ici, boucle ou non. -->
-        <button type="button" data-ctx-action="play-from" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span class="ctx-label">Lire d'ici</span></button>
-        <!-- Exporter en MIDI depuis la case (essai neutre du 02/12, EX-09) : le menu « Fichiers » désélectionne au clic, la sélection n'y survit pas. Ici elle est encore là. -->
-        <button type="button" data-ctx-action="export-midi" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="ctx-label">Exporter en MIDI…</span></button>
-        <button type="button" data-ctx-action="copy-chord" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="ctx-label">Copier</span><span class="ctx-touche">Ctrl+C</span></button>
-        <button type="button" data-ctx-action="paste-after" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="ctx-label">Coller après</span><span class="ctx-touche">Ctrl+V</span></button>
-        <button type="button" data-ctx-action="insert-before" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="ctx-label">Insérer avant…</span></button>
-        <button type="button" data-ctx-action="insert-after" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="ctx-label">Insérer après…</span></button>
-        <button type="button" data-ctx-action="rename">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            <span class="ctx-label">Renommer</span>
-        </button>
-        <!-- Refonte du séquenceur, point B : le double-clic sur une case OUVRE l'accord ; retaper son nom passe par ici (même crayon que Renommer). -->
-        <button type="button" data-ctx-action="rename-chord" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            <span class="ctx-label">Renommer</span>
-        </button>
-        <button type="button" data-ctx-action="duplicate" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-            <span class="ctx-label">Dupliquer</span>
-        </button>
-        <button type="button" data-ctx-action="octave-up" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-            <span class="ctx-label">Octave +1</span>
-        </button>
-        <button type="button" data-ctx-action="octave-down" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m5 12 7 7 7-7"/></svg>
-            <span class="ctx-label">Octave -1</span>
-        </button>
-        <button type="button" data-ctx-action="sequencer" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-6"/><path d="M10 20V6"/><path d="M16 20v-9"/><path d="M20 20v-4"/></svg>
-            <span class="ctx-label">Séquenceur</span>
-        </button>
-        <!-- Les 3 pipettes de la grille (Accord/Rythme/Tout, voir copyChordIdentity/copyChordRhythm/
-             copyChordAll dans script.js) partagent toutes le MÊME pinceau (virole à rainure, poils en
-             bas au bord irrégulier — dessiné d'après une photo de référence fournie par l'utilisateur,
-             en contour comme le reste du menu, ni pipette-goutte ni badge arbitraire : ces versions-là
-             ont été jugées peu parlantes). Seule la matière sous les poils change, et porte tout le sens
-             (retour utilisateur : "ça n'a pas de cohérence avec ce que fait vraiment le pinceau") :
-               - Accord (fondamentale + voicing) : la lettre d'un nom d'accord (« C » = Do).
-               - Rythme (motif du séquenceur + durée) : des blocs, comme les pas du séquenceur.
-               - Tout : la trace pleine, d'un seul bloc.
-             Copier et Coller réutilisent volontairement la même icône dans chaque paire : le libellé
-             suffit à les distinguer, sans ajouter un langage visuel de plus. -->
-        <button type="button" data-ctx-action="copy-identity" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><text x="12" y="22.3" text-anchor="middle" font-size="8.6" font-weight="700" font-family="Arial, sans-serif" fill="currentColor" stroke="none">C</text></svg>
-            <span class="ctx-label">Copier l'accord</span>
-        </button>
-        <button type="button" data-ctx-action="paste-identity" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><text x="12" y="22.3" text-anchor="middle" font-size="8.6" font-weight="700" font-family="Arial, sans-serif" fill="currentColor" stroke="none">C</text></svg>
-            <span class="ctx-label">Coller l'accord</span>
-        </button>
-        <button type="button" data-ctx-action="copy-rhythm" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.5" width="5.2" height="2.3" rx="1.15" fill="currentColor" stroke="none"/><rect x="10.1" y="19.5" width="2.5" height="2.3" rx="1.15" fill="currentColor" stroke="none"/><rect x="14.1" y="19.5" width="6.5" height="2.3" rx="1.15" fill="currentColor" stroke="none"/></svg>
-            <span class="ctx-label">Copier le rythme</span>
-        </button>
-        <button type="button" data-ctx-action="paste-rhythm" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.5" width="5.2" height="2.3" rx="1.15" fill="currentColor" stroke="none"/><rect x="10.1" y="19.5" width="2.5" height="2.3" rx="1.15" fill="currentColor" stroke="none"/><rect x="14.1" y="19.5" width="6.5" height="2.3" rx="1.15" fill="currentColor" stroke="none"/></svg>
-            <span class="ctx-label">Coller le rythme</span>
-        </button>
-        <!-- « Ce rythme pour toute la partie ». Il était né comme le pendant, côté rythme, du bouton
+        <!-- CLIC DROIT SUR UN ACCORD EN QUATRE GROUPES (lot C, 25/12 ; proposition 2 de l'essai du 24/12 : 17 lignes d'affilée, quatre « Copier » différents, le même crayon pour Modifier
+             et Renommer). 1. ouvrir ou écouter ; 2. la case (copier, dupliquer, insérer) ; 3. ce que l'accord joue (octave, intensité, rythme, pinceau) ; 4. sortir ou enlever.
+             Aucune fonction n'a disparu : Octave, Insérer et le pinceau tiennent chacun sur UNE ligne, avec leurs choix côte à côte. Un groupe ou une rangée sans rien à montrer s'efface
+             tout seul (style.css, :has) : les morceaux et les dossiers de « Mes morceaux », qui partagent ce menu, n'y voient que Renommer et Supprimer. -->
+        <div class="ctx-groupe">
+            <!-- Essai neutre du 02/12 (LE-05) : « lire d'ici » existait sans le dire (case choisie + Lecture). Le menu le dit, et il joue vraiment d'ici, boucle ou non. -->
+            <button type="button" data-ctx-action="play-from" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span class="ctx-label">Lire d'ici</span></button>
+            <button type="button" data-ctx-action="rename"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="ctx-label">Renommer</span></button>
+            <!-- Refonte du séquenceur, point B : le double-clic sur une case OUVRE l'accord ; retaper son nom passe par ici (même crayon que Renommer). -->
+            <!-- « Tt » et curseur de texte : le crayon est celui de « Modifier ». -->
+            <button type="button" data-ctx-action="rename-chord" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7V5h10v2"/><path d="M10 5v13"/><path d="M8 18h4"/><path d="M17 9h4M19 9v10M17 19h4"/></svg><span class="ctx-label">Renommer</span></button>
+            <button type="button" data-ctx-action="sequencer" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-6"/><path d="M10 20V6"/><path d="M16 20v-9"/><path d="M20 20v-4"/></svg><span class="ctx-label">Séquenceur</span></button>
+        </div>
+        <div class="ctx-groupe">
+            <!-- Copier / Coller sont ceux de Ctrl+C / Ctrl+V (une NOUVELLE case), d'où la touche affichée : à ne pas confondre avec le pinceau du groupe suivant, qui retouche une case existante. -->
+            <button type="button" data-ctx-action="copy-chord" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="ctx-label">Copier</span><span class="ctx-touche">Ctrl+C</span></button>
+            <button type="button" data-ctx-action="paste-after" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="ctx-label">Coller après</span><span class="ctx-touche">Ctrl+V</span></button>
+            <button type="button" data-ctx-action="duplicate" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span class="ctx-label">Dupliquer</span></button>
+            <div class="ctx-rangee" role="group" aria-label="Insérer"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="ctx-rangee-nom">Insérer</span><span class="ctx-seg"><button type="button" data-ctx-action="insert-before" title="Ajouter un accord avant celui-ci" aria-label="Insérer avant…" hidden>avant</button><button type="button" data-ctx-action="insert-after" title="Ajouter un accord après celui-ci" aria-label="Insérer après…" hidden>après</button></span></div>
+        </div>
+        <div class="ctx-groupe">
+            <div class="ctx-rangee" role="group" aria-label="Octave"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4"/><path d="m8 15 4 4 4-4"/></svg><span class="ctx-rangee-nom">Octave</span><span class="ctx-seg"><button type="button" data-ctx-action="octave-down" title="Une octave plus bas" aria-label="Octave -1" hidden>−1</button><button type="button" data-ctx-action="octave-up" title="Une octave plus haut" aria-label="Octave +1" hidden>+1</button></span></div>
+            <!-- Intensité : cinq niveaux, dans un menu à part plutôt que cinq lignes ici — ce menu en
+             compte déjà onze, et cinq de plus l'auraient rendu illisible. -->
+            <button type="button" data-ctx-action="intensity" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 20V14"/><path d="M5 10V4"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 20V16"/><path d="M12 12V4"/><circle cx="12" cy="14" r="2" fill="currentColor" stroke="none"/><path d="M19 20V9"/><path d="M19 5V4"/><circle cx="19" cy="7" r="2" fill="currentColor" stroke="none"/></svg><span class="ctx-label">Intensité…</span></button>
+            <!-- « Ce rythme pour toute la partie ». Il était né comme le pendant, côté rythme, du bouton
              « ce son pour tout le morceau » — lequel a depuis disparu, le son étant devenu un réglage
              unique du morceau. Celui-ci reste, et pour une raison qui n'a rien de symétrique : le
              rythme, lui, DIFFÈRE d'une partie à l'autre (un couplet et un refrain n'ont presque
@@ -215,30 +178,19 @@
              tout le travail d'allègement des cartes. Icône : la même feuille rythmique que les deux
              pipettes juste au-dessus (on parle bien de la même chose) mais répétée sur trois cases,
              pour dire « à tous les accords » plutôt que « à un autre ». -->
-        <!-- Intensité : cinq niveaux, dans un menu à part plutôt que cinq lignes ici — ce menu en
-             compte déjà onze, et cinq de plus l'auraient rendu illisible. -->
-        <button type="button" data-ctx-action="intensity" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 20V14"/><path d="M5 10V4"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 20V16"/><path d="M12 12V4"/><circle cx="12" cy="14" r="2" fill="currentColor" stroke="none"/><path d="M19 20V9"/><path d="M19 5V4"/><circle cx="19" cy="7" r="2" fill="currentColor" stroke="none"/></svg>
-            <span class="ctx-label">Intensité…</span>
-        </button>
-        <button type="button" data-ctx-action="rhythm-to-section" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 2.6a1.05 1.05 0 0 1 2.1 0l.2 3.6h-2.5z"/><path d="M8.6 6.2h6.8v3.2H8.6z"/><path d="M8.6 7.8h6.8"/><path d="M8.6 9.4h6.8v3.2l-1.15 1.5-1.1-1.25-1.15 1.4-1.1-1.3-1.15 1.35-1.15-1.35z"/><rect x="2.2" y="17.4" width="6" height="4.4" rx="1.2"/><rect x="9" y="17.4" width="6" height="4.4" rx="1.2"/><rect x="15.8" y="17.4" width="6" height="4.4" rx="1.2"/><path d="M5.2 19v1.2M11.9 19v1.2M18.8 19v1.2"/></svg>
-            <span class="ctx-label">Ce rythme pour toute la partie</span>
-        </button>
-        <button type="button" data-ctx-action="copy-all" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.2" width="17.2" height="2.9" rx="1.45" fill="currentColor" stroke="none"/></svg>
-            <span class="ctx-label">Copier tout</span>
-        </button>
-        <button type="button" data-ctx-action="paste-all" hidden>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.2" width="17.2" height="2.9" rx="1.45" fill="currentColor" stroke="none"/></svg>
-            <span class="ctx-label">Coller tout</span>
-        </button>
-        <button type="button" data-ctx-action="delete">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-            <span class="ctx-label">Supprimer</span>
-        </button>
+            <button type="button" data-ctx-action="rhythm-to-section" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 2.6a1.05 1.05 0 0 1 2.1 0l.2 3.6h-2.5z"/><path d="M8.6 6.2h6.8v3.2H8.6z"/><path d="M8.6 7.8h6.8"/><path d="M8.6 9.4h6.8v3.2l-1.15 1.5-1.1-1.25-1.15 1.4-1.1-1.3-1.15 1.35-1.15-1.35z"/><rect x="2.2" y="17.4" width="6" height="4.4" rx="1.2"/><rect x="9" y="17.4" width="6" height="4.4" rx="1.2"/><rect x="15.8" y="17.4" width="6" height="4.4" rx="1.2"/><path d="M5.2 19v1.2M11.9 19v1.2M18.8 19v1.2"/></svg><span class="ctx-label">Ce rythme pour toute la partie</span></button>
+            <!-- LE PINCEAU (copyChordIdentity / copyChordRhythm / copyChordAll) : reprendre une partie d'un accord et l'appliquer à un autre, sans créer de case. « Reprendre » choisit quoi :
+                 l'accord (fondamentale et voicing), le rythme (motif et durée), ou tout ; « Appliquer » n'apparaît qu'ensuite, avec ce qui a été repris. Le pinceau est celui dessiné d'après la
+                 photo de l'utilisateur ; ses trois variantes tenaient chacune sur une ligne, les mots les remplacent. -->
+            <div class="ctx-rangee" role="group" aria-label="Reprendre"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.2" width="17.2" height="2.9" rx="1.45" fill="currentColor" stroke="none"/></svg><span class="ctx-rangee-nom">Reprendre</span><span class="ctx-seg"><button type="button" data-ctx-action="copy-identity" title="Reprendre l'accord et son voicing, sans la durée ni le rythme" aria-label="Copier l'accord" hidden>accord</button><button type="button" data-ctx-action="copy-rhythm" title="Reprendre le rythme et la durée, sans les notes" aria-label="Copier le rythme" hidden>rythme</button><button type="button" data-ctx-action="copy-all" title="Reprendre l'accord, son voicing, son rythme et sa durée" aria-label="Copier tout" hidden>tout</button></span></div>
+            <div class="ctx-rangee" role="group" aria-label="Appliquer"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.95 3.5a1.05 1.05 0 0 1 2.1 0l.2 4.35h-2.5z"/><path d="M8.6 7.85h6.8v3.5H8.6z"/><path d="M8.6 9.6h6.8"/><path d="M8.6 11.35h6.8v3.5l-1.15 1.6-1.1-1.35-1.15 1.5-1.1-1.4-1.15 1.45-1.15-1.45z"/><rect x="3.4" y="19.2" width="17.2" height="2.9" rx="1.45" fill="currentColor" stroke="none"/></svg><span class="ctx-rangee-nom">Appliquer</span><span class="ctx-seg"><button type="button" data-ctx-action="paste-identity" title="Appliquer ici l'accord repris" aria-label="Coller l'accord" hidden>accord</button><button type="button" data-ctx-action="paste-rhythm" title="Appliquer ici le rythme repris" aria-label="Coller le rythme" hidden>rythme</button><button type="button" data-ctx-action="paste-all" title="Appliquer ici tout ce qui a été repris" aria-label="Coller tout" hidden>tout</button></span></div>
+        </div>
+        <div class="ctx-groupe">
+            <!-- Exporter en MIDI depuis la case (essai neutre du 02/12, EX-09) : le menu « Fichiers » désélectionne au clic, la sélection n'y survit pas. Ici elle est encore là. -->
+            <button type="button" data-ctx-action="export-midi" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="ctx-label">Exporter en MIDI…</span></button>
+            <button type="button" data-ctx-action="delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg><span class="ctx-label">Supprimer</span></button>
+        </div>
     </div>
-
     <!-- Rempli dynamiquement (voir openSectionPicker) : demande dans quelle partie insérer un ajout
          en lot ("/", ajout rapide) quand il y en a plusieurs — même style que #context-menu. -->
     <!-- LES DEUX MENUS D'ICÔNES VIVENT ICI, PAS DANS LEUR BOUTON.
@@ -287,7 +239,7 @@
                     <p>Des modifications ne sont pas enregistrées et seront perdues si tu continues.</p>
                     <div class="unsaved-modal-actions">
                         <button type="button" id="unsaved-save-continue" class="btn-blue">Enregistrer et continuer</button>
-                        <button type="button" id="unsaved-export-continue" class="btn-sec">Exporter en JSON et continuer</button>
+                        <button type="button" id="unsaved-export-continue" class="btn-sec">Faire une sauvegarde et continuer</button>
                         <button type="button" id="unsaved-discard" class="btn-stop">Continuer sans enregistrer</button>
                         <button type="button" id="unsaved-cancel" class="btn-sec">Annuler</button>
                     </div>
@@ -1048,10 +1000,10 @@
                              flèches-ci et le panneau Paramètres > Fichiers. Chacune demande d'abord la
                              PORTÉE — ce morceau ou toute la bibliothèque — les deux servant
                              régulièrement (voir openTransferScopeMenu dans script.js). -->
-                        <button type="button" id="song-export" class="icon-btn" title="Exporter (ce morceau ou toute la bibliothèque)" aria-label="Exporter un morceau ou la bibliothèque" aria-haspopup="menu">
+                        <button type="button" id="song-export" class="icon-btn" title="Sauvegarde (ce morceau ou toute la bibliothèque)" aria-label="Sauvegarde du morceau ou de la bibliothèque" aria-haspopup="menu">
                             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
                         </button>
-                        <button type="button" id="song-import" class="icon-btn" title="Importer (un morceau ou toute la bibliothèque)" aria-label="Importer un morceau ou la bibliothèque" aria-haspopup="menu">
+                        <button type="button" id="song-import" class="icon-btn" title="Reprendre une sauvegarde (un morceau ou toute la bibliothèque)" aria-label="Reprendre une sauvegarde" aria-haspopup="menu">
                             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M5 3h14"/></svg>
                         </button>
                         <input type="file" id="song-import-input" accept="application/json,.json" hidden>
@@ -1740,7 +1692,7 @@
                 <div id="grille-cadre" class="grille-cadre">
                     <div id="progression-sections"></div>
                     <div id="grille-poignee-bas" class="grille-poignee grille-poignee-bas" role="separator" aria-orientation="horizontal" aria-label="Hauteur des cases" title="Glisser pour la hauteur des cases — double-clic : hauteur d'origine"></div>
-                    <button type="button" id="add-section" class="btn-green add-section-btn" aria-label="Ajouter une section" title="Ajouter une section à la fin (couplet, refrain…) — ou clic droit dans le vide de la grille"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Ajouter section</button>
+                    <button type="button" id="add-section" class="btn-green add-section-btn" aria-label="Ajouter une partie" title="Ajouter une partie à la fin (couplet, refrain…) — ou clic droit dans le vide de la grille"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Ajouter partie</button>
                     <div id="grille-poignee-droite" class="grille-poignee grille-poignee-droite" role="separator" aria-orientation="vertical" aria-label="Largeur de la grille" title="Glisser pour élargir la grille — double-clic : largeur d'origine"></div>
                 </div>
             </section>
@@ -1901,7 +1853,7 @@
                     </button>
                     <button type="button" id="file-menu-btn" class="icon-btn file-menu-btn" title="Importer / exporter (PDF, MIDI, MP3, sauvegarde)" aria-label="Importer / exporter" aria-haspopup="menu" aria-expanded="false">
                         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
-                        <span class="btn-label">Fichier</span>
+                        <span class="btn-label">Fichiers</span>
                     </button>
                 </div>
                 <input type="file" id="import-midi-input" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
@@ -2335,19 +2287,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612251800"></script>
+    <script src="synchro-cloud.js?v=202612252000"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612251800"></script>
-    <script src="sequenceur.js?v=202612251800"></script>
+    <script src="synchro-doigtes.js?v=202612252000"></script>
+    <script src="sequenceur.js?v=202612252000"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612251800"></script>
+    <script src="script.js?v=202612252000"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612251800"></script>
+    <script src="synchro-harmohub.js?v=202612252000"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

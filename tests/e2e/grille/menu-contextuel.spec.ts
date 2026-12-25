@@ -9,11 +9,46 @@ test.describe('Menu du clic droit @grille @ordinateur', () => {
   test('un clic droit sur une case ouvre le menu des actions d\'accord @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     const menu = await ouvrirMenuContextuel(page, 0, 1);
-    for (const entree of ['Copier', 'Insérer avant…', 'Insérer après…', 'Modifier', 'Renommer', 'Dupliquer', 'Octave +1', 'Octave -1', 'Supprimer']) {
-      await expect(menu.getByText(entree, { exact: true })).toBeVisible();
+    for (const entree of ['Lire d\'ici', 'Modifier', 'Renommer', 'Séquenceur', 'Dupliquer', 'Insérer avant…', 'Insérer après…', 'Octave +1', 'Octave -1', 'Intensité…',
+      'Ce rythme pour toute la partie', 'Copier l\'accord', 'Copier le rythme', 'Copier tout', 'Exporter en MIDI…', 'Supprimer']) {
+      await expect(menu.getByRole('button', { name: entree, exact: true })).toBeVisible();
     }
+    await expect(menu.getByText('Copier', { exact: true })).toBeVisible();
     expect(await noms(page)).toEqual(['C', 'Am', 'F', 'G']);   // ouvrir le menu ne change rien
     expect(garde.bloquees).toEqual([]);
+  });
+
+  // Lot C (25/12), proposition 2 de l'essai du 24/12 : « 17 lignes sans séparation → 13 en quatre groupes, toutes les fonctions gardées ».
+  test('le menu tient en 13 lignes et quatre groupes séparés d\'un filet ; un seul « Copier », une icône par ligne @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    const menu = await ouvrirMenuContextuel(page, 0, 1);
+    const m = await menu.evaluate(el => {
+      const vu = (e: Element) => e.getBoundingClientRect().height > 0;
+      const groupes = [...el.querySelectorAll('.ctx-groupe')].filter(vu);
+      const lignes = groupes.flatMap(g => [...g.children].filter(vu));
+      return { groupes: groupes.length, filets: groupes.map(g => parseFloat(getComputedStyle(g).borderTopWidth)), textes: lignes.map(l => (l.querySelector('.ctx-label, .ctx-rangee-nom') as HTMLElement).textContent!.trim()),
+        icones: lignes.map(l => l.querySelector('svg')!.innerHTML.replace(/\s+/g, ' ')) };
+    });
+    expect(m.groupes).toBe(4);
+    expect(m.filets.map(x => x > 0)).toEqual([false, true, true, true]);
+    expect(m.textes).toEqual(['Lire d\'ici', 'Modifier', 'Renommer', 'Séquenceur', 'Copier', 'Dupliquer', 'Insérer', 'Octave', 'Intensité…', 'Ce rythme pour toute la partie', 'Reprendre', 'Exporter en MIDI…', 'Supprimer']);
+    expect(new Set(m.icones).size).toBe(m.icones.length);   // « même crayon pour Modifier et Renommer » : plus maintenant
+  });
+
+  test('le pinceau : « Reprendre » le rythme d\'un accord, puis « Appliquer » n\'offre que lui et ne change pas les notes', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: [{ root: 'C', quality: '', beats: 2 }, { root: 'A', quality: 'min' }, { root: 'F', quality: '' }] });
+    let menu = await ouvrirMenuContextuel(page, 0, 0);
+    await expect(menu.getByText('Appliquer', { exact: true })).toBeHidden();
+    await menu.getByRole('button', { name: 'Copier le rythme', exact: true }).click();
+    await expect(menu).toBeHidden();
+    menu = await ouvrirMenuContextuel(page, 0, 1);
+    await expect(menu.getByText('Appliquer', { exact: true })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Coller l\'accord', exact: true })).toBeHidden();
+    await expect(menu.getByRole('button', { name: 'Coller tout', exact: true })).toBeHidden();
+    await menu.getByRole('button', { name: 'Coller le rythme', exact: true }).click();
+    expect(await noms(page)).toEqual(['C', 'Am', 'F']);
+    const temps = await page.evaluate(() => JSON.parse(localStorage.getItem('myProgression')!).sections[0].chords.map((c: { beats: number }) => c.beats));
+    expect(temps).toEqual([2, 2, 4]);
   });
 
   test('« Dupliquer » recopie la case juste après elle @critique', async ({ ouvrirAppli }) => {
@@ -28,11 +63,11 @@ test.describe('Menu du clic droit @grille @ordinateur', () => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await caseN(page, 0, 2).click();   // une autre case est sélectionnée : le menu doit viser la case cliquée
     let menu = await ouvrirMenuContextuel(page, 0, 0);
-    await menu.getByText('Octave +1', { exact: true }).click();
+    await menu.getByRole('button', { name: 'Octave +1', exact: true }).click();
     await expect(meta(page, 0)).toHaveText('O4');
     await expect(meta(page, 2)).toHaveText('O3');
     menu = await ouvrirMenuContextuel(page, 0, 1);
-    await menu.getByText('Octave -1', { exact: true }).click();
+    await menu.getByRole('button', { name: 'Octave -1', exact: true }).click();
     await expect(meta(page, 1)).toHaveText('O2');
     await expect(meta(page, 0)).toHaveText('O4');
   });
@@ -63,12 +98,12 @@ test.describe('Menu du clic droit @grille @ordinateur', () => {
   test('« Insérer avant… » et « Insérer après… » ouvrent le panneau d\'ajout sur la bonne destination', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     let menu = await ouvrirMenuContextuel(page, 0, 1);
-    await menu.getByText('Insérer avant…', { exact: true }).click();
+    await menu.getByRole('button', { name: 'Insérer avant…', exact: true }).click();
     await expect(page.locator('#quick-add-panel')).toContainText('avant Am (après C)');
     await page.keyboard.press('Escape');
     await expect(page.locator('#quick-add-input')).toBeHidden();
     menu = await ouvrirMenuContextuel(page, 0, 1);
-    await menu.getByText('Insérer après…', { exact: true }).click();
+    await menu.getByRole('button', { name: 'Insérer après…', exact: true }).click();
     await expect(page.locator('#quick-add-panel')).toContainText('avant F (après Am)');
     await page.locator('#quick-add-input').fill('Em');
     await page.locator('#quick-add-btn').click();

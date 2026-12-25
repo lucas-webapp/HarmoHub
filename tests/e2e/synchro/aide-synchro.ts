@@ -119,7 +119,7 @@ export async function ouvrirMorceauDeLaListe(page: Page, nom: string) {
 
 // Renomme la première partie ET enregistre : le geste le plus simple qui modifie un morceau (la partie change de titre).
 export async function renommerPartieEtEnregistrer(page: Page, nouveauTitre: string) {
-  const champ = page.getByRole('textbox', { name: 'Section' }).first();
+  const champ = page.getByRole('textbox', { name: 'Partie', exact: true }).first();
   await champ.fill(nouveauTitre);
   await champ.press('Enter');
   await boutonEnregistrer(page).click();
@@ -161,7 +161,7 @@ export async function attendreNomsLocaux(page: Page, noms: string[]) {
   await expect.poll(async () => (await morceauxLocaux(page)).map(m => m.name).sort(), { timeout: 20_000 }).toEqual([...noms].sort());
 }
 // Le titre de la première partie du morceau (lu dans la grille : c'est ce que l'utilisateur voit).
-export const titrePartie = (page: Page): Locator => page.getByRole('textbox', { name: 'Section' }).first();
+export const titrePartie = (page: Page): Locator => page.getByRole('textbox', { name: 'Partie', exact: true }).first();
 
 // `test` du module : celui des fixtures communes (garde-fou anti-production compris) + un 2ᵉ appareil à la demande, fermé en fin de test.
 type OptionsAppareil = { accords?: Accord[]; titre?: string; bibliotheque?: Record<string, string> };

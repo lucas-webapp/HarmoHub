@@ -14,10 +14,10 @@ const appuyer = async (page: Page, loc: import('@playwright/test').Locator) => (
 
 for (const [mode, etiquette] of [['ordinateur', '@ordinateur'], ['téléphone', '@mobile']] as const) {
   test.describe(`Parties — ${mode} @grille ${etiquette}`, () => {
-    test('« Ajouter section » crée une partie vide à la suite @critique', async ({ ouvrirAppli, garde }) => {
+    test('« Ajouter partie » crée une partie vide à la suite @critique', async ({ ouvrirAppli, garde }) => {
       const page = await ouvrirAppli({ accords: C_AM_F_G });
       await expect(parties(page)).toHaveCount(1);
-      await appuyer(page, page.getByRole('button', { name: 'Ajouter une section' }));
+      await appuyer(page, page.getByRole('button', { name: 'Ajouter une partie' }));
       await expect(parties(page)).toHaveCount(2);
       expect(await noms(page, 1)).toEqual([]);
       expect(await noms(page, 0)).toEqual(['C', 'Am', 'F', 'G']);

@@ -1,4 +1,4 @@
-// L7d (15/11) — TÉLÉPHONE : « + Accord » dans l'en-tête de chaque partie, « + Section » discret, bande fixe du bas. Lettres O (5), P (2, 3, 4), Q (1), R (2).
+// L7d (15/11) — TÉLÉPHONE : « + Accord » dans l'en-tête de chaque partie, « + Partie » discret, bande fixe du bas. Lettres O (5), P (2, 3, 4), Q (1), R (2).
 //
 // CE QUI A ÉTÉ DÉCIDÉ (14/11) : « au téléphone, je n'aime pas trop ce bouton plus à la suite qui n'est pas très compréhensible » → plus de « + » nu au bout de chaque ligne d'accords ; à la place un
 // petit bouton GRIS « + Accord » (28 px) tout à droite de l'en-tête de chaque partie, après le ⋯. « Le plus section doit être un petit bouton gris, sobre comme sur ordinateur » ; « je voudrais le
@@ -7,11 +7,11 @@
 //
 // Ce que le banc éprouve, au doigt :
 //   A. « + Accord » : à droite de l'en-tête de chaque partie, après le ⋯, 28 px, gris ; il ouvre le panneau d'ajout sur SA partie ; plus aucun « + » nu ;
-//   B. « + Section » : sous le pli au départ, visible en défilant, petit, gris, pointillé, libellé court ; caché tant que la grille n'est pas dessinée ; il ajoute une section ;
+//   B. « + Partie » : sous le pli au départ, visible en défilant, petit, gris, pointillé, libellé court ; caché tant que la grille n'est pas dessinée ; il ajoute une section ;
 //   C. la bande du bas : Clavier / Guitare à gauche, Fichier à droite, fixes au-dessus de la barre de lecture, 12 px de la marge ; elles marchent ; elles se cachent sous un panneau ;
 //   D. 320 px : rien ne se recouvre ; l'ordinateur n'a pas bougé.
 const { chromium } = require('playwright');
-const { check, exiger, plan, bilan } = require('./_harness')('téléphone : « + Accord », « + Section » et la bande du bas (L7d)');
+const { check, exiger, plan, bilan } = require('./_harness')('téléphone : « + Accord », « + Partie » et la bande du bas (L7d)');
 const { estBruitReseau } = require('./_harness');
 const V = require('./_verre_commun');
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
@@ -78,21 +78,21 @@ const defiler = async (p, haut) => { await p.evaluate((h) => window.scrollTo(0, 
         await ctx.close();
 
         // ===== B. « + SECTION » ======================================================================================================
-        console.log('\n=== B. « + Section » ===');
+        console.log('\n=== B. « + Partie » ===');
         ({ p, ctx } = await ouvrir(nav, tel(390), erreurs, 'section : '));
         const haut = await boite(p, '#add-section');
         const barreLecture = await boite(p, '#barre-lecture');
-        check(haut.y >= barreLecture.y, `au départ « + Section » est sous le pli : il tombe derrière la barre de lecture, on ne le voit pas sans défiler (haut à ${Math.round(haut.y)} px, barre à partir de ${Math.round(barreLecture.y)})`);
+        check(haut.y >= barreLecture.y, `au départ « + Partie » est sous le pli : il tombe derrière la barre de lecture, on ne le voit pas sans défiler (haut à ${Math.round(haut.y)} px, barre à partir de ${Math.round(barreLecture.y)})`);
         await defiler(p, false);
         const bas = await boite(p, '#add-section');
         const mot = await p.evaluate(() => ({ apres: getComputedStyle(document.getElementById('add-section'), '::after').content, nom: document.getElementById('add-section').getAttribute('aria-label') }));
-        check(bas.vis && bas.y >= 0 && bas.b <= 844, `en défilant jusqu'en bas, « + Section » est à l'écran (de ${Math.round(bas.y)} à ${Math.round(bas.b)})`);
+        check(bas.vis && bas.y >= 0 && bas.b <= 844, `en défilant jusqu'en bas, « + Partie » est à l'écran (de ${Math.round(bas.y)} à ${Math.round(bas.b)})`);
         check(Math.abs(bas.h - 28) <= 1 && bas.style === 'dashed' && /58, 64, 72/.test(bas.bord) && /0, 0, 0, 0|transparent/.test(bas.fond) && /139, 148, 159/.test(bas.couleur), `petit, gris, en pointillés, sans fond (${Math.round(bas.h)} px, ${bas.style}, ${bas.bord})`);
-        check(bas.w < 120 && mot.apres === '"Section"' && /Ajouter une section/.test(mot.nom), `libellé court « + Section » (${Math.round(bas.w)} px de large, ${mot.apres}), le nom complet dans l'aria-label (« ${mot.nom} »)`);
+        check(bas.w < 120 && mot.apres === '"Partie"' && /Ajouter une partie/.test(mot.nom), `libellé court « + Partie » (${Math.round(bas.w)} px de large, ${mot.apres}), le nom complet dans l'aria-label (« ${mot.nom} »)`);
         const avant = await p.evaluate(() => loadProgressionSections().length);
         await toucher(p, '#add-section', 500);
         const apres = await p.evaluate(() => loadProgressionSections().length);
-        check(apres === avant + 1, `toucher « + Section » ajoute une section (${avant} → ${apres})`);
+        check(apres === avant + 1, `toucher « + Partie » ajoute une section (${avant} → ${apres})`);
         await toucher(p, '#global-undo-btn', 400);
         check(await p.evaluate(() => loadProgressionSections().length) === avant, 'une annulation la retire');
         const vide = await p.evaluate(() => { const h = document.getElementById('progression-sections'); const memo = h.innerHTML; h.innerHTML = ''; const d = getComputedStyle(document.getElementById('add-section')).display; h.innerHTML = memo; return d; });

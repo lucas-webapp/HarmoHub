@@ -152,12 +152,12 @@ test.describe('Sélection multiple et glisser-déposer @fichiers', () => {
     await expect(titre(page)).toHaveText('Nouveau morceau');
   });
 
-  test('« Exporter » la sélection : un seul fichier JSON qui contient exactement ces morceaux', async ({ ouvrirAppli }) => {
+  test('« Sauvegarde » de la sélection : un seul fichier JSON qui contient exactement ces morceaux', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: BIBLIO });
     await ouvrirMesMorceaux(page);
     await caseDe(page, 'Charlie').check();
     await caseDe(page, 'Delta').check();
-    const t = await telecharger(page, () => barre(page).getByRole('button', { name: 'Exporter' }).click());
+    const t = await telecharger(page, () => barre(page).getByRole('button', { name: 'Sauvegarde' }).click());
     const j = jsonDe(t);
     expect(j.songs.map((s: any) => s.name).sort()).toEqual(['Charlie', 'Delta']);
     expect(t.nom).toMatch(/2 morceaux/);

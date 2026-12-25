@@ -136,7 +136,7 @@ test.describe('Modifications non enregistrées @fichiers', () => {
     const a = alerteNonEnregistre(page);
     await expect(a).toBeVisible();
     await expect(a).toContainText('Des modifications ne sont pas enregistrées et seront perdues si tu continues.');
-    for (const nom of ['Enregistrer et continuer', 'Exporter en JSON et continuer', 'Continuer sans enregistrer', 'Annuler'])
+    for (const nom of ['Enregistrer et continuer', 'Faire une sauvegarde et continuer', 'Continuer sans enregistrer', 'Annuler'])
       await expect(a.getByRole('button', { name: nom })).toBeVisible();
     await a.getByRole('button', { name: 'Annuler' }).click();
     await expect(a).toBeHidden();
@@ -166,11 +166,11 @@ test.describe('Modifications non enregistrées @fichiers', () => {
     expect(await titrePartieStocke(page, 'a')).toBe('Couplet');
   });
 
-  test('« Exporter en JSON et continuer » télécharge le morceau MODIFIÉ (celui de l\'écran), puis continue @critique', async ({ ouvrirAppli }) => {
+  test('« Faire une sauvegarde et continuer » télécharge le morceau MODIFIÉ (celui de l\'écran), puis continue @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecModification(ouvrirAppli);
     await ouvrirMenuMorceau(page);
     await menuMorceau(page).getByRole('menuitemradio', { name: /Bravo/ }).click();
-    const t = await telecharger(page, () => alerteNonEnregistre(page).getByRole('button', { name: 'Exporter en JSON et continuer' }).click());
+    const t = await telecharger(page, () => alerteNonEnregistre(page).getByRole('button', { name: 'Faire une sauvegarde et continuer' }).click());
     expect(t.nom).toMatch(/^HarmoHub - Alpha - .*\.json$/);
     expect(jsonDe(t).songs[0].sections[0].title).toBe('Refrain');
     await expect(titre(page)).toHaveText('Bravo');
@@ -218,8 +218,10 @@ test.describe('Menu du morceau @fichiers', () => {
     const menu = await ouvrirMenuMorceau(page);
     await expect(menu.getByRole('menuitemradio', { name: /Alpha/ })).toBeChecked();
     await expect(menu.getByRole('menuitemradio', { name: /Bravo/ })).not.toBeChecked();
-    for (const e of ['Mes morceaux…', 'Nouveau morceau', 'Renommer', 'Dupliquer', 'Importer…', 'Exporter…', 'Historique du morceau…'])
+    for (const e of ['Mes morceaux…', 'Nouveau morceau', 'Renommer', 'Dupliquer', 'Historique du morceau…'])
       await expect(menu.getByRole('menuitem', { name: e })).toBeVisible();
+    // Lot C (25/12) : un seul endroit pour ce qui entre et sort, « Fichiers » (PDF, MIDI, MP3, sauvegarde).
+    await expect(menu.getByRole('menuitem', { name: /Exporter|Importer|Sauvegarde/ })).toHaveCount(0);
     // « Rangement sur le disque… » n'existe que là où le navigateur sait ranger dans un dossier (Chromium, Edge) ; ailleurs l'entrée est absente
     const peutRanger = await page.evaluate(() => typeof (window as any).showDirectoryPicker === 'function');
     await expect(menu.getByRole('menuitem', { name: 'Rangement sur le disque…' })).toHaveCount(peutRanger ? 1 : 0);

@@ -21,7 +21,7 @@ async function tientDansL_ecran(page: Page, l: Locator) {
 }
 
 test.describe('Fichiers au téléphone @fichiers @mobile', () => {
-  test('le nom du morceau, « Enregistrer » et « Fichier » sont visibles, dans l\'écran, au toucher @critique', async ({ ouvrirAppli }) => {
+  test('le nom du morceau, « Enregistrer » et « Fichiers » sont visibles, dans l\'écran, au toucher @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: TROIS });
     for (const l of [titre(page), boutonEnregistrer(page), boutonFichiers(page)]) { await expect(l).toBeVisible(); await tientDansL_ecran(page, l); }
     await expect(titre(page)).toHaveText('Alpha');
@@ -41,15 +41,15 @@ test.describe('Fichiers au téléphone @fichiers @mobile', () => {
     expect(await noms(page)).toEqual(['Dm']);
   });
 
-  test('le menu « Fichier » liste les exports et l\'import MIDI, sans « Choisir un dossier » ni rangement sur le disque @critique', async ({ ouvrirAppli }) => {
+  test('le menu « Fichiers » liste les exports, la sauvegarde et les imports, sans « Choisir un dossier » ni rangement sur le disque @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: TROIS });
     await ouvrirMenuFichiers(page);
-    for (const n of [/Export intégral/, /Exporter en PDF/, /Exporter en MIDI/, /Exporter en MP3/, /Importer un MIDI/])
+    for (const n of [/Export intégral/, /Exporter en PDF/, /Exporter en MIDI/, /Exporter en MP3/, /Importer un MIDI/, /Sauvegarde de ce morceau/, /Sauvegarde de toute la bibliothèque/, /Reprendre une sauvegarde/])
       await expect(page.getByRole('button', { name: n })).toBeVisible();
     const peutRanger = await page.evaluate(() => typeof (window as any).showDirectoryPicker === 'function');
     await expect(page.getByRole('button', { name: /Choisir un dossier de rangement/ })).toHaveCount(peutRanger ? 1 : 0);
-    const menuFichiers = page.getByRole('button', { name: /Exporter en PDF/ });
-    await tientDansL_ecran(page, menuFichiers);
+    await expect(boutonFichiers(page)).toContainText('Fichiers');   // le même mot qu'à l'ordinateur (lot C)
+    await tientDansL_ecran(page, page.locator('#file-menu'));
   });
 
   test('les fenêtres d\'export PDF et d\'export intégral tiennent dans l\'écran', async ({ ouvrirAppli }) => {

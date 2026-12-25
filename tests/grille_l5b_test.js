@@ -1,10 +1,10 @@
-// L5b — RANGÉE DE RÉGLAGES ET GRILLE : bouton Séquenceur, saisie rapide non permanente, « + Section », poignées unifiées (refonte, lettres D et L des décisions des 13 et 14/11).
+// L5b — RANGÉE DE RÉGLAGES ET GRILLE : bouton Séquenceur, saisie rapide non permanente, « + Partie », poignées unifiées (refonte, lettres D et L des décisions des 13 et 14/11).
 //
 // CE QUE DEMANDE L'UTILISATEUR (docs/decisions-13-14-11.md) :
 //   - le bouton « Séquenceur » à l'extrémité droite de la rangée de réglages, AVEC son nom, bordé de vert, plein vert quand le séquenceur est ouvert ; il quitte le bloc « Vues »
 //     de la barre de lecture (qui garde Clavier / Guitare) ; logo seul sous 1181 px comme « Voicing », 12 px d'écart entre les deux ;
 //   - la barre « Ajout rapide » n'est plus permanente : elle s'ouvre avec le panneau d'ajout (« + Accord »), et se referme avec lui ;
-//   - « Ajouter section » : un mince bandeau en pointillés, TOUJOURS visible sous la dernière partie (collé en bas quand la liste est longue), plus un clic droit dans le vide de la grille ;
+//   - « Ajouter partie » : un mince bandeau en pointillés, TOUJOURS visible sous la dernière partie (collé en bas quand la liste est longue), plus un clic droit dans le vide de la grille ;
 //   - les poignées (bord droit et bas de la grille, haut du séquenceur, haut du tiroir) ont UNE forme : trait fin de 4 px au repos, languette de 10 px bleue aux trois points au survol
 //     et en tirant, centrées sur le bord qu'elles déplacent.
 // CE QUE LE BANC TIENT : de vrais gestes (clics, clic droit, glissés à la souris), l'état relu dans la page ; le téléphone n'a pas bougé.
@@ -95,7 +95,7 @@ const graine = () => {
     await p.close();
 
     // ======================================================================================================
-    console.log('\n=== C. « + Section » : un bandeau en pointillés, toujours visible ===');
+    console.log('\n=== C. « + Partie » : un bandeau en pointillés, toujours visible ===');
     p = await ouvrir(1440, 700);
     const bande = await p.evaluate(() => {
         const b = document.getElementById('add-section'), r = b.getBoundingClientRect(), c = getComputedStyle(b), cadre = document.getElementById('grille-cadre').getBoundingClientRect(), sec = document.querySelector('#progression-sections').getBoundingClientRect();
@@ -121,7 +121,7 @@ const graine = () => {
     await p.mouse.click(300, 300, { button: 'right' }); await p.waitForTimeout(250);
     let mv = await menuVide();
     exiger(!!mv, 'un clic droit à côté de la grille ouvre un petit menu');
-    check(JSON.stringify(mv.items) === '["Ajouter une section"]', `un seul article : ${JSON.stringify(mv.items)}`);
+    check(JSON.stringify(mv.items) === '["Ajouter une partie"]', `un seul article : ${JSON.stringify(mv.items)}`);
     check(Math.abs(mv.x - 300) <= 12 && Math.abs(mv.y - 300) <= 12, `posé sous le pointeur (${Math.round(mv.x)}, ${Math.round(mv.y)})`);
     check(await p.evaluate(() => document.getElementById('context-menu').hidden), 'le menu des accords, lui, reste fermé');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
@@ -164,7 +164,7 @@ const graine = () => {
     check(Math.abs((hb.y + hb.h / 2) - bord.bas - 6) <= 1, `la poignée du bas est à 6 px sous la dernière partie (${Math.round(hb.y + hb.h / 2 - bord.bas)} px)`);
     check(Math.abs((hd.x + hd.w / 2) - bord.droite) <= 1, `celle de droite est centrée sur le bord de la grille (${Math.round(hd.x + hd.w / 2 - bord.droite)} px)`);
     const bandeau = await rect(p, '#add-section');
-    check(bandeau.y >= hb.b - 1, `le bandeau « + Section » est SOUS la poignée du bas (bandeau ${JSON.stringify(bandeau)}, poignée ${JSON.stringify(hb)})`);
+    check(bandeau.y >= hb.b - 1, `le bandeau « + Partie » est SOUS la poignée du bas (bandeau ${JSON.stringify(bandeau)}, poignée ${JSON.stringify(hb)})`);
     // On les tire vraiment : la poignée de largeur de la grille, celle du bas, celle du séquenceur, celle du tiroir.
     const l0 = (await rect(p, '#grille-cadre')).w;
     let b = await p.locator('#grille-poignee-droite').boundingBox();
@@ -201,8 +201,8 @@ const graine = () => {
         saisie: getComputedStyle(document.querySelector('#quick-add-panel > .quick-add-row')).display,
     }));
     check(tel.seq === 'none', 'le bouton Séquenceur n\'existe pas au téléphone (il est dans le panneau d\'accord)');
-    // L7d (15/11) : au téléphone « + Section » est un petit bouton gris en pointillés (sobre comme à l'ordinateur) sous la dernière partie, mais il n'y est pas COLLÉ en bas (position non sticky).
-    check(tel.bande === 'dashed' && tel.pos !== 'sticky', `« + Section » est un petit bouton en pointillés, non collé en bas (${tel.bande}, ${tel.pos})`);
+    // L7d (15/11) : au téléphone « + Partie » est un petit bouton gris en pointillés (sobre comme à l'ordinateur) sous la dernière partie, mais il n'y est pas COLLÉ en bas (position non sticky).
+    check(tel.bande === 'dashed' && tel.pos !== 'sticky', `« + Partie » est un petit bouton en pointillés, non collé en bas (${tel.bande}, ${tel.pos})`);
     check(tel.poignee === 0, 'pas de poignée de grille');
     check(tel.saisie === 'none', 'la saisie rapide n\'est pas dans la page (elle est dans le panneau d\'ajout, comme avant)');
     await p.click('#progression-sections .prog-section-ajout[data-section="0"]'); await p.waitForTimeout(500);   // L7d : « + Accord » de l'en-tête (le « + » nu n'existe plus au téléphone)

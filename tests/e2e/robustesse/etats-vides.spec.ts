@@ -2,8 +2,9 @@
 // L'appli doit rester calme : pas d'exception, pas de case allumée, des boutons qui n'ont rien à faire qui le disent, des messages clairs.
 import { test, expect } from '../support/fixtures';
 import {
+  sauvegarder,
   C_AM_F_G, estMobile, cases, noms, collecterErreurs, ajouterAccords, titre, etat, toast, morceauxStockes, enregistrerSous, telecharger,
-  choisirDansMenuFichiers, champNomMorceau, ouvrirMenuMorceau, menuMorceau, lireMidi, reglagesMorceau, caseN,
+  choisirDansMenuFichiers, champNomMorceau, lireMidi, reglagesMorceau, caseN,
 } from './aide-robustesse';
 
 // Le message « Nomme d'abord… » ouvre le champ du nom du morceau, au clavier : Échap l'abandonne (un clic ailleurs enregistrerait « Sans titre », voir Z-01).
@@ -104,9 +105,7 @@ test.describe('États vides : un morceau sans accord @robustesse', () => {
     await choisirDansMenuFichiers(page, /Export intégral/);
     await expect(toast(page)).toContainText('Nomme d\'abord ton morceau pour l\'exporter en entier');
     await abandonnerLeNom(page);
-    await ouvrirMenuMorceau(page);
-    await menuMorceau(page).getByRole('menuitem', { name: 'Exporter…' }).click();
-    await page.getByText('Ce morceau', { exact: true }).click();
+    await sauvegarder(page, 'ce morceau');
     await expect(toast(page)).toContainText('Nomme d\'abord ton morceau pour le sauvegarder');
     await abandonnerLeNom(page);
     expect(telechargements).toEqual([]);
@@ -134,11 +133,7 @@ test.describe('États vides : un morceau sans accord @robustesse', () => {
     await expect(titre(page)).toHaveText('Vide');
     await expect(cases(page)).toHaveCount(0);
 
-    const json = await telecharger(page, async () => {
-      await ouvrirMenuMorceau(page);
-      await menuMorceau(page).getByRole('menuitem', { name: 'Exporter…' }).click();
-      await page.getByText('Ce morceau', { exact: true }).click();
-    });
+    const json = await telecharger(page, () => sauvegarder(page, 'ce morceau'));
     expect(JSON.parse(json.texte).songs).toMatchObject([{ name: 'Vide' }]);
     // 03/12 : un MIDI sans note ou un PDF blanc ne servent à rien, l'appli le dit au lieu de produire un fichier vide.
     let telechargements = 0;

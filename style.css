@@ -7843,7 +7843,7 @@ body.entetes-gauche #progression-sections .prog-section-menu { margin-left: 0; }
         border: 1px dashed #3a4048; border-radius: var(--rayon-bouton, 7px); background: transparent; background-image: none; box-shadow: none;
         color: #8b949f; font-size: 0; font-weight: 600;
     }
-    #add-section.add-section-btn::after { content: "Section"; font-size: 12px; }   /* libellé court ; le nom complet reste dans l'aria-label et l'infobulle */
+    #add-section.add-section-btn::after { content: "Partie"; font-size: 12px; }   /* libellé court ; le nom complet reste dans l'aria-label et l'infobulle */
     #add-section.add-section-btn .icon { width: 14px; height: 14px; }
     #progression-sections:empty ~ #add-section, #progression-sections:empty ~ .grille-poignee { display: none !important; }
     /* Hors Modification seulement : en Modification (la carte d'accord vit dans la page quand le panneau n'est pas là), cette hauteur d'écran repousserait la carte hors de la fenêtre. */
@@ -8380,4 +8380,23 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     /* La grille coupe ce qui la dépasse : la dernière ligne y a ses 3 px, comme les autres. La règle est d'un seul tenant : ses coins arrondis laissaient voir les lignes qui passent dessous. */
     #pa-rythme #sq-grille { padding-bottom: 3px; }
     #pa-rythme #sq-grille .sq-temps { border-radius: 0; }
+}
+
+/* ======================================================================================================
+   CLIC DROIT D'UN ACCORD EN QUATRE GROUPES (lot C, 25/12). En fin de fichier : l'emporte sur `.context-menu button`.
+   ====================================================================================================== */
+.ctx-groupe { display: flex; flex-direction: column; gap: 2px; }
+/* Un groupe ou une rangée dont tout est masqué s'efface ; un filet sépare deux groupes visibles. */
+.ctx-groupe:not(:has(button:not([hidden]))), .ctx-rangee:not(:has(button:not([hidden]))) { display: none; }
+.ctx-groupe:has(button:not([hidden])) ~ .ctx-groupe:has(button:not([hidden])) { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.ctx-rangee { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; min-height: 34px; color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; }
+.ctx-rangee > .icon { flex: none; }
+.ctx-rangee-nom { flex: 1; white-space: nowrap; }
+.ctx-seg { display: flex; flex: none; gap: 4px; }
+.context-menu .ctx-seg button { width: auto; min-width: 40px; height: 28px; min-height: 0; padding: 0 9px; justify-content: center; border: 1px solid var(--btn-neutral-border); border-radius: 6px; background: var(--fond-bouton-sombre); font-size: 12px; }
+.context-menu .ctx-seg button:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol); }
+.context-menu .ctx-seg button[hidden] { display: none; }
+@media (max-width: 899px) {
+    .ctx-rangee { min-height: 44px; }
+    .context-menu .ctx-seg button { min-width: 44px; height: 40px; }
 }

@@ -136,7 +136,7 @@ test.describe('Annuler / rétablir — ordinateur @grille @ordinateur', () => {
 
   test('annuler la suppression d\'une partie la restaure avec ses accords et son titre', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await page.getByRole('button', { name: 'Ajouter une section' }).click();
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
     await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
     const messages = repondreAuxConfirmations(page, true);
     const menu = await ouvrirMenuPartie(page, 0);
