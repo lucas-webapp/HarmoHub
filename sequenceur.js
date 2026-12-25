@@ -2630,8 +2630,7 @@
                 e.preventDefault();
                 const c = +temps.dataset.c;
                 this._geste = { type: 'boucle', mode: 'nouvelle', c0: c, c1: c, bouge: false, x0: e.clientX, avant: this.app.instantanePlage() };
-                // Dès l'appui : la plage existe, et la suite du glisser l'étire sous les yeux.
-                this.app.setLoopRange(this._s, c, this._s, c, true);
+                // La plage naît au premier mouvement ; un simple clic place le départ, comme sur la règle de la grille (LE-04).
                 return;
             }
             this._dernierAppui = performance.now(); // la lecture cesse de changer de ligne sous la main qui dessine (voir tete)
@@ -3163,6 +3162,7 @@
             if (!g) return;
             if (g.type === 'boucle') {
                 if (g.retire && !g.bouge) { this.retirerBoucle(); return; }
+                if (!g.bouge) { this.app.placerDepart(this._s, g.c0); return; }
                 if (g.bouge && g.x != null) this.accrocherBoucle(g, g.x);   // l'accrochage à l'accord le plus proche, seulement au relâchement
                 const bande = this.grille.querySelector('.sq-boucle'); if (bande) bande.style.clipPath = '';
                 this.app.validerPlage(); // le tracé n'a touché que les bandes : un seul redessin complet, ici

@@ -183,6 +183,8 @@ async function appuiLong(page, selecteur) {
     // un triangle, comme à l'ordinateur — l'anneau était l'état « boucle » d'un téléphone qui n'avait pas de bouton Boucle. L'appui long sur Lecture
     // reste (geste éprouvé plus haut, à la souris comme au doigt).
     check(t.nbBoutons === 3, `téléphone : trois boutons, Lecture, Stop et Boucle — obtenu ${t.nbBoutons}`);
+    // L'appui court ci-dessus a lancé la lecture : le bouton montre « Pause » (26/12). On arrête d'abord, c'est le triangle AU REPOS qu'on vérifie ici.
+    await tel.tap('#stop');
     await tel.tap('#boucle-btn');
     await tel.waitForTimeout(200);
     const tb = await tel.evaluate(etatBouton);

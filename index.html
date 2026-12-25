@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612270100">
+    <link rel="stylesheet" href="style.css?v=202612270200">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612270100">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612270200">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -2090,7 +2090,7 @@
             <span id="bl-mesure" class="bl-mesure" title="Mesure en cours">Mes. 1</span>
             <!-- Téléphone : la vitesse en doré à côté de la mesure quand elle n'est pas 100 % (à l'ordinateur, elle est sur le bouton BPM, #bl-vitesse-tag). -->
             <span id="bl-vitesse-tel" class="bl-vitesse-tel" hidden></span>
-            <div id="bl-frise" class="bl-frise" aria-hidden="true"></div>
+            <div id="bl-frise" class="bl-frise" title="Partir d'ici" aria-hidden="true"></div>
         </div>
         <div class="bl-bloc" data-bloc="tempo">
             <div class="bl-hote-tempo">
@@ -2244,6 +2244,7 @@
                     <path d="M11.2 0 15.6 2.6l-4.4 2.6z" fill="currentColor"/>
                     <path d="M9 7.2v9.6l7.4-4.8z" fill="currentColor"/>
                 </svg>
+                <svg class="icon transport-icon transport-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
             </button>
             <button id="stop" class="btn-stop transport-icon-btn" title="Stop" aria-label="Stop">
                 <svg class="icon transport-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
@@ -2287,19 +2288,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612270100"></script>
+    <script src="synchro-cloud.js?v=202612270200"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612270100"></script>
-    <script src="sequenceur.js?v=202612270100"></script>
+    <script src="synchro-doigtes.js?v=202612270200"></script>
+    <script src="sequenceur.js?v=202612270200"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612270100"></script>
+    <script src="script.js?v=202612270200"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612270100"></script>
+    <script src="synchro-harmohub.js?v=202612270200"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

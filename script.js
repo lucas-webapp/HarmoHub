@@ -4652,7 +4652,7 @@ class HarmoHubApp {
         });
         document.getElementById('quick-add-input').addEventListener('input', () => this.autoResizeQuickAdd());
 
-        document.getElementById('play-prog').onclick = () => this.playProgression();
+        document.getElementById('play-prog').onclick = () => this.basculerLecture();
         document.getElementById('stop').onclick = () => this.stopAll();
 
         document.getElementById('global-undo-btn').onclick = () => this.globalUndo();
@@ -5379,7 +5379,9 @@ class HarmoHubApp {
             // case que le relâché venait de choisir. Un clic qui suit de près un appui sur la grille, et dont le POINT tombe sur une case, en fait partie.
             const surCaseApresGeste = !!this._appuiGrilleA && performance.now() - this._appuiGrilleA < 1500
                 && (e.clientX || e.clientY) && !!(document.elementFromPoint(e.clientX, e.clientY) || document.body).closest('.grid-cell, .cell-add, .section-head');
-            const inGrid = inPath('.grid-cell, .cell-add, .section-head') || surCaseApresGeste;
+            // Un toucher sur la règle ou la frise (placerDepart) vient de choisir un accord : au téléphone, le « click » qui suit le désélectionnait aussitôt.
+            const departPose = !!this._departPoseA && performance.now() - this._departPoseA < 600;
+            const inGrid = inPath('.grid-cell, .cell-add, .section-head') || surCaseApresGeste || departPose;
             // Lot 7b : la barre de sélection agit SUR la sélection — un clic dedans ne la perd pas (l'accord d'ancrage sert au Maj+clic et au collage).
             const inMenu = inPath('#context-menu, #barre-selection, #vues-tiroir, #bl-vues, #vue-sequenceur, #sequenceur, #bl-plus, #panneau-lecture, #tel-sequenceur'); // L7a : le bouton Séquenceur de la rangée du haut ouvre l'accord CHOISI, il ne doit pas le désélectionner // L5b : #vue-sequenceur a quitté #bl-vues // le tiroir et ses boutons (lot 8) agissent SUR l'accord sélectionné
             // Retrait de l'ancien séquenceur (4c) : au téléphone, « Séquenceur » du panneau Lecture (⋯) est LA porte du séquenceur et ouvre « l'accord choisi »
@@ -7115,7 +7117,52 @@ class HarmoHubApp {
         this.syncVues();
     }
 
+    // LECTURE / PAUSE (essai neutre du 02/12, LE-10 ; validé le 26/12). « Lecture » pendant la lecture repartait du début du morceau, Espace revenait à la case de
+    // départ, et rien ne permettait de reprendre où l'on s'était arrêté. Le bouton et Espace font maintenant la même chose, comme dans GarageBand : pause, puis reprise.
+    // On reprend au DÉBUT de l'accord où l'on s'est arrêté (décidé) : au milieu d'un accord tenu, il n'y aurait que du silence jusqu'au suivant. Stop, lui, revient au départ.
+    basculerLecture() {
+        if (this.isPlaying && this._playMode === 'progression') this.pauserLecture();
+        else this.playProgression();
+    }
+    pauserLecture() {
+        const pos = this._posLecture;
+        this.stopAll();
+        if (!pos) return;
+        this._pause = pos;
+        this.updateGridPlayhead(pos.section, pos.index);   // le trait et le compteur restent où l'on s'est arrêté
+    }
+    // Le bouton dit ce qu'un clic va faire : Pause pendant la lecture du morceau, Lecture sinon.
+    syncBoutonLecture() {
+        const b = document.getElementById('play-prog');
+        if (!b) return;
+        const enCours = !!this.isPlaying && this._playMode === 'progression';
+        if (b.classList.contains('en-lecture') === enCours) return;
+        b.classList.toggle('en-lecture', enCours);
+        b.setAttribute('aria-label', enCours ? 'Pause' : 'Lecture');
+        this.syncAnneauBoucle();   // l'infobulle
+    }
+
+    // PLACER LE DÉPART (LE-04, LE-09) : un clic sur la règle des mesures ou sur la frise du bas. À l'arrêt, l'accord visé devient l'accord choisi (sans le faire
+    // entendre) : c'est déjà lui qui donne le départ, il n'y a donc pas de second repère à comprendre. Pendant la lecture, on saute à cet endroit.
+    placerDepart(section, index) {
+        const sec = loadProgressionSections()[section];
+        if (!sec || !sec.chords[index]) return;
+        this._departPoseA = performance.now();   // le « click » qui suit ce geste n'est pas un clic à côté : il ne désélectionne pas
+        if (this.isPlaying && this._playMode === 'progression') { this.playProgression({ depart: { section, index }, sansDecompte: true }); return; }
+        const panneau = this._bulle ? (this._bulle.telephone ? 'tel' : 'bulle') : null;
+        this.multiSelect = new Set();
+        this.selectChord(section, index, false);
+        // Une fenêtre d'accord ouverte suit, comme au clic sur la case.
+        if (panneau === 'bulle') this.ouvrirBulleAccord(section, index);
+        else if (panneau === 'tel') this.ouvrirPanneauAccord(section, index);
+    }
+
+    // Relance la lecture en cours LÀ OÙ ELLE EN EST après un réglage qui déplace tout le calendrier (tempo, mesure, plage tracée, étirée ou retirée). Elle repartait
+    // du début du morceau (LE-06, LE-13).
+    relancerIci() { return this.playProgression({ depart: this._posLecture, sansDecompte: true }); }
+
     stopAll() {
+        this._pause = null;
         this._playGen++;
         Tone.Transport.stop();
         Tone.Transport.cancel();
@@ -7130,6 +7177,8 @@ class HarmoHubApp {
         this.highlightPlaying(null, null);
         this.isPlaying = false;
         this._playMode = null;
+        this._posLecture = null;
+        this.syncBoutonLecture();
         this._progChordSlots = new Map();
         if (this.sequenceur) this.sequenceur.effacerTete();
         // Le compteur revient au point de départ de la prochaine lecture (essai du 20/11, ES-16 : il restait sur « 2 / 4 » après Stop alors que la relance repartait
@@ -7159,7 +7208,7 @@ class HarmoHubApp {
         if (this._playMode !== 'progression') { this.playCurrent(); return; }
         if (this.activeSection == null || this.editingIndex == null) return;
         if (this.liveUpdateProgressionChord(this.activeSection, this.editingIndex) === 'needs-restart') {
-            this.playProgression();
+            this.relancerIci();
         }
     }
 
@@ -7174,7 +7223,7 @@ class HarmoHubApp {
     // accord (voir livePreviewUpdate ci-dessus).
     liveRestartForGlobalChange() {
         if (!this.isPlaying) return;
-        if (this._playMode === 'progression') this.playProgression();
+        if (this._playMode === 'progression') this.relancerIci();
         else this.playCurrent();
     }
 
@@ -7469,11 +7518,12 @@ class HarmoHubApp {
     // leur ordre d'affichage — ou la seule PLAGE tracée sur la règle des mesures si elle existe.
     // Dans les deux cas, this.bouclerLecture décide si l'on repart au début à la fin (voir la fin de
     // la fonction) ou si la lecture s'arrête d'elle-même.
-    async playProgression() {
+    // `depart` ({section, index}) : prime sur la pause et sur l'accord choisi. `sansDecompte` : on est déjà en train de jouer (saut, réglage changé en direct).
+    async playProgression({ depart = null, sansDecompte = false } = {}) {
         // L-04 : l'accord choisi se lit AVANT d'attendre l'audio. `Tone.start()` met un tour d'horloge de plus quand le contexte audio dort encore
         // (Firefox, WebKit, et le tout premier clic d'un vrai utilisateur) ; le clic sur « Lecture » remonte pendant ce temps jusqu'au gestionnaire
         // « clic à côté », qui désélectionne : la lecture repartait alors du début du morceau au lieu de la case choisie.
-        const departChoisi = this.selectedIndex != null ? { section: this.activeSection, index: this.selectedIndex } : null;
+        const departChoisi = depart || this._pause || (this.selectedIndex != null ? { section: this.activeSection, index: this.selectedIndex } : null);
         await Tone.start();
         this.stopAll();
         const myGen = this._playGen;
@@ -7529,7 +7579,8 @@ class HarmoHubApp {
         // reste séparé de countInBeats : lui seul sert encore plus bas à accentuer le 1er temps de
         // chaque mesure pendant la lecture (metronomeDuringPlayback), indépendamment du décompte.
         const beatsPerBar = this.beatsPerBar();
-        const countInBeats = this.metronomeCountIn ? beatsPerBar : 0;
+        const countInBeats = (this.metronomeCountIn && !sansDecompte) ? beatsPerBar : 0;
+        this._posLecture = { section: flat[startPos].section, index: flat[startPos].index };   // une pause pendant le décompte reprend ici
         const disp = document.getElementById('current-chord-display');
         // Pendant le décompte le compteur dit déjà la mesure de DÉPART (début de la plage ou accord choisi), pas « Mesure 1 » puis « Mesure 2 » au premier accord
         // (essai neutre du 20/11, EB-17).
@@ -7562,7 +7613,9 @@ class HarmoHubApp {
         // La progression démarre juste après le décompte (immédiatement si sauté, voir ci-dessus)
         let timeOffset = start + countInBeats * secPerBeat;
         this.isPlaying = true;
-        let songBeat = 0; // compteur de temps DEPUIS le début de la grille (pas le décompte) : le
+        this.syncBoutonLecture();
+        // Un départ au milieu garde sa place DANS la mesure : partir du 2e accord d'une mesure de deux accords accentuait le 3e temps comme un premier.
+        let songBeat = flat.slice(0, startPos).reduce((t, c) => t + beatsFromData(c.data), 0); // compteur de temps DEPUIS le début de la grille (pas le décompte) : le
                            // premier temps de la grille redevient un « temps 1 » accentué, comme il
                            // se doit, indépendamment du décompte qui précède.
 
@@ -7616,6 +7669,7 @@ class HarmoHubApp {
                         this.clearViz();
                         this.highlightPlaying(null, null);
                         this.isPlaying = false;
+                        this.syncBoutonLecture();
                     } catch (e) {
                         console.warn('Fin de progression ignorée :', e.message);
                         this.isPlaying = false;
@@ -7640,6 +7694,7 @@ class HarmoHubApp {
     highlightPlaying(section, index) {
         document.querySelectorAll('.grid-cell.playing').forEach(c => c.classList.remove('playing'));
         if (index == null) return;
+        if (this._playMode === 'progression') this._posLecture = { section, index };   // où reprendre après une pause ou un réglage
         const cells = document.querySelectorAll(`.chord-grid[data-section="${section}"] .grid-cell[data-index="${index}"]`);
         cells.forEach(c => c.classList.add('playing'));
         this.updateGridPlayhead(section, index); // suit l'accord qui démarre, comme au clic (voir selectChord)
@@ -9134,7 +9189,7 @@ class HarmoHubApp {
         // donnait « Lire la plage à boucler en boucle » : deux fois le même mot, parce que l'ancien
         // libellé de la plage contenait déjà « à boucler ». La plage se nomme donc par ce qu'elle est
         // — une plage tracée —, et la répétition est dite une seule fois, à la fin.
-        const sujetGrille = this.loopRange ? 'Lire la plage tracée' : 'Lecture';
+        const sujetGrille = (this.isPlaying && this._playMode === 'progression') ? 'Pause' : this.loopRange ? 'Lire la plage tracée' : 'Lecture';
         poser(document.getElementById('play-prog'), !!this.bouclerLecture,
             (this.bouclerLecture ? sujetGrille + ' en boucle' : sujetGrille)
             + suffixe + (this.bouclerLecture ? 'arrêter de boucler' : 'boucler'));
@@ -19252,7 +19307,10 @@ class HarmoHubApp {
             // (retour du 03/12 : « lorsque la barre fait seulement une mesure, je ne peux pas la supprimer »).
             this.loopRangeDrag = { mode: edge === 'left' ? 'edge-left' : 'edge-right', fixed, moved: false };
         } else {
-            const anchorIndex = this.chordIndexAtPoint(gridEl, section, e.clientX, e.clientY);
+            // La zone de saisie déborde sous la règle (LE-08) : on lit toujours à la hauteur de la règle elle-même, sinon c'était la ligne d'accords suivante.
+            const rr = e.target.closest('.loop-range-bar, .row-measure, .row-regle').getBoundingClientRect();
+            const yRegle = Math.max(rr.top + 1, Math.min(rr.bottom - 1, e.clientY));
+            const anchorIndex = this.chordIndexAtPoint(gridEl, section, e.clientX, yRegle);
             if (anchorIndex == null) return;
             const history = loadProgressionSections()[section]?.chords;
             const localRange = history ? this.loopRangeForSection(section, history.length) : null;
@@ -19264,8 +19322,9 @@ class HarmoHubApp {
                 // identique au cas ci-dessous.
                 this.loopRangeDrag = { mode: 'bar-tap', anchor: { section, index: anchorIndex }, moved: false };
             } else {
+                // La plage naît au premier mouvement (onLoopRangeMove) : un simple clic, lui, place le départ (LE-04). Il traçait une plage d'une mesure et
+                // allumait la boucle, alors qu'on voulait seulement jouer d'ici.
                 this.loopRangeDrag = { mode: 'new', anchor: { section, index: anchorIndex }, moved: false };
-                this.setLoopRange(section, anchorIndex, section, anchorIndex, true);
             }
         }
 
@@ -19524,6 +19583,7 @@ class HarmoHubApp {
         if (d && d.moved) this.accrocherPlage(d);   // l'accrochage à l'accord le plus proche, seulement ici
         document.querySelectorAll('#progression-sections .loop-range-bar').forEach(b => { b.style.clipPath = ''; });
         this.validerPlage(); // le tracé « léger » n'a touché que les bandes : un seul redessin complet, ici
+        if (d && d.mode === 'new' && !d.moved) { this.placerDepart(d.anchor.section, d.anchor.index); return; }
         // Tap (sans glisser) pile sur une bande déjà là, pas sur une poignée : la supprime — sans ça,
         // aucun moyen tactile d'annuler une plage à boucler une fois posée.
         const tapSurPoignee = d && (d.mode === 'edge-left' || d.mode === 'edge-right') && !d.moved && !!this.loopRange;
@@ -20729,6 +20789,7 @@ class HarmoHubApp {
         this._blGeo = null;
         this.setupBarreLectureMetro();
         this.setupBarreLectureTempo();
+        this.setupFriseDepart();
         this.setupBarreLectureOrdre();
         this.setupPanneauLecture();
         const boucle = document.getElementById('boucle-btn');
@@ -20819,6 +20880,49 @@ class HarmoHubApp {
         new MutationObserver(miroir).observe(source, { attributes: true, attributeFilter: ['class'] });
         miroir();
         bouton.addEventListener('click', () => source.click());
+    }
+
+    // LA FRISE RÉPOND (LE-09 : « ni clic, ni glissé » ; validé le 26/12). Un clic place le départ à cet endroit, ou y saute pendant la lecture ; en glissant, la tête suit
+    // le pointeur au pixel et le compteur dit la mesure ; l'accord n'est choisi qu'au relâché. Échap rend la tête à sa place.
+    setupFriseDepart() {
+        const frise = document.getElementById('bl-frise'), barre = document.getElementById('barre-lecture');
+        if (!frise || !barre) return;
+        let vise = null, pointeur = null;
+        const viser = (x) => {
+            const r = frise.getBoundingClientRect(), g = this.geometrieBarreLecture();
+            const f = Math.max(0, Math.min(1, (x - r.left) / (r.width || 1)));
+            vise = null;
+            // Le dernier accord commencé avant ce point ; une partie vide n'en a pas, c'est donc celui d'avant (ou le tout premier).
+            g.parts.forEach((p, section) => p.debuts.forEach((t, index) => { if (!vise || t <= f * g.total + 1e-6) vise = { section, index }; }));
+            if (!vise) return;
+            this._friseTire = false; this.majBarreLecture(vise.section, vise.index, 0, 1); this._friseTire = true;
+            const tete = frise.querySelector('.bl-frise-tete');
+            if (tete) tete.style.left = (f * 100) + '%';
+        };
+        const finir = (garder) => {
+            window.removeEventListener('pointermove', bouger); window.removeEventListener('pointerup', lacher); window.removeEventListener('pointercancel', abandon);
+            document.removeEventListener('keydown', echap, true);
+            pointeur = null;
+            this._friseTire = false;
+            frise.classList.remove('tire');
+            const v = vise; vise = null;
+            if (garder && v) { this.placerDepart(v.section, v.index); return; }
+            const pos = this._posLecture || this._pause || (this.selectedIndex != null ? { section: this.activeSection, index: this.selectedIndex } : { section: 0, index: 0 });
+            this.majBarreLecture(pos.section, pos.index, 0, 1);
+        };
+        const bouger = (e) => { if (e.pointerId === pointeur) viser(e.clientX); };
+        const lacher = (e) => { if (e.pointerId === pointeur) finir(true); };
+        const abandon = (e) => { if (e.pointerId === pointeur) finir(false); };
+        const echap = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this._departPoseA = performance.now(); finir(false); } };
+        frise.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || pointeur !== null || barre.classList.contains('reorganiser')) return;   // en réorganisation, la frise est un bloc qu'on déplace
+            e.preventDefault();
+            pointeur = e.pointerId;
+            frise.classList.add('tire');
+            viser(e.clientX);
+            window.addEventListener('pointermove', bouger); window.addEventListener('pointerup', lacher); window.addEventListener('pointercancel', abandon);
+            document.addEventListener('keydown', echap, true);
+        });
     }
 
     setupBarreLectureTempo() {
@@ -21228,7 +21332,7 @@ class HarmoHubApp {
     // faire sur ordinateur seulement : la barre est masquée sur téléphone, mais l'écriture reste sans coût.
     majBarreLecture(section, index, ecoules = 0, duree = 1) {
         const mesure = document.getElementById('bl-mesure');
-        if (!mesure) return;
+        if (!mesure || this._friseTire) return;   // la tête est sous la main (setupFriseDepart) : la lecture ne la lui reprend pas
         const g = this.geometrieBarreLecture();
         const p = g.parts[section];
         let debut = p ? p.debuts[index] : undefined;
@@ -21657,7 +21761,7 @@ class HarmoHubApp {
     // Clic sur une case : sélectionne (surbrillance) + écoute l'accord, sauf si l'utilisateur a
     // désactivé la lecture automatique à la sélection (Paramètres > Son) — l'accord reste alors
     // affiché (clavier/guitare) mais ne se joue pas.
-    selectChord(section, index) {
+    selectChord(section, index, sonner = this.autoplaySelect) {
         const dejaEdite = this.editingIndex === index && this.activeSection === section;
         this.activeSection = section;
         this.selectedIndex = index;
@@ -21671,7 +21775,7 @@ class HarmoHubApp {
         const sqSuit = this.sequenceur && this.sequenceur.estOuvert() && this.editingIndex != null;
         if (sqSuit && !dejaEdite) this.editionParSuivi(section, index);
         this.updateGridPlayhead(section, index); // la barre de lecture se pose à gauche de l'accord choisi
-        this.playSavedChord(section, index, this.autoplaySelect);
+        this.playSavedChord(section, index, sonner);
     }
 
     // L'éditeur de notes amène l'accord choisi en modification sans ouvrir l'inspecteur (voir editChord), sauf s'il était déjà là.
@@ -22214,6 +22318,7 @@ class HarmoHubApp {
     // ne doit pas traverser deux morceaux différents)
     clearHistory() {
         this.retirerAnnulerPropose();
+        this._pause = null;   // un autre morceau : l'endroit de la pause n'y veut plus rien dire
         this.undoStack = [];
         this.redoStack = [];
         // Le journal chronologique doit oublier ces actions en même temps que la pile : sans ça, il
@@ -22431,8 +22536,8 @@ class HarmoHubApp {
                 e.preventDefault();
                 // Essai neutre du 02/12 (LE-01) : l'aperçu sonore d'une case tout juste cliquée (playSavedChord, ~2 s, sans mode de lecture) compte comme « lecture en cours » ;
                 // Espace l'arrêtait au lieu de lancer la lecture d'ici, comme le bouton Lecture. Seule une vraie lecture (mode posé) s'arrête.
-                if (this.isPlaying && this._playMode) this.stopAll();
-                else this.playProgression();
+                if (this.isPlaying && this._playMode && this._playMode !== 'progression') this.stopAll();   // l'audition d'un seul accord : on la coupe
+                else this.basculerLecture();
                 return;
             }
 

@@ -7094,3 +7094,28 @@ Codés l'un après l'autre sur une copie, puis assemblés en cinq commits et val
 ### Après l'envoi `375b519` : un vrai défaut trouvé par la CI (iPhone)
 Partout vert, sauf `boutons-fenetres` sur iPhone : dans la fenêtre PDF, le texte d'état (« 1 page A4 · portrait ») poussait « Exporter » sous « Annuler » dès que la police était un peu plus large que la nôtre. L'état se replie maintenant dans la place qui
 reste (`.apercu-pied .apercu-etat`). Le test élargit la police exprès ; sabotage vu, avec la même mesure que la CI (63 px contre 62). Avant-envoi : 469 verts ; bancs `gabarit_boutons`, `verre`, `sentinelle_adresses` verts.
+
+## Session du 26/12 — lot a : l'ordre des annulations
+
+- **Défaut reproduit** (constat « lu dans le code », jusque-là non vérifié) : supprimer un morceau, fermer « Mes morceaux », changer le tempo, Annuler → le MORCEAU revenait, et le tempo restait changé.
+  Cause : `commitGlobalSettingUndo` empilait sans passer par `noterAction`, le journal chronologique ne savait donc rien du réglage. Un réglage du morceau vide aussi « Rétablir », comme toute action nouvelle.
+- Dans le séquenceur actuel, l'ordre était déjà bon (il partage la pile « grille ») ; un test le garde.
+- Test `grille/ordre-annuler.spec.ts` (4 cas) ; sabotage S9 vu.
+
+## Session du 26/12 (suite) — lot b : la lecture (LE-04, LE-06, LE-08, LE-09, LE-10, LE-13)
+
+- **Pause (LE-10)** : pendant la lecture du morceau, « Lecture » devient « Pause » (icône, nom, infobulle) ; Espace fait la même chose. La reprise repart du DÉBUT de l'accord où l'on s'est arrêté (décidé : au milieu d'un
+  accord tenu il n'y aurait que du silence). Stop revient au départ. Choisir une autre case pendant la pause prime. Avant, un second clic sur « Lecture » relançait le morceau.
+- **Départ au clic (LE-04)** : un clic sur la règle des mesures (grille ou séquenceur) choisit l'accord sans le faire entendre, donc place le départ ; pendant la lecture, on y saute. Il posait une plage d'une mesure et allumait
+  la boucle. Tirer trace toujours une plage, même d'une seule mesure ; un clic sur la bande orange la retire toujours. La plage naît au premier mouvement, plus à l'appui.
+- **Frise (LE-09)** : clic ou glissé ; la tête suit au pixel, l'accord n'est choisi qu'au relâché, Échap abandonne. Inactive quand la barre est en réorganisation.
+- **Zones de saisie (LE-08)**, mesurées avec `elementFromPoint` : règle 16 → 29 à 31 px à la souris ; au doigt, frise 8 → 44 px et bouts de plage 20 → 44 px. Au téléphone le reste de la règle ne capte rien, sinon la page ne
+  défilerait plus. La grille rognait la zone de la dernière ligne : 10 px pris sur l'écart entre parties, rien ne se décale.
+- **Réglages en direct (LE-06, LE-13)** : tempo, plage retirée ou étirée pendant la lecture → on continue de l'accord en cours, sans décompte (`relancerIci`). Un départ au milieu d'une mesure garde l'accent du métronome juste.
+- **Tests** : `lecture/pause-et-depart.spec.ts` (15 cas) ; réécrits pour le nouveau geste : `lecture-stop` (« relance » → pause et reprise), `plage-en-direct` (2), `plage-supprimer` (1).
+- **Sabotages** : S1, S2, S4 à S6, S8 vus (S4 après durcissement de « retirer la plage »). S3 non vu : ligne en double, retirée. S7 (désélection après le geste) non vu à l'ordinateur ; retiré, il faisait rougir trois tests au
+  téléphone : la protection est restée. Leçon : saboter aussi sur `mobile-android` quand le code sert aux deux.
+- **Contrôles** : avant-envoi 478 verts ; 87 bancs ciblés, 76 verts, rouges connus sauf trois, réécrits pour le nouveau geste et verdis (`transport_boucle` : arrêter avant de regarder le triangle ; `multirow_loop` : glissé de 40 px
+  au lieu de 9,5 ; `filet_sequenceur_et_sortie` : son « vide » était la règle). Lecture et séquenceur sur six autres appareils : 584 verts, 6 rouges, tous dus aux tests.
+- **Leçons des rouges** : une page qui gèle plus de 0,25 s après l'heure d'un accord n'allume pas sa case (file `Tone.Draw`, identique sur la version publiée) ; les tests de reprise jouent donc à vitesse normale. « Métronome
+  coupé » lisait « lecture finie » avant qu'elle ait commencé (2 fois sur 10 sur WebKit, version publiée aussi) : il attend maintenant le premier décompte, 12 sur 12.

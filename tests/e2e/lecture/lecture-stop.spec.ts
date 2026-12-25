@@ -109,11 +109,12 @@ test.describe('Lecture et arrêt @lecture', () => {
     await boutonStop(page).click();
   });
 
-  test('« Lecture » pendant la lecture la relance sans la doubler', async ({ ouvrirAppli }) => {
+  test('pause puis reprise coup sur coup : une seule lecture tourne, jamais deux', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await vitesseMax(page);
     await lireEtAttendre(page);
-    await boutonLecture(page).click();
+    await page.locator('#play-prog').click();   // « Pause » (26/12) ; avant, ce second clic relançait le morceau du début
+    await page.locator('#play-prog').click();
     await expect.poll(() => enLecture(page)).toBe(true);
     await expect(caseEnLecture(page)).toHaveCount(1);
     await boutonStop(page).click();

@@ -9,6 +9,7 @@ export { C_AM_F_G, caseN, cases, estMobile, reglagesMorceau, selectionner } from
 // La barre de lecture (en bas) et ses boutons : `id` stables, `aria-label` en français.
 export const barre = (page: Page): Locator => page.getByRole('toolbar', { name: 'Lecture' });
 export const boutonLecture = (page: Page): Locator => barre(page).getByRole('button', { name: 'Lecture', exact: true });
+export const boutonPause = (page: Page): Locator => barre(page).getByRole('button', { name: 'Pause', exact: true });   // le même bouton, pendant la lecture
 export const boutonStop = (page: Page): Locator => barre(page).getByRole('button', { name: 'Stop', exact: true });
 export const boutonBoucle = (page: Page): Locator => barre(page).getByRole('button', { name: /^Bouc/ });   // « Boucler — … », « Boucle activée — … »
 

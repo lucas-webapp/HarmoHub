@@ -27,14 +27,17 @@ async function tracer(page: Page, a: number, b: number) {
 }
 
 test.describe('Plage à boucler : retirer en un clic @lecture', () => {
-  test('une plage d\'UN accord d\'un temps (les deux poignées couvrent toute la bande) se retire d\'un clic, comme elle s\'est posée d\'un clic @critique @ordinateur', async ({ ouvrirAppli }) => {
+  test('une plage d\'UN accord d\'un temps (les deux poignées couvrent toute la bande) se retire d\'un clic @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G.map(a => ({ ...a, beats: 1 })) });
-    const d = await centre(regle(page, 1), 0.7);
-    await page.mouse.click(d.x, d.y);   // un clic sur la règle pose une plage d'une mesure
+    const d = await centre(regle(page, 1), 0.2);
+    await page.mouse.move(d.x, d.y);   // un petit glissé pose une plage d'un accord (un clic, lui, place le départ : 26/12)
+    await page.mouse.down();
+    await page.mouse.move(d.x + 12, d.y, { steps: 3 });
+    await page.mouse.up();
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });
     await expect(bandesGrille(page)).toHaveCount(1);
     const b = await centre(bandesGrille(page).first());
-    await page.mouse.click(b.x, b.y);   // et le même clic, sur la bande, la retire
+    await page.mouse.click(b.x, b.y);   // un clic sur la bande la retire
     expect(await plage(page)).toBeNull();
     await expect(bandesGrille(page)).toHaveCount(0);
   });

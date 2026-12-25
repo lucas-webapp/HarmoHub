@@ -62,7 +62,7 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
             .find((x) => { const r = x.getBoundingClientRect(); return r.top >= cr.bottom - 2 && r.top < cr.bottom + 40; });
         if (!m) return null;
         const r = m.getBoundingClientRect();
-        return { x: r.left + 6, y: r.top + r.height / 2, fin: r.left + r.width * 0.4 };
+        return { x: r.left + 6, y: r.top + r.height / 2, fin: r.left + 40 };   // un vrai glissé (plus de 10 px) : un simple clic place le départ, il ne trace plus de plage (26/12)
     });
     console.log('Règle des mesures sous la 2e rangée :', JSON.stringify(regle));
     if (!regle) { console.log('FAIL (aucune règle de mesures sous la 2e rangée)'); await browser.close(); process.exit(1); }

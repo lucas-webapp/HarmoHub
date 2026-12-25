@@ -189,10 +189,11 @@ const boiteDe = (sel) => {
         if (!grille) return null;
         const g = grille.getBoundingClientRect();
         // L6a : la fenêtre d'accord flotte sous la case et couvre le milieu du vide : on cherche un point libre sur toute la largeur, hors de la fenêtre.
+        // La règle des mesures n'est pas du vide : un clic y place le départ (26/12). On cherche donc à côté d'elle.
         for (let y = derniere.bottom + 8; y < g.bottom - 2; y += 6) {
             for (const x of [g.left + g.width / 2, g.left + 40, g.right - 40, g.left + g.width * 0.75]) {
                 const sous = document.elementFromPoint(x, y);
-                if (sous && !sous.closest('.grid-cell, .cell-add, .section-head, button, input, select, #bulle-accord')) return { x, y };
+                if (sous && !sous.closest('.grid-cell, .cell-add, .section-head, button, input, select, #bulle-accord, .row-regle, .row-measure')) return { x, y };
             }
         }
         return null;

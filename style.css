@@ -8513,3 +8513,34 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 @media (max-width: 899px) and (max-height: 480px) { .viz-bande-corps .guitar-override-row .chord-notes { display: none; } }
 /* L'état (« 3 pages, A4… ») prend la place qui reste et passe à la ligne DANS sa colonne : avec une police un peu large, il poussait « Exporter » sous « Annuler » au téléphone. */
 .apercu-pied .apercu-etat { flex: 1 1 4em; min-width: 0; }
+
+/* =====================================================================================================
+   LECTURE (26/12) — PAUSE, FRISE CLIQUABLE, BORDS DE PLAGE PLUS FACILES À ATTRAPER (LE-04, LE-08, LE-09, LE-10).
+   ===================================================================================================== */
+#play-prog .transport-icon-pause { display: none; }
+.barre-lecture #play-prog.en-lecture .transport-icon:not(.transport-icon-pause) { display: none; }
+.barre-lecture #play-prog.en-lecture .transport-icon-pause { display: block; }
+
+.bl-frise { cursor: pointer; touch-action: none; }
+.bl-frise.tire .bl-frise-tete { transition: none; }   /* sous la main, la tête suit au pixel */
+@media (max-width: 899px) {
+    /* 8 px de haut à l'œil, 44 sous le doigt : la zone couvre « Mes. N », juste au-dessus, qui ne se touche pas. */
+    .bl-frise::after { content: ""; position: absolute; left: 0; right: 0; top: -18px; bottom: -18px; }
+}
+
+/* LE-08 : « zone de saisie de la règle trop étroite » (16 px à la souris). Elle déborde dans l'espace vide sous elle, jusqu'aux degrés de la ligne suivante, et à peine sur
+   la case du dessus : 28 px en tout, sans grossir ce qu'on voit. */
+.row-regle, .loop-range-bar { position: relative; }
+.row-regle::after, .loop-range-handle::after, .loop-range-bar::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -11px; }
+.loop-range-bar::after { top: -5px; bottom: -12px; }   /* 13 px de haut, centrée dans la règle */
+@media (max-width: 899px) {
+    /* Au doigt, seulement les deux bouts d'une plage DÉJÀ tracée : ailleurs, le doigt posé sous une ligne doit continuer à faire défiler la page. */
+    .loop-range-handle::after { top: -8px; bottom: -16px; left: -4px; right: -4px; }
+    .loop-range-bar::after { content: none; }
+}
+/* La dernière ligne d'une partie : la grille rogne ce qui la dépasse, la zone n'y faisait que 18 px. Les 10 px qui lui manquent sont pris sur l'écart entre deux parties :
+   rien ne se décale. */
+@media (min-width: 900px) {
+    #progression-sections .prog-section > .chord-grid { padding-bottom: 10px; }
+    #progression-sections .prog-section:has(> .chord-grid):not(:last-child) { margin-bottom: 0; }   /* la dernière garde ses 10 px : la poignée du cadre s'y pose */
+}

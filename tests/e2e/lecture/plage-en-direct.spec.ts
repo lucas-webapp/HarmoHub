@@ -28,7 +28,9 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     const arrivee = await centre(caseN(page, 0, 2));
     await page.mouse.move(depart.x, depart.y);
     await page.mouse.down();
-    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });   // posée dès l'appui
+    expect(await plage(page)).toBeNull();   // rien à l'appui : un simple clic place le départ (26/12)
+    await page.mouse.move(depart.x + 14, depart.y);
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });   // posée au premier mouvement
     await page.mouse.move(arrivee.x, depart.y, { steps: 6 });
     await page.mouse.up();
     expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 2 });
@@ -129,7 +131,9 @@ test.describe('Plage à boucler tracée en direct @lecture', () => {
     const y = t1.y + t1.height / 2;
     await page.mouse.move(t1.x + 8, y);
     await page.mouse.down();
-    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });   // dès l'appui
+    expect(await plage(page)).toBeNull();
+    await page.mouse.move(t1.x + 20, y);
+    expect(await plage(page)).toEqual({ startSection: 0, startIndex: 1, endSection: 0, endIndex: 1 });   // dès le premier mouvement
     await expect(bandeSeq(page)).toHaveCount(1);
     const l1 = (await bandeSeq(page).boundingBox())!.width;
     const t3 = (await grille(page).locator('.sq-temps[data-c="3"][data-k="6"]').boundingBox())!;   // passé le milieu de l'accord 3 : au relâchement il compte

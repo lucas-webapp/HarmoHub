@@ -134,6 +134,7 @@ test.describe('Métronome @lecture', () => {
     await vitesseMax(page);
     await espionnerClics(page);
     await boutonLecture(page).click();
+    await expect.poll(() => nombreDeClics(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(4);   // elle a commencé : sinon « finie » se lisait avant le départ (WebKit, 2 fois sur 10)
     await attendreFinDeLecture(page);
     expect(await nombreDeClics(page)).toBe(4);   // décompte seul
 
@@ -143,6 +144,7 @@ test.describe('Métronome @lecture', () => {
     await fermerTempo(page);
     await espionnerClics(page);
     await boutonLecture(page).click();
+    await expect.poll(() => nombreDeClics(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
     await attendreFinDeLecture(page);
     expect(await nombreDeClics(page)).toBe(4 + 16);   // décompte + 16 temps
   });
