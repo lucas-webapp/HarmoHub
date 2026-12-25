@@ -802,3 +802,35 @@ body.pdf-export-mode .poignee, body.pdf-export-mode .poignee-valeur { display: n
     body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
+
+/* ======================================================================================================
+   LOT H (25/12) — PAROLES : LES MÊMES BOUTONS QU'AILLEURS (proposition 6 de l'essai du 24/12). « « Options » à coins carrés, « − + » de 18 px, icônes texte et PDF trop
+   proches, deux heures d'enregistrement différentes : un seul voyant ». La jauge de l'appli : 32 px à la souris, 44 px au doigt, 7 px d'arrondi.
+   ====================================================================================================== */
+#btn-options { box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; }
+#toolbar .mode-toggle { box-sizing: border-box; height: 32px; border-radius: 7px; }
+.header-icon-btn { border-radius: 7px; }
+.header-icon-btn .icon { width: 18px; height: 18px; }
+.repeat-btn { width: 32px; height: 32px; border-radius: 7px; font-size: 1rem; }
+.btn-reset-section { box-sizing: border-box; min-height: 32px; border-radius: 7px; padding: 0 10px; }
+/* Dans HarmoHub, l'heure est celle du voyant de la barre du haut ; ici ne reste que l'échec, qu'on ne doit jamais manquer. */
+html.integre .save-status:not(.save-error) { display: none; }
+/* Annuler et Rétablir sont dans la barre du haut : leur cadre vide laissait un point gris à côté de « Libre ». */
+html.integre .history-controls { display: none; }
+@media (pointer: coarse) {
+    #btn-options, #toolbar .mode-toggle { height: 44px; }
+    #toolbar .mode-toggle .mode-btn { min-height: 0; height: 100%; }
+    .header-icon-btn { width: 44px; height: 44px; }
+    .repeat-btn { width: 44px; height: 44px; }
+    .btn-reset-section { min-height: 44px; }
+}
+/* Téléphone : « Options » garde son logo (les curseurs, comme les autres réglages d'une vue) et toute la barre tient sur une ligne au lieu de deux ; le mot reste lu à voix
+   haute et dans l'infobulle. */
+@media (max-width: 480px) {
+    html.integre .toolbar { gap: 6px; }
+    /* Un accord en main : « Arrêter » prend la place des exports le temps de le poser, sans pousser les paroles sous le doigt. */
+    html.integre .toolbar:has(.armed-hint:not([hidden])) .header-icon-btn { display: none; }
+    html.integre #toolbar .mode-toggle .mode-btn { padding: 0 10px; }
+    html.integre #btn-options { width: 44px; padding: 0; justify-content: center; flex: none; }
+    html.integre .btn-options-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

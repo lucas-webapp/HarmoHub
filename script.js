@@ -11826,6 +11826,9 @@ class HarmoHubApp {
             this._parolesAnnulable = { annuler: !!e.data.peutAnnuler, retablir: !!e.data.peutRetablir };
             this.updateGlobalUndoRedoButtons();
         });
+        window.addEventListener('message', (e) => {
+            if (e.origin === location.origin && e.data && e.data.type === 'harmohub:paroles-enregistrees') this.rafraichirEtatEnregistrement();
+        });
         const media = window.matchMedia('(min-width: 900px)');
         const placer = () => {
             // Depuis le lot 10a le téléphone a lui aussi ses onglets, sur la seconde rangée de la barre du haut (maquette « Téléphone (v2) ») : les deux
@@ -12004,6 +12007,19 @@ class HarmoHubApp {
         this.rafraichirEtatEnregistrement();
     }
 
+    // Quand les paroles de ce morceau ont-elles été écrites pour la dernière fois ? 0 s'il n'en a pas. La session n'est relue que si son texte a changé : le voyant
+    // est rafraîchi à chaque geste.
+    dateEnregistrementParoles(id) {
+        const brut = localStorage.getItem(PREFIXE_SESSIONS_PAROLES + 'id-' + id);
+        if (!brut) return 0;
+        if (!this._dateParoles || this._dateParoles.brut !== brut) {
+            let date = 0;
+            try { date = Number(JSON.parse(brut).savedAt) || 0; } catch (e) { /* session illisible : le voyant s'en tient au morceau */ }
+            this._dateParoles = { brut, date };
+        }
+        return this._dateParoles.date;
+    }
+
     // Le voyant d'Enregistrer : modifié (orange) / enregistré (vert discret) / vierge (gris). Le texte disparaît sous 1180px (le voyant
     // reste, le texte passe en infobulle) pour que le titre garde sa largeur — « rétrécir ou élargir avec seuil ».
     rafraichirEtatEnregistrement() {
@@ -12018,10 +12034,13 @@ class HarmoHubApp {
         if (hasUnsavedChanges) { etat = 'modifie'; libelle = 'Non enregistré'; infobulle = 'Modifications non enregistrées — Ctrl+S pour les enregistrer'; }
         else if (song) {
             etat = 'enregistre';
-            const d = new Date(song.savedAt || 0);
+            // UNE SEULE HEURE (lot H, 25/12) : l'essai du 24/12 lisait 10:27 en haut et 10:32 dans Paroles. Les paroles font partie du morceau : on donne la date de
+            // sa dernière écriture, accords ou paroles.
+            const quand = Math.max(song.savedAt || 0, this.dateEnregistrementParoles(id));
+            const d = new Date(quand);
             const memeJour = d.toDateString() === new Date().toDateString();
-            libelle = song.savedAt
-                ? (memeJour ? `Enregistré à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : `Enregistré ${formaterDateEnregistrement(song.savedAt).toLowerCase()}`)
+            libelle = quand
+                ? (memeJour ? `Enregistré à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : `Enregistré ${formaterDateEnregistrement(quand).toLowerCase()}`)
                 : 'Enregistré';
         } else { etat = 'neuf'; libelle = 'Nouveau morceau'; }
         if (zone.dataset.etat !== etat) zone.dataset.etat = etat;

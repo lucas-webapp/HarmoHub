@@ -65,7 +65,6 @@ export const repAffichee = (page: Page, partie = 0): Locator => carte(page, part
 export const boutonTexte = (page: Page): Locator => cadre(page).getByRole('button', { name: 'Exporter en texte' });
 export const boutonCopier = (page: Page): Locator => cadre(page).getByRole('button', { name: 'Copier le texte dans le presse-papiers' });
 export const boutonPdf = (page: Page): Locator => cadre(page).getByRole('button', { name: 'Enregistrer en PDF' });
-export const voyantEnregistre = (page: Page): Locator => cadre(page).getByText(/^(Enregistré|Enregistrement|Modifié)/).first();
 // Annuler / Rétablir : ceux de la barre du haut de l'appli (les boutons de la page des paroles, eux, sont masqués dans l'onglet).
 export const annuler = (page: Page): Locator => page.getByRole('button', { name: 'Annuler', exact: true });
 export const retablir = (page: Page): Locator => page.getByRole('button', { name: 'Rétablir', exact: true });

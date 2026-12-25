@@ -212,6 +212,7 @@ function setSaveStatus(kind, detail) {
 
 // ---------- Persistance ----------
 
+const EST_INTEGRE = document.documentElement.classList.contains('integre');   // la page vit dans l'onglet « Paroles » de HarmoHub
 let saveTimer = null;
 // UNE ÉCRITURE EN ATTENTE ? (sous-lot « Paroles homogènes », 05/11). HarmoHub appelle writeSessionNow en quittant la vue Paroles et en
 // changeant de morceau, pour ne perdre aucune frappe de moins de 350 ms. Elle réécrivait alors la session à CHAQUE fois, datée de
@@ -276,6 +277,8 @@ function writeSessionNow() {
     try {
         localStorage.setItem(cle, JSON.stringify(payload));
         setSaveStatus('ok');
+        // LOT H (25/12) : intégrée, la page n'a plus son propre « Enregistré ✓ 10:32 » ; c'est le voyant de la barre du haut qui donne l'heure, une seule.
+        if (EST_INTEGRE) window.parent.postMessage({ type: 'harmohub:paroles-enregistrees' }, location.origin);
         // `typeof` : ce fichier se charge AVANT l'adaptateur (synchro-paroles.js), et doit marcher sans lui (hors ligne au premier
         // chargement, SDK bloqué : l'enregistrement local, lui, ne dépend de rien).
         if (typeof parolesNoterChangement === 'function') parolesNoterChangement();
@@ -1687,7 +1690,6 @@ function debounce(fn, ms) {
 // Dans HarmoHub (onglet « Paroles »), l'en-tête est masqué (voir paroles.css) : ses commandes encore utiles ici — l'état d'enregistrement des
 // paroles, l'export texte, la copie, le PDF — rejoignent la barre d'outils. Ce sont les MÊMES éléments (déplacés, pas recopiés) : leurs
 // gestionnaires, posés plus haut, les suivent. Page ouverte seule : rien ne bouge.
-const EST_INTEGRE = document.documentElement.classList.contains('integre');
 // UNE SEULE MISE EN GARDE À LA FERMETURE (sous-lot « Paroles homogènes »). Intégrée, la page a son moteur de synchro, qui prévient comme celui
 // de HarmoHub quand un envoi est en attente : deux boîtes pour une seule fermeture, le navigateur refuse la seconde (« Blocked attempt to show
 // multiple 'beforeunload' confirmation panels », vu par structure_feuille). Écouteur posé AVANT synchro-cloud.js (chargé après ce fichier, et

@@ -3,7 +3,7 @@
 import { test, expect } from '../support/fixtures';
 import {
   morceauParoles, DEUX_PARTIES, UNE_PARTIE, ouvrirParoles, retourGrille, ongletParoles, ongletGrille, regionParoles, cadre, cartes, carte, zoneTexte, reserve,
-  ecrire, focaliser, texteSaisi, invite, nommer, parolesStockees, attendreStockage, sansTags, voyantEnregistre, appuyer, estMobile,
+  ecrire, focaliser, texteSaisi, invite, nommer, parolesStockees, attendreStockage, sansTags, appuyer, estMobile,
 } from './aide-paroles';
 
 const INVITE = 'Clique ici pour écrire les paroles de cette partie…';
@@ -84,7 +84,7 @@ test.describe('Écrire les paroles @paroles', () => {
     await expect(zoneTexte(page, 0)).toHaveText('Dans la nuit');
     expect(await invite(page, 0)).toBe('');   // l'invite s'efface dès qu'il y a du texte…
     expect(await invite(page, 1)).toBe(INVITE);   // …et la partie 2, vide, la garde
-    await expect(voyantEnregistre(page)).toHaveText(/^Enregistré ✓ \d{2}:\d{2}$/);
+    await expect(page.locator('#tb-etat')).toHaveAttribute('title', /^Enregistré à \d{2}:\d{2}$/);   // le voyant de la barre du haut, le seul (lot H, 25/12)
     await attendreStockage(page, p => p.sections.map(s => s.lyricsHtml), ['Dans la nuit', '']);
     expect(garde.bloquees).toEqual([]);
   });
