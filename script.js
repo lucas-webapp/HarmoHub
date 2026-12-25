@@ -10126,7 +10126,26 @@ class HarmoHubApp {
             const y = e.getBoundingClientRect().top;
             if (y > 0) plancher = Math.min(plancher, y);
         });
-        // Sous la case si ça tient au-dessus du plancher ; sinon au-dessus d'elle SI ça tient (sous la barre du haut) ; sinon comme avant le tiroir (plancher =
+        // À DROITE DE LA GRILLE si l'écran est assez large (proposition 3, validée le 25/12 : « sous la case elle cache 12 accords sur 20 » ; remplace la
+        // décision du 12/11). Toujours au même endroit, quel que soit l'accord : ‹ › et les clics de case en case ne la font plus sauter. Elle se
+        // resserre un peu (404 → 380 px) pour tenir dès 1280 px de large.
+        // Le bord se lit sur la grille elle-même : `#grille-cadre` compte aussi la poignée de largeur, qui dépasse de 11 px (la fenêtre la laisse libre).
+        const cadre = cell.closest('.chord-grid'), premier = document.querySelector('#progression-sections .chord-grid');
+        const bord = cadre && premier ? { right: cadre.getBoundingClientRect().right, top: premier.getBoundingClientRect().top } : null;
+        const place = bord ? window.innerWidth - pad - (bord.right + 14) : 0;
+        const aDroite = place >= 380;
+        b.classList.toggle('a-droite', aDroite);
+        b.style.width = aDroite && place < 404 ? `${Math.floor(place)}px` : '';
+        if (aDroite) {
+            const barre = document.getElementById('rangee-reglages');
+            const hautMin = Math.max(pad, barre ? barre.getBoundingClientRect().bottom + pad : pad);
+            const bas = b.offsetHeight + pad;
+            const haut = Math.min(Math.max(bord.top, hautMin), Math.max(hautMin, plancher - bas), window.innerHeight - bas);
+            b.style.top = `${Math.round(Math.max(pad, haut))}px`;
+            b.style.left = `${Math.round(bord.right + 14)}px`;
+            return;
+        }
+        // Écran étroit ou grille large : sous la case si ça tient au-dessus du plancher ; sinon au-dessus d'elle SI ça tient (sous la barre du haut) ; sinon comme avant le tiroir (plancher =
         // bas de l'écran) : la bulle est haute (~430px) et, retournée vers le haut faute de place, elle recouvrait la barre du haut et ses onglets (vues_integrees).
         let top = r.bottom + 6;
         if (top + h > plancher - pad) {

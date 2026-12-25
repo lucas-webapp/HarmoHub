@@ -64,7 +64,10 @@ const graine = () => {
     check(b.racines === 12 && b.types === 20 && b.basses === 13, `douze fondamentales, les vingt types, treize basses (${b.racines}/${b.types}/${b.basses})`);
     check(JSON.stringify([b.root, b.quality, b.bass]) === JSON.stringify([['A'], ['Min 7'], ['—']]) && b.duree === '1 mesure', `l'accord est coché tel qu'il est : ${b.root} / ${b.quality} / ${b.bass} / ${b.duree}`);
     const cel = await p.evaluate(() => { const c = document.querySelector('#progression-sections .grid-cell[data-index="1"]'); const r = c.getBoundingClientRect(); return { bas: r.bottom, gauche: r.left, bord: getComputedStyle(c).borderTopColor, cls: c.className }; });
-    check(b.haut >= cel.bas && Math.abs(b.gauche - cel.gauche) <= 1 && b.l === 404, `sous la case, calée sur son bord gauche, 404px (${Math.round(b.haut)} sous ${Math.round(cel.bas)})`);
+    // Lot F (25/12) : à droite de la grille quand l'écran est assez large (1440 px ici), au lieu de « sous la case » (12/11). L'écran étroit est éprouvé par
+    // tests/e2e/accord/place-de-la-fenetre.spec.ts.
+    const bordGrille = await p.evaluate(() => document.querySelector('#progression-sections .chord-grid').getBoundingClientRect().right);
+    check(b.gauche >= bordGrille && b.gauche - bordGrille <= 20 && b.l === 404, `à droite de la grille, 404px (${Math.round(b.gauche)} après ${Math.round(bordGrille)})`);
     // B1 (12/11) : la sélection est GRISE CLAIRE (elle était bleue, rgba(76, 141, 255) : « ne va pas avec le design de l'application ») ; le détail est tenu par `selection_grise`.
     check(/selected/.test(cel.cls) && /rgba\(214, 219, 226/.test(cel.bord), `la case choisie est GRISE CLAIRE (${cel.bord})`);
     check(await p.evaluate(() => window.app.appMode === 'add' && window.app.editingIndex == null), 'un clic n\'est plus un « mode » : l\'appli ne bascule pas en modification');

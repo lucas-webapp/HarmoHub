@@ -8430,3 +8430,6 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     .depart-suites { grid-template-columns: 1fr 1fr; }
     .depart-suite { height: 44px; }
 }
+
+/* LOT F (25/12) : dans la fenêtre d'accord (une colonne), `flex: 1` hérité des boutons écrasait « Ouvrir le séquenceur » à 17 px de haut. */
+.tb-menu.bulle-accord .bulle-ouvrir-seq { flex: none; }
