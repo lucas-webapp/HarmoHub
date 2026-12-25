@@ -7068,7 +7068,12 @@ class HarmoHubApp {
 
     // Préférences d'affichage piano/guitare (persistées) : indépendantes l'une de l'autre, les deux
     // peuvent être affichées côte à côte ou aucune des deux.
-    showPianoViz() { return localStorage.getItem('harmohubShowPiano') !== '0'; }
+    // Jamais réglé, le piano est ouvert à l'ordinateur (le tiroir) et fermé au téléphone (lot G, 25/12) : il y prendrait à la grille une rangée d'accords que
+    // personne n'a demandé de céder. Dès qu'on l'a ouvert une fois, l'appareil s'en souvient.
+    showPianoViz() {
+        const v = localStorage.getItem('harmohubShowPiano');
+        return v === null ? window.matchMedia(SEQ_DOCK_MEDIA).matches : v !== '0';
+    }
     showGuitarViz() { return localStorage.getItem('harmohubShowGuitar') === '1'; }
 
     applyVizVisibility() {
@@ -11794,6 +11799,12 @@ class HarmoHubApp {
         const poserHauteur = () => document.documentElement.style.setProperty('--haut-barre-lecture', (bl && bl.offsetHeight ? bl.offsetHeight : 0) + 'px');
         if (bl && window.ResizeObserver) new ResizeObserver(poserHauteur).observe(bl);
         poserHauteur();
+        // LOT G (25/12) : même principe pour la bande du téléphone, qui grandit quand le piano ou la guitare s'y ouvre. La page réserve exactement sa hauteur
+        // (0 à l'ordinateur et sous un panneau, où elle est masquée) : « les boutons cachent une ligne d'accords » (essai du 24/12).
+        const bande = document.getElementById('viz-bande');
+        const poserBande = () => document.documentElement.style.setProperty('--haut-bande', (bande ? bande.offsetHeight : 0) + 'px');
+        if (bande && window.ResizeObserver) new ResizeObserver(poserBande).observe(bande);
+        poserBande();
         // Le cadre Paroles dit s'il y a quelque chose à annuler chez lui : annuler / rétablir de la barre du haut agissent sur lui quand sa vue est ouverte.
         // P-08 : le ×N saisi dans Paroles est rangé dans la PARTIE du morceau (c'est elle qui fait foi au rechargement). Sans structure arrangée seulement : avec une
         // structure faite à la main, le total vient de ses occurrences. Le cadre n'est PAS rechargé (son historique d'annulation survit) : on note simplement que ce
@@ -19451,7 +19462,10 @@ class HarmoHubApp {
             }
             el = el.parentElement;
         }
-        return { el: document.scrollingElement || document.documentElement, top: 0, bottom: window.innerHeight };
+        // Au téléphone, le bas utile s'arrête à la bande et à la barre de lecture, qui recouvrent la page (lot G).
+        const lire = (v) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
+        const couvert = window.matchMedia(SEQ_DOCK_MEDIA).matches ? 0 : lire('--haut-barre-lecture') + lire('--haut-bande');
+        return { el: document.scrollingElement || document.documentElement, top: 0, bottom: window.innerHeight - couvert };
     }
 
     // Glisser au bord haut ou bas de la zone visible la fait défiler, tant que le bouton reste enfoncé (même au repos
@@ -20434,12 +20448,14 @@ class HarmoHubApp {
             if (titre.parentElement !== corps) corps.insertBefore(titre, corps.firstChild);
             if (carte.parentElement !== corps) corps.insertBefore(carte, document.getElementById('kb-construction'));
         } else {
-            if (carte.parentElement !== enveloppe) enveloppe.insertBefore(carte, enveloppe.firstChild);
-            // L7d : au téléphone la bascule Clavier / Guitare quitte la carte des diagrammes pour la bande fixe du bas (#viz-bande, à gauche de « Fichier »).
-            const bande = document.getElementById('viz-bande');
-            const hoteBascule = bande || carte;
-            if (bascule.parentElement !== hoteBascule) hoteBascule.appendChild(bascule);
-            if (titre.parentElement !== enveloppe.parentElement) enveloppe.parentElement.insertBefore(titre, enveloppe);
+            // L7d : au téléphone la bascule Clavier / Guitare quitte la carte des diagrammes pour la bande fixe du bas (#viz-bande, à gauche de « Fichiers »).
+            // LOT G (25/12, essai E1) : le nom de l'accord et les diagrammes s'ouvrent DANS cette bande, au-dessus de ses boutons. Sous la grille, le piano
+            // s'affichait hors de l'écran (à 1041 px pour 664) : on appuyait sur « Clavier » et rien ne se passait à la vue.
+            const bande = document.getElementById('viz-bande'), corpsBande = document.getElementById('viz-bande-corps');
+            if (!bande || !corpsBande) return; // index.html servi depuis un cache plus ancien
+            if (titre.parentElement !== corpsBande) corpsBande.appendChild(titre);
+            if (carte.parentElement !== corpsBande) corpsBande.appendChild(carte);
+            if (bascule.parentElement !== bande) bande.appendChild(bascule);
         }
         this.syncVues();
     }
@@ -20901,8 +20917,8 @@ class HarmoHubApp {
     //     placerVues déplace le clavier — un seul nœud, donc un seul câblage, jamais deux réglages qui divergent ;
     //   • Clavier, Guitare et Notes PILOTENT les boutons d'origine (#toggle-viz-piano, #toggle-viz-guitar, #grid-zoom), qui restent à leur place
     //     au téléphone (la carte des diagrammes sous la grille, « Séq. » dans la rangée de la grille) — le principe de #bl-metro, qui pilote
-    //     #toggle-metronome depuis le lot 2. Leur logo est recopié de l'original (« ne perds pas mes logos »). Ouvrir un diagramme le fait venir
-    //     à l'écran : sous la grille, il serait sinon ouvert hors de vue.
+    //     #toggle-metronome depuis le lot 2. Leur logo est recopié de l'original (« ne perds pas mes logos »). Le diagramme s'ouvre dans la bande
+    //     au-dessus de la barre (lot G) : toujours à l'écran, rien à faire défiler.
     // Le plein écran des diagrammes et de l'éditeur de notes au-dessus de la barre (aide de la maquette) vient avec le lot 10f.
     // ======================================================================================================
     setupPanneauLecture() {
@@ -20923,11 +20939,6 @@ class HarmoHubApp {
             b.addEventListener('click', () => {
                 this.fermerPanneauLecture();
                 source.click();
-                if (source.getAttribute('aria-pressed') !== 'true') return; // refermé : rien à montrer
-                // « Séquenceur » (sous-lot du téléphone de D) : il s'ouvre dans le panneau d'accord, déjà à l'écran — rien à faire défiler.
-                if (b.dataset.source === 'vue-sequenceur') return;
-                const cible = document.querySelector('.viz-card');
-                if (cible) requestAnimationFrame(() => cible.scrollIntoView({ block: 'nearest' }));
             });
         });
         const mq = window.matchMedia(SEQ_DOCK_MEDIA);

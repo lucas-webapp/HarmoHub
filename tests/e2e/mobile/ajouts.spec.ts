@@ -18,7 +18,7 @@ test.describe('« + Accord » et « + Partie » au téléphone @mobile', () => {
       await expect(b).toHaveAccessibleName(`Ajouter des accords à ${nom}`);
       await expect(b).toHaveText('Accord');
       const [r, menu] = [await boite(b), await boite(page.getByRole('button', { name: `Actions de la partie ${nom}` }))];
-      expect(r.height).toBeLessThanOrEqual(32);      // un petit bouton (28 px), pas un bouton plein
+      expect(Math.round(r.height)).toBe(44);         // 44 px pour le doigt (lot G, 25/12 ; 28 avant), et la largeur de son mot
       expect(r.x).toBeGreaterThan(menu.x + menu.width - 1);   // à droite du menu « … » de la partie
       expect(Math.abs(r.y + r.height / 2 - (menu.y + menu.height / 2))).toBeLessThanOrEqual(6);
       await tientDansL_ecran(page, b);
@@ -121,7 +121,7 @@ test.describe('« + Accord » et « + Partie » au téléphone @mobile', () => {
     await defiler(page, 400);
     const r = await boite(b);
     expect(r.y + r.height).toBeLessThanOrEqual((await boite(bandeClavier(page))).y);   // au-dessus de la bande du bas
-    expect(r.height).toBeLessThanOrEqual(32);
+    expect(Math.round(r.height)).toBe(44);
     expect(r.width).toBeLessThan(140);                        // petit bouton sobre, pas une barre pleine largeur
     expect(await b.evaluate(e => getComputedStyle(e).borderStyle)).toBe('dashed');
     await tientDansL_ecran(page, b);

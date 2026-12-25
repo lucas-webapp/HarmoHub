@@ -121,14 +121,16 @@ export async function ouvrirEditeur(page: Page): Promise<Locator> {
 export async function poserNote(page: Page, corde: number, frette: number, options: { button?: 'left' | 'right' } = {}) {
   const svg = manche(page).locator('svg');
   await expect(svg).toBeVisible();   // le dessin est refait à chaque changement d'onglet
-  const b = (await svg.boundingBox())!;
+  // Le dessin est refait à chaque note posée : pris entre deux dessins, il n'a pas de boîte. On attend celui qui est à l'écran (25/12).
+  let b = await svg.boundingBox();
+  await expect.poll(async () => { b = await svg.boundingBox(); return !!b && b.width > 0; }).toBe(true);
   const vb = (await svg.evaluate(s => (s.getAttribute('viewBox') || '0 0 748 105').split(' ').map(Number))) as number[];
-  const echelle = b.width / vb[2];
+  const echelle = b!.width / vb[2];
   const x = frette === 0 ? 10 : 20 + 30 * frette - 15;
   const y = 8 + 16 * (corde - 1);
   // au téléphone un doigt, pas une souris : un vrai toucher (le clic droit n'existe pas : « appui long » à la place, non couvert)
-  if (estMobile(page) && !options.button) await page.touchscreen.tap(b.x + x * echelle, b.y + y * echelle);
-  else await page.mouse.click(b.x + x * echelle, b.y + y * echelle, options);
+  if (estMobile(page) && !options.button) await page.touchscreen.tap(b!.x + x * echelle, b!.y + y * echelle);
+  else await page.mouse.click(b!.x + x * echelle, b!.y + y * echelle, options);
 }
 // Poser tout un doigté : une liste de 6 valeurs (corde 6 d'abord, comme on lit un accord : null = étouffée, 0 = à vide, n = case n).
 export async function poserDoigte(page: Page, cases: (number | null)[]) {

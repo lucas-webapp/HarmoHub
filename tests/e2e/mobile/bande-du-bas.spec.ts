@@ -43,9 +43,12 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
 
   test('Clavier et Guitare montrent ou cachent leur diagramme, et le choix survit à un rechargement @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
-    // au départ : le piano est affiché, la guitare non
-    await expect(bandeClavier(page)).toHaveAttribute('aria-pressed', 'true');
+    // au départ (jamais réglé) : rien n'est ouvert, la grille a toute la place (lot G, 25/12)
+    await expect(bandeClavier(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(bandeGuitare(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(piano(page)).toBeHidden();
+    await bandeClavier(page).tap();
+    await expect(bandeClavier(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(piano(page)).toBeVisible();
     await expect(guitare(page)).toBeHidden();
 
@@ -73,6 +76,7 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
 
   test('le diagramme suit l\'accord touché : nom et notes @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await bandeClavier(page).tap();
     await expect(enTete(page)).toHaveText(/^\s*C\s*C\s*E\s*G\s*$/);
     await caseN(page, 0, 1).tap();
     await expect(enTete(page)).toHaveText(/^\s*Am\s*A\s*C\s*E\s*$/);
@@ -108,6 +112,7 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
 
   test('le bloc « Voir » du panneau Lecture reflète et commande les mêmes diagrammes que la bande @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await bandeClavier(page).tap();
     await boutonPlus(page).tap();
     await expect(panneauLecture(page)).toBeVisible();
     await expect(voirClavier(page)).toHaveAttribute('aria-pressed', 'true');
@@ -115,7 +120,7 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
     await expect(voirSequenceur(page)).toBeVisible();
     await tientDansL_ecran(page, voirGuitare(page));
 
-    // choisir un diagramme referme le panneau et amène la page sur lui
+    // choisir un diagramme referme le panneau et l'ouvre dans la bande, à l'écran
     await voirGuitare(page).tap();
     await expect(panneauLecture(page)).toBeHidden();
     await expect(bandeGuitare(page)).toHaveAttribute('aria-pressed', 'true');
@@ -166,5 +171,86 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
     await page.locator('#tab-grille').tap();
     if (await panneauLecture(page).isHidden()) await boutonPlus(page).tap();
     for (const b of [voirClavier(page), voirGuitare(page), voirSequenceur(page)]) await expect(b).toBeEnabled();
+  });
+
+  // LOT G (25/12) — « dans une vraie bande où le piano s'ouvre » : il s'affichait hors écran (1041 px pour 664), et les boutons cachaient une ligne d'accords.
+  test('le piano et la guitare s\'ouvrent à l\'écran, entre la grille et les boutons, sans faire défiler la page @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await caseN(page, 0, 1).tap();
+    const yCase = (await boite(caseN(page, 0, 1))).y;
+    for (const [bouton, diagramme] of [[bandeClavier(page), piano(page)], [bandeGuitare(page), guitare(page)]] as const) {
+      await bouton.tap();
+      await expect(diagramme).toBeVisible();
+      await tientDansL_ecran(page, diagramme);
+      const d = await boite(diagramme);
+      expect(d.y + d.height).toBeLessThanOrEqual((await boite(bouton)).y + 1);           // au-dessus des boutons
+      expect((await boite(caseN(page, 0, 1))).y).toBeCloseTo(yCase, 0);                    // la grille n'a pas bougé
+    }
+    await expect(enTete(page)).toHaveText(/^\s*Am\s*A\s*C\s*E\s*$/);                      // le nom et les notes de l'accord, à côté
+    await tientDansL_ecran(page, enTete(page));
+  });
+
+  test('la page réserve la hauteur de la bande, ouverte ou fermée : arrivé en bas, rien de la grille n\'est caché dessous @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    const partie = page.locator('#add-section');
+    const enBas = async () => {
+      await defiler(page, 5000);
+      await expect.poll(async () => {
+        const a = await boite(partie), haut = await page.locator('#viz-bande').evaluate(e => e.getBoundingClientRect().top);
+        return Math.round(haut - (a.y + a.height));
+      }).toBeGreaterThanOrEqual(8);
+    };
+    await enBas();
+    await bandeClavier(page).tap();
+    await bandeGuitare(page).tap();
+    await enBas();
+    await bandeClavier(page).tap();
+    await bandeGuitare(page).tap();
+    await enBas();
+  });
+
+  test('la bande a un fond, d\'un bord à l\'autre : aucun accord ne se voit ni ne se touche à travers', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    const b = await page.locator('#viz-bande').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, l: r.width, b: r.bottom, fond: getComputedStyle(e).backgroundColor }; });
+    expect(b.x).toBe(0);
+    expect(b.l).toBe(page.viewportSize()!.width);
+    expect(Math.abs(b.b - (await boite(barreLecture(page))).y)).toBeLessThanOrEqual(1);
+    expect(b.fond).toMatch(/^rgb\(/);   // opaque
+  });
+
+  test('44 px pour chaque bouton : la bande, les doigtés, « + Accord » et « + Partie »', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await bandeGuitare(page).tap();
+    for (const l of [bandeClavier(page), bandeGuitare(page), bandeFichier(page), boutonAccord(page, 0), page.locator('#add-section'),
+      page.locator('#guitar-prev'), page.locator('#guitar-next'), page.locator('#guitar-lock-btn'), page.locator('#guitar-edit-btn')]) {
+      const x = await boite(l);
+      expect(x.height).toBeGreaterThanOrEqual(43.5);
+      expect(x.width).toBeGreaterThanOrEqual(43.5);
+    }
+  });
+
+  test('pendant la lecture, l\'accord joué reste au-dessus de la bande ouverte', async ({ ouvrirAppli }) => {
+    const suite = ['C', 'A', 'F', 'G', 'C', 'A', 'F', 'G', 'C', 'A', 'F', 'G', 'C', 'A', 'F', 'G', 'C', 'A', 'F', 'G'].map(root => ({ root, quality: '', beats: 1 }));
+    const page = await ouvrirAppli({ reglages: { ...DEUX_PARTIES, myProgression: JSON.stringify({ sections: [{ title: 'Couplet', chords: suite.map(a => ({ ...a, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' })) }, { title: 'Refrain', chords: suite.map(a => ({ ...a, beats: 4, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' })) }] }) } });
+    await bandeClavier(page).tap();
+    await caseN(page, 1, 16).scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await caseN(page, 1, 16).evaluate(e => e.scrollIntoView({ block: 'nearest' }));       // le geste exact de highlightPlaying
+    await expect.poll(async () => {
+      const c = await caseN(page, 1, 16).evaluate(e => e.getBoundingClientRect().bottom), h = await page.locator('#viz-bande').evaluate(e => e.getBoundingClientRect().top);
+      return h - c;
+    }).toBeGreaterThanOrEqual(8);
+  });
+
+  test('téléphone couché : la guitare se range sur la ligne des boutons et laisse voir la grille', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await page.setViewportSize({ width: 750, height: 342 });
+    await bandeGuitare(page).tap();
+    await expect(guitare(page)).toBeVisible();
+    const b = await boite(page.locator('#viz-bande')), o = await boite(page.locator('.top-bar'));
+    expect(b.height).toBeLessThanOrEqual(100);
+    expect(b.y - (o.y + o.height)).toBeGreaterThanOrEqual(60);
+    const g = await boite(guitare(page)), f = await boite(bandeFichier(page));
+    expect(g.x + g.width).toBeLessThanOrEqual(f.x);
   });
 });

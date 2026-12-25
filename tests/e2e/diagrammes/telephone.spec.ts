@@ -34,6 +34,8 @@ async function guitareEtAccord(page: Page, partie = 0, n = 1) {
 test.describe('Diagrammes au téléphone @diagrammes @mobile', () => {
   test('pas de tiroir : ni poignée, ni « Détacher en fenêtre libre » ; le clavier s\'affiche seul, dans l\'écran, au-dessus de la bande du bas @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: morceauDeux() });
+    await expect(piano(page)).toBeHidden();          // fermé tant qu'on ne l'a pas demandé (lot G, 25/12)
+    await boutonPiano(page).tap();
     await expect(piano(page)).toBeVisible();
     await expect(tiroir(page)).toBeHidden();
     await expect(poignee(page)).toBeHidden();
@@ -69,6 +71,7 @@ test.describe('Diagrammes au téléphone @diagrammes @mobile', () => {
   test('toucher une touche du clavier ne construit pas d\'accord au téléphone et ne change rien au morceau', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: morceauDeux() });
     await toucher(page, 0, 1);
+    await boutonPiano(page).tap();
     await toucheBlanche(page, 3).tap();
     await expect(constructionClavier(page)).toBeHidden();
     await expect(nomAccord(page)).toHaveText('Am7');

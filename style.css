@@ -8433,3 +8433,60 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 
 /* LOT F (25/12) : dans la fenêtre d'accord (une colonne), `flex: 1` hérité des boutons écrasait « Ouvrir le séquenceur » à 17 px de haut. */
 .tb-menu.bulle-accord .bulle-ouvrir-seq { flex: none; }
+
+/* ======================================================================================================
+   LOT G (25/12) — TÉLÉPHONE : UNE VRAIE BANDE (proposition 5 de l'essai du 24/12, validée le 25/12). « Clavier / Guitare / Fichier restent au-dessus de la lecture, dans une
+   vraie bande où le piano s'ouvre », « 44 px, « + Accord » compris ». Les boutons flottaient sur la dernière ligne d'accords ; ils ont un fond, d'un bord à l'autre, et la page
+   leur réserve leur hauteur réelle (--haut-bande, mesurée par setupVues). Le nom de l'accord et les diagrammes s'ouvrent au-dessus d'eux, à l'écran.
+   ====================================================================================================== */
+@media (max-width: 899px) {
+    /* Ce qui vient à l'écran tout seul (l'accord joué, un champ) s'arrête entre la barre du haut et la bande, pas dessous. */
+    html { scroll-padding-top: calc(var(--haut-barre, 110px) + 24px); scroll-padding-bottom: calc(var(--haut-barre-lecture, 68px) + var(--haut-bande, 0px) + 24px); }
+    main { padding-bottom: calc(var(--haut-barre-lecture, 68px) + var(--haut-bande, 57px) + 24px); }
+
+    .viz-bande {
+        left: 0; right: 0; bottom: var(--haut-barre-lecture, 68px); box-sizing: border-box; padding: 6px 10px;
+        flex-direction: column; align-items: stretch; gap: 6px; background: #131417; border-top: 1px solid var(--border);
+    }
+    .viz-bande .viz-toggle { display: flex; gap: 6px; }
+    .viz-bande .viz-toggle .icon-btn { width: var(--bouton-h-lg, 44px); min-width: 0; height: var(--bouton-h-lg, 44px); padding: 0; }
+    .viz-bande .viz-toggle .icon { width: 20px; height: 20px; }
+    .viz-wrap > .viz-export-actions { right: 10px; bottom: calc(var(--haut-barre-lecture, 68px) + 6px); z-index: 13; }
+    .viz-export-actions #file-menu-btn { height: var(--bouton-h-lg, 44px); min-height: 0; padding: 0 14px; }
+    body[data-app-mode="edit"] .viz-bande { bottom: calc(var(--haut-barre-lecture, 68px) + 56px); }
+    body[data-app-mode="edit"] .viz-wrap > .viz-export-actions { bottom: calc(var(--haut-barre-lecture, 68px) + 62px); }
+
+    /* Le corps : l'accord et ses notes à gauche, les diagrammes à droite. Borné, il défile plutôt que de manger la grille (téléphone couché). */
+    .viz-bande-corps { display: flex; align-items: center; gap: 12px; max-height: 40dvh; overflow-y: auto; }
+    .diagrams-hidden .viz-bande-corps { display: none; }
+    .viz-bande-corps .chord-header-row { order: 0; flex: 0 1 auto; width: auto; min-width: 64px; margin: 0; }
+    .viz-bande-corps .viz-card { order: 1; }
+    .viz-bande-corps .viz-card { flex: 1 1 0; min-width: 0; width: auto; margin: 0; padding: 4px 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+    .viz-bande-corps .viz-diagrams { width: 100%; gap: 8px; justify-content: center; }
+    .viz-bande-corps .guitar-viz-wrap { flex-wrap: nowrap; }
+    .viz-bande-corps .guitar-controls-cote .icon-btn, .viz-bande-corps .guitar-nav-label { height: var(--bouton-h-lg, 44px); min-height: 0; }
+    .viz-bande-corps .guitar-nav .icon-btn { width: var(--bouton-h-lg, 44px); }
+
+    .prog-section-head .prog-section-ajout { height: var(--bouton-h-lg, 44px); padding: 0 12px; font-size: var(--fs-sm); }
+    .prog-section-ajout .icon { width: 14px; height: 14px; }
+    #add-section.add-section-btn { height: var(--bouton-h-lg, 44px); padding: 0 14px; }
+    #add-section.add-section-btn::after { font-size: var(--fs-sm); }
+
+    .toast { bottom: calc(var(--haut-barre-lecture, 68px) + var(--haut-bande, 57px) + 12px); }
+    .proposition-nom { bottom: calc(var(--haut-barre-lecture, 68px) + var(--haut-bande, 57px) + 8px); }
+}
+/* Très étroit (320 px) : le manche et ses quatre boutons prennent toute la largeur, l'accord et ses notes passent sur une ligne au-dessus. */
+@media (max-width: 359px) {
+    .viz-bande-corps { flex-direction: column; align-items: stretch; gap: 0; }
+    .viz-bande-corps .viz-card { flex: none; }
+    .viz-bande-corps .chord-header-row .chord-chip { flex-direction: row; align-items: baseline; gap: 12px; }
+}
+/* Téléphone couché : la hauteur manque et la largeur abonde. Les diagrammes prennent place SUR la ligne des boutons, entre la guitare et « Fichiers » ; sur leur propre
+   rangée, ils recouvraient toute la grille. */
+@media (max-width: 899px) and (max-height: 480px) and (min-width: 560px) {
+    .viz-bande { flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 14px; padding-right: 118px; }
+    .viz-bande-corps { flex: 1 1 0; min-width: 0; max-height: 30dvh; }
+    .viz-bande-corps .viz-card { padding: 0; }
+    .viz-bande-corps .guitar-controls-cote { flex-direction: row; flex-wrap: nowrap; }
+    .viz-bande-corps .guitar-viz-wrap .guitar-controls-cote .guitar-niveau + .guitar-niveau .icon-btn { flex: none; width: var(--bouton-h-lg, 44px); }
+}

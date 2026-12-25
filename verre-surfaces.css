@@ -182,3 +182,9 @@ html[data-glass="1"] .pa-rythme .sq-outils { background: transparent; }
    fond de fenêtre (assez opaque pour qu'elle ne se lise pas au travers), pas de flou de plus (une seule surface floutée : la fenêtre). ---- */
 html[data-glass="1"] :is(.files-entete, .files-recherche, .files-selection, .file-group > summary) { background: var(--glass-pop-fond); }
 html[data-glass="1"] .files-fantome { background: var(--glass-pop-fond); }
+
+/* LOT G (25/12) : la bande du téléphone (Clavier, Guitare, Fichiers, et les diagrammes qui s'y ouvrent) est une barre, comme celle de la lecture sur laquelle elle est posée. */
+@media (max-width: 899px) {
+    html[data-glass="1"] .viz-bande { background: var(--glass-bar); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-hi); }
+    html[data-glass="1"] .viz-bande-corps .viz-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
