@@ -5522,7 +5522,7 @@ class HarmoHubApp {
                 // vient d'être activée : calcule le diagramme de l'accord courant. Si une case est choisie (hors modification), c'est CELLE-LÀ qu'on
                 // dessine : refreshPreview relit le panneau Accord, qui n'est pas l'accord choisi et repeignait un Do (bug D-02).
                 if (this.editingIndex == null && this.selectedIndex != null) this.redessinerMancheSelection();
-                else this.refreshPreview();
+                else this.redessinerMancheAffiche();
             }
         };
         document.getElementById('guitar-prev').onclick = () => this.cycleGuitarFingering(-1);
@@ -11902,6 +11902,10 @@ class HarmoHubApp {
         // La grille se cache derrière une vue (CSS : body.vue-ouverte main { visibility: hidden }) — la vue a un fond transparent pour laisser voir
         // le fond de l'appli (uni ou verre), pas la grille. Aux deux largeurs depuis le lot 10b.
         document.body.classList.toggle('vue-ouverte', (structure || paroles) && this.vuesIntegrees());
+        // Clavier et Guitare se GRISENT hors de la grille (défaut D2 de l'essai du 24/12 : « ils s'allument dans Structure sans rien afficher ») : leur tiroir est caché
+        // derrière la vue. Leur état ne bouge pas, on le retrouve en revenant à la Grille.
+        // Le séquenceur aussi : au téléphone, « Séquenceur » du panneau Lecture le suit, et l'ouvrait derrière la vue.
+        ['toggle-viz-piano', 'toggle-viz-guitar', 'vue-sequenceur'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = structure || paroles; });
     }
 
     setupBarreMorceau() {
@@ -13156,7 +13160,9 @@ class HarmoHubApp {
             const mesuresUne = mesuresDe(p);
             const etendue = etendueMesures(curseur - 1, mesuresUne * it.rep);
             curseur += mesuresUne * it.rep;
-            const grille = this.chordsByMeasure(p, beatsPerBar).map(m => m.map(escapeHtml).join(' ')).join(' | ');
+            // Chaque mesure est un bloc insécable : la ligne passe à la suivante ENTRE deux mesures (D5), et le texte lu reste « | C | Am | F G | ».
+            const mesures = this.chordsByMeasure(p, beatsPerBar);
+            const grille = mesures.map((m, k) => `<span class="struct-mesure">| ${m.map(escapeHtml).join(' ')}${k === mesures.length - 1 ? ' |' : ''}</span>`).join(' ');
             const famille = familles.indexOf(this.structureFamily(p.title)) % 8;
             const notes = it.notes.map((n, k) => `
                         <div class="struct-note" role="button" tabindex="0" data-note="${k}" title="Modifier ou supprimer ce commentaire">
@@ -13177,7 +13183,7 @@ class HarmoHubApp {
                             ${it.rep > 1 ? `<span class="struct-rep">×${it.rep}</span>` : ''}
                             ${p.chords.length ? `<span class="struct-pos">mes. ${etendue.texte}</span>` : ''}
                         </div>
-                        ${p.chords.length ? `<div class="struct-chords">| ${grille} |</div>` : ''}
+                        ${p.chords.length ? `<div class="struct-chords">${grille}</div>` : ''}
                         ${notes ? `<div class="struct-notes">${notes}</div>` : ''}
                     </div>
                     <div class="struct-actions">
@@ -14297,10 +14303,15 @@ class HarmoHubApp {
         const nom = ((sec && sec.title) || '').trim() || `Partie ${si + 1}`;
         pop.innerHTML = history.length >= 2
             ? this.buildVoiceLeadingPanelHtml(si, history, gRoot, gMode, useFlats, nom)
-            : `<div class="voice-leading-vide">${escapeHtml(nom)} : il faut au moins deux accords pour voir comment les voix bougent.</div>`;
+            : `<div class="voice-leading-toolbar"><div class="voice-leading-vide">${escapeHtml(nom)} : il faut au moins deux accords pour voir comment les voix bougent.</div>${this.croixVoicing()}</div>`;
         const neuf = pop.querySelector('.voice-leading-scroll');
         if (neuf) { neuf.scrollLeft = defil[0]; neuf.scrollTop = defil[1]; }
         this.placerVoicing();
+    }
+
+    // La croix, comme au séquenceur et à la fenêtre d'accord (défaut D4 de l'essai du 24/12 : seul Échap, ou un clic à côté, fermait ce panneau).
+    croixVoicing() {
+        return `<button type="button" class="icon-btn voicing-fermer" data-vl-fermer title="Fermer" aria-label="Fermer le voicing"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     }
 
     // Posée en coordonnées d'écran sous le bouton, calée sur son bord droit ; plus de place que prévu : elle défile. Sous 900 px elle se ferme (le bouton n'y existe plus).
@@ -14417,7 +14428,7 @@ class HarmoHubApp {
                     <span class="lg"><span class="dot dot-seventh"></span>7</span>
                     <span class="lg"><span class="dot dot-ext"></span>Autres</span>
                 </div>
-                <div class="btn-wrap-group">${zoom('x', 'H', 'horizontale')}${zoom('y', 'V', 'verticale')}
+                <div class="btn-wrap-group">${zoom('x', 'H', 'horizontale')}${zoom('y', 'V', 'verticale')}${this.croixVoicing()}
                 </div>
             </div>
             <div class="voice-leading-body">
@@ -18415,6 +18426,14 @@ class HarmoHubApp {
             e.preventDefault(); e.stopPropagation();
             this.ouvrirAideAjout(+e.target.dataset.section, null);
         });
+        // Toucher le CADRE VIDE d'une partie ouvre aussi l'ajout (défaut D3 de l'essai du 24/12 : il ne se passait rien, alors que c'est là qu'on attend les accords).
+        // Téléphone seulement : à l'ordinateur la case « + » est dans le cadre. stopPropagation : le même clic refermerait sinon le panneau (clic à côté).
+        host.addEventListener('click', (e) => {
+            const cadre = this.ajoutTelephone() && e.target.closest('.chord-grid');
+            if (!cadre || cadre.querySelector('.grid-cell[data-index]')) return;
+            e.stopPropagation();
+            this.ouvrirAideAjout(+cadre.dataset.section, null);
+        });
         host.addEventListener('focusin', (e) => {
             if (e.target.matches('.cell-add-input') && e.target.readOnly && !this.ajoutTelephone()) e.target.readOnly = false;
             if (!e.target.matches('.cell-add-input') || this.editingIndex == null) return;
@@ -20089,6 +20108,7 @@ class HarmoHubApp {
         // Voicing (L4) : le bouton ouvre / ferme la popover ; ses boutons H / V (délégués : la popover est redessinée) changent l'échelle.
         document.getElementById('voicing-btn').addEventListener('click', () => this.basculerVoicing());
         document.getElementById('voicing-pop').addEventListener('click', (e) => {
+            if (e.target.closest('[data-vl-fermer]')) { this.basculerVoicing(false); return; }
             const b = e.target.closest('[data-vl-zoom]');
             if (b) this.zoomVoicing(b.dataset.vlZoom[0], b.dataset.vlZoom[1] === '+' ? 1 : -1);
         });
@@ -20415,7 +20435,7 @@ class HarmoHubApp {
         localStorage.setItem('harmohubShowPiano', v.p ? '1' : '0');
         localStorage.setItem('harmohubShowGuitar', v.g ? '1' : '0');
         this.applyVizVisibility();
-        if (v.g && !avantGuitare) this.refreshPreview(); // guitare rallumée : son diagramme se calcule, comme au clic sur son bouton
+        if (v.g && !avantGuitare) this.redessinerMancheAffiche(); // guitare rallumée : son diagramme se calcule, comme au clic sur son bouton
     }
 
     // ---------- CONSTRUIRE UN ACCORD AU CLAVIER (lot 8) ----------
@@ -20445,6 +20465,16 @@ class HarmoHubApp {
         this._kbChoix = 0;
         this.sonnerNoteClavier(midi);
         this.majConstructionClavier();
+    }
+
+    // Le manche de l'accord ÉCRIT À L'ÉCRAN, quand aucune case n'est choisie (défaut D1 de l'essai du 24/12 : à l'ouverture d'un morceau, allumer Guitare faisait
+    // passer l'accord affiché de Am à C, parce que refreshPreview relit le panneau Accord, resté sur Do). Allumer un instrument ne doit jamais changer d'accord :
+    // on redessine le dernier passé par ensureGuitarDiagram, qui le retient même guitare masquée.
+    redessinerMancheAffiche() {
+        const d = this.editingIndex == null ? this._dernierAccordGuitare : null;
+        if (!d) { this.refreshPreview(); return; }
+        this.guitarKey = null;
+        this.ensureGuitarDiagram(d.chord, d.useLiveLock);
     }
 
     // Le manche de l'accord que l'on regarde : celui en modification (diagramme « vivant », même appel que refreshPreview), sinon celui de la case
@@ -20802,8 +20832,8 @@ class HarmoHubApp {
             const logo = source.querySelector('svg');
             if (logo) b.querySelector('.pl-logo').appendChild(logo.cloneNode(true));
             b.title = source.title;
-            const miroir = () => b.setAttribute('aria-pressed', String(source.getAttribute('aria-pressed') === 'true'));
-            new MutationObserver(miroir).observe(source, { attributes: true, attributeFilter: ['aria-pressed'] });
+            const miroir = () => { b.setAttribute('aria-pressed', String(source.getAttribute('aria-pressed') === 'true')); b.disabled = source.disabled; }; // grisé avec lui (D2)
+            new MutationObserver(miroir).observe(source, { attributes: true, attributeFilter: ['aria-pressed', 'disabled'] });
             miroir();
             b.addEventListener('click', () => {
                 this.fermerPanneauLecture();

@@ -8325,3 +8325,19 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
+
+/* ===== LES CINQ DÉFAUTS DE L'ESSAI DU 24/12 (lot A, 25/12) ===== */
+/* D2 : hors de la grille, Clavier et Guitare sont grisés ET éteints : le vert annoncerait un diagramme qu'on ne voit pas. */
+.viz-toggle-btn:disabled, .viz-toggle-btn.active:disabled, .pl-vue[aria-pressed="true"]:disabled {
+    background: transparent; border-color: var(--border); color: var(--text-muted); box-shadow: none;
+}
+/* D4 : la croix est un <button> dans un .context-menu, dont la règle (pleine largeur, marges internes) ne doit pas la gonfler. */
+.voicing-pop .voicing-fermer {
+    flex: none; width: 32px; height: 32px; padding: 0; justify-content: center; color: var(--text-muted); border: 1px solid #333;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%), #1c2027;
+}
+.voicing-pop .voicing-fermer:hover { color: var(--text-main); border-color: #454b54; background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 50%), #262b33; }
+.voicing-pop .voice-leading-toolbar { flex-wrap: nowrap; }
+/* D5 : la fin des accords d'une partie longue était coupée au bord du cadre (il fallait deviner qu'il défilait de côté) : on passe à la ligne, entre deux mesures. */
+.struct-chords { white-space: normal; overflow-x: visible; line-height: 1.6; }
+.struct-mesure { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }

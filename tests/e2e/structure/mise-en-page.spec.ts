@@ -95,4 +95,24 @@ test.describe('Mise en page @structure', () => {
     await appuyer(page, legende);   // la légende est inerte : elle n'ouvre rien
     await expect(menuLigne(page)).toBeHidden();
   });
+
+  // D5 (essai du 24/12) : la fin des accords d'une partie de 8 mesures était coupée au téléphone.
+  test('les accords d\'une partie longue passent à la ligne entre deux mesures : tout se lit, rien ne défile de côté @critique', async ({ ouvrirAppli }) => {
+    const longs = Array.from({ length: 24 }, (_, i) => ({ root: ['A', 'F', 'C', 'G'][i % 4], quality: ['min7', 'maj7', 'maj7', 'dom7'][i % 4] }));
+    const page = await ouvrirAppli(morceauTroisParties([{ titre: 'Couplet', accords: longs }]));
+    await ouvrirStructure(page);
+    const accords = ligne(page, 0).locator('.struct-chords');
+    const attendu = `| ${Array.from({ length: 6 }, () => 'Am7 | Fmaj7 | Cmaj7 | G7').join(' | ')} |`;
+    await expect(accords).toHaveText(attendu);
+    const m = await accords.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const mesures = [...e.children].map(x => x.getBoundingClientRect());
+      return { deborde: e.scrollWidth - e.clientWidth, dehors: mesures.filter(x => x.right > r.right + 1 || x.left < r.left - 1).length, rangs: new Set(mesures.map(x => Math.round(x.top))).size, hauteurs: new Set(mesures.map(x => Math.round(x.height))).size, n: mesures.length };
+    });
+    expect(m.n).toBe(24);
+    expect(m.deborde).toBeLessThanOrEqual(0);
+    expect(m.dehors).toBe(0);
+    expect(m.rangs).toBeGreaterThan(1);
+    expect(m.hauteurs).toBe(1);   // aucune mesure n'est elle-même coupée en deux
+  });
 });

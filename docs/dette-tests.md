@@ -7000,3 +7000,21 @@ déjà rouge avant. `avant-envoi` : 448 verts. Balayage ciblé (30 suites) : 24 
 **Limite** : Playwright ne reproduit pas le surlignage d'iOS ; le test vérifie ce dont iOS se sert pour décider. À confirmer sur son iPhone.
 **Pièges** : Safari ne remplit que `webkitUserSelect` (`userSelect` y vaut « auto ») ; un `emulators:exec` interrompu laisse `serveur-test` vivant, qui peut servir la COPIE sabotée au passage suivant (vérifier `/proc/PID/cwd`).
 **Rattrapé** : `sentinelle_atteignabilite` rougissait depuis le lot du matin (poignée du panneau de 18 px sur écran court, banc absent du balayage ciblé d'alors). Elle garde 18 px à l'œil et 32 px sous le doigt, au milieu ; la grille n'a pas bougé (y = 359). `structure/ajouter-retirer` « toucher un commentaire » : intermittent aussi avant (1 sur 30), le test écrivait avant que le champ soit prêt ; il attend le focus.
+
+## Session du 25/12 — lot A : les cinq défauts de l'essai du 24/12
+
+Constats reproduits sur la version actuelle avant de coder : les cinq y étaient encore.
+
+- **D1, Guitare change l'accord affiché** : sans case choisie, `refreshPreview` relisait le panneau Accord, resté sur Do. `redessinerMancheAffiche` redessine maintenant l'accord écrit à l'écran (`_dernierAccordGuitare`), au clic et au
+  retour d'un morceau (`restaurerVuesMorceau`).
+- **D2, boutons sans effet dans Structure** (et dans Paroles) : (décidé) Clavier et Guitare sont grisés et éteints hors de la grille, plutôt que d'ouvrir le panneau par-dessus une vue ; leur état revient avec la Grille.
+  Au téléphone, le bloc « Voir » du panneau Lecture suit, **Séquenceur compris** (il s'ouvrait lui aussi derrière la vue, non relevé par l'essai).
+- **D3, cadre vide au téléphone** : le toucher ouvre l'ajout pour cette partie. Le cadre d'une partie remplie n'ouvre rien. Ordinateur inchangé (la case « + » est dans le cadre).
+- **D4, croix du Voicing** : 32 px, en haut à droite, présente aussi quand il n'y a qu'un accord. Nom accessible « Fermer le voicing » : « Fermer la conduite des voix » se confondait avec le nom du bouton.
+- **D5, accords coupés dans Structure** : chaque mesure est un bloc (`.struct-mesure`), la ligne passe entre deux mesures. Aux deux largeurs : une partie longue était coupée aussi à l'ordinateur. Le texte lu ne change pas.
+
+**Tests** : six, dans `diagrammes/tiroir`, `mobile/ajouts`, `mobile/bande-du-bas`, `voicing/ouverture`, `structure/mise-en-page` ; huit sabotages sur une copie, tous vus.
+**Méthode** : émulateurs et serveur de test laissés allumés, sabotages joués par trois, chacun sur sa copie et son port (`PORT_APPLI`) ; `avant-envoi` en deux moitiés simultanées (`--shard`), deux processus chacune.
+
+**Résultats** : `avant-envoi` 452 verts ; diagrammes, mobile, voicing et structure sur sept appareils : 1 680 verts, 0 échec. Balayage complet (18 min) : 262 verts, 22 rouges, 4 sans verdict. Quatre rouges hors liste
+(`apercu_barre_tracee`, `seq_dup_drag`, `seq_repere_glisse`, `three_fixes`) rejoués sur la version d'avant : mêmes échecs, donc antérieurs à ce lot ; ils portent sur les gestes du séquenceur, probablement ceux changés le 24/12. À réécrire.

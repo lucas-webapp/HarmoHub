@@ -3,7 +3,7 @@
 // le panneau, les accords de la tonalité et la création d'une section.
 import { test, expect } from '../support/fixtures';
 import {
-  C_AM_F_G, DEUX_PARTIES, caseN, cases, noms, titresParties, boutonAccord, boutonSection, panneauAjout, saisieAjout, annuler, bandeClavier, barreLecture, boite, defiler, tientDansL_ecran,
+  C_AM_F_G, DEUX_PARTIES, reglagesMorceau, caseN, cases, noms, titresParties, boutonAccord, boutonSection, panneauAjout, saisieAjout, annuler, bandeClavier, barreLecture, boite, defiler, tientDansL_ecran,
 } from './aide-mobile';
 
 // une puce d'accord : la rangée « Souvent après … » (si elle y est) puis celle des accords de la tonalité ; `.last()` vise la rangée de la tonalité, toujours complète
@@ -170,5 +170,22 @@ test.describe('« + Accord » et « + Section » au téléphone @mobile', () => 
     await expect(titresParties(page)).toHaveCount(2);
     await annuler(page).tap();
     await expect(titresParties(page)).toHaveCount(1);
+  });
+
+  // D3 (essai du 24/12) : toucher le cadre vide d'une partie ne faisait rien.
+  test('toucher le cadre vide d\'une partie ouvre l\'ajout pour elle, et l\'accord y va ; le cadre d\'une partie remplie ne l\'ouvre pas @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: C_AM_F_G }, { titre: 'Pont', accords: [] }]) });
+    const cadre = (n: number) => page.locator('#progression-sections .chord-grid').nth(n);
+    const plein = await boite(cadre(0));
+    await cadre(0).tap({ position: { x: plein.width - 8, y: 30 } });   // la marge à droite du dernier accord
+    await expect(panneauAjout(page)).toBeHidden();
+    await cadre(1).scrollIntoViewIfNeeded();
+    const b = await boite(cadre(1));
+    await cadre(1).tap({ position: { x: b.width / 2, y: 12 } });
+    await expect(panneauAjout(page)).toBeVisible();
+    await expect(panneauAjout(page)).toContainText('Pont');
+    await puce(page, 'F').tap();
+    await expect.poll(() => noms(page, 1)).toEqual(['F']);
+    expect(await noms(page, 0)).toEqual(['C', 'Am', 'F', 'G']);
   });
 });

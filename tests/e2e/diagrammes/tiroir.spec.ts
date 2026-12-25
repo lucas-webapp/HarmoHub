@@ -264,4 +264,45 @@ test.describe('Tiroir clavier / guitare @diagrammes @ordinateur', () => {
     await boutonPiano(page).click();
     await expect(fenetreLibre(page)).toBeVisible();   // la fenêtre garde son mode libre
   });
+
+  // D1 (essai du 24/12) : à l'ouverture, sans accord choisi, allumer Guitare faisait passer l'accord affiché de Am à C.
+  test('sans accord choisi, allumer Guitare garde l\'accord affiché, et le manche dessine celui-là @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: [{ root: 'A', quality: 'min' }, { root: 'F', quality: '' }, { root: 'C', quality: '' }] });
+    await expect(nomAccord(page)).toHaveText('Am');
+    await expect(page.locator('#progression-sections .grid-cell.selected')).toHaveCount(0);
+    await boutonGuitare(page).click();
+    await expect(guitare(page)).toBeVisible();
+    await expect(nomAccord(page)).toHaveText('Am');
+    await expect(notesAccord(page)).toHaveText(['A', 'C', 'E']);
+    const sansChoix = await signature(page);
+    // le manche est bien celui de Am : choisir la case Am ne le change pas, choisir C le change
+    await selectionner(page, 0, 0);
+    expect(await signature(page)).toBe(sansChoix);
+    await selectionner(page, 0, 2);
+    await expect.poll(() => signature(page)).not.toBe(sansChoix);
+  });
+
+  // D2 (essai du 24/12) : dans Structure et Paroles, les deux boutons s'allumaient sans rien afficher.
+  test('hors de la grille, Clavier et Guitare sont grisés et éteints ; de retour à la Grille, ils retrouvent leur état @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: morceauDeux() });
+    const fond = (l: import('@playwright/test').Locator) => l.evaluate(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor);
+    const allume = await fond(boutonPiano(page));
+    for (const vue of ['Voir la structure du morceau', /[Pp]aroles/]) {
+      await page.locator('#tb-onglets').getByRole('button', { name: vue }).click();
+      await expect(tiroir(page)).toBeHidden();
+      await expect(boutonPiano(page)).toBeDisabled();
+      await expect(boutonGuitare(page)).toBeDisabled();
+      expect(await fond(boutonPiano(page))).not.toBe(allume);                    // plus de vert : rien n'est montré
+      expect(await fond(boutonPiano(page))).toBe(await fond(boutonGuitare(page)));
+      const b = (await boutonGuitare(page).boundingBox())!;
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);             // un vrai clic sur le bouton grisé ne change rien
+      await expect(boutonGuitare(page)).toHaveAttribute('aria-pressed', 'false');
+    }
+    await page.getByRole('button', { name: 'Grille', exact: true }).click();
+    await expect(boutonPiano(page)).toBeEnabled();
+    await expect(boutonPiano(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(tiroir(page)).toBeVisible();
+    await boutonGuitare(page).click();
+    await expect(guitare(page)).toBeVisible();
+  });
 });

@@ -204,4 +204,20 @@ test.describe('Fenêtre « Conduite des voix » @voicing @ordinateur', () => {
     await ouvrirVoicing(page);
     await expect(notes(page)).toHaveCount(12);
   });
+
+  // D4 (essai du 24/12) : seul Échap (ou un clic à côté) fermait ce panneau.
+  test('la croix, en haut à droite, ferme la fenêtre, y compris quand il n\'y a rien à dessiner @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: morceauQuatreParties() });
+    const croix = popover(page).getByRole('button', { name: 'Fermer le voicing' });
+    for (const partie of [0, 2]) {   // « Couplet » (dessiné) puis « Pont » (un seul accord : un message)
+      await activerPartie(page, partie);
+      await ouvrirVoicing(page);
+      const p = (await popover(page).boundingBox())!, c = (await croix.boundingBox())!;
+      expect(Math.round(c.width)).toBe(32); expect(Math.round(c.height)).toBe(32);
+      expect(p.x + p.width - (c.x + c.width)).toBeLessThanOrEqual(24);
+      expect(c.y - p.y).toBeLessThanOrEqual(24);
+      await croix.click();
+      await attendreFermee(page);
+    }
+  });
 });

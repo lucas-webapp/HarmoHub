@@ -156,4 +156,15 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
     await tientDansL_ecran(page, exportPdf);
     await expect(page.getByRole('button', { name: /Importer un MIDI/ })).toBeVisible();
   });
+
+  // D2 (essai du 24/12), version téléphone : dans Structure, « Voir » allumait des diagrammes cachés derrière la vue.
+  test('dans Structure, Clavier, Guitare et Séquenceur du panneau Lecture sont grisés ; ils reviennent avec la Grille', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await page.locator('#structure-btn').tap();
+    await boutonPlus(page).tap();
+    for (const b of [voirClavier(page), voirGuitare(page), voirSequenceur(page)]) await expect(b).toBeDisabled();
+    await page.locator('#tab-grille').tap();
+    if (await panneauLecture(page).isHidden()) await boutonPlus(page).tap();
+    for (const b of [voirClavier(page), voirGuitare(page), voirSequenceur(page)]) await expect(b).toBeEnabled();
+  });
 });
