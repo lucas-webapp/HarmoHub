@@ -255,7 +255,8 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
         return p.evaluate(() => {
             const s = document.getElementById('sequenceur').getBoundingClientRect(), haut = document.querySelector('.top-bar').getBoundingClientRect().bottom;
             const t = document.getElementById('vues-tiroir').getBoundingClientRect(), pg = document.getElementById('sq-poignee').getBoundingClientRect();
-            const ligne = document.querySelector('#sq-grille .sq-case[data-v]').getBoundingClientRect().height;
+            // La case déborde de 3 px sur l'interligne depuis le 25/12 (lignes jointives) : la hauteur de la ligne est la sienne moins 3.
+            const ligne = document.querySelector('#sq-grille .sq-case[data-v]').getBoundingClientRect().height - 3;
             return { haut: s.top, bas: s.bottom, barre: haut, tiroir: t.top, poignee: pg.top, ligne, outils: document.querySelector('.sq-outils button').getBoundingClientRect().height, vh: innerHeight };
         });
     };
@@ -290,7 +291,7 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     check(m.outils === outilsAvant && m.outils === 32, 'la barre d\'outils garde ses boutons de 32 px');
     let q = await centre(p, '#sq-poignee');
     await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(q.x, q.y + 300, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(300);
-    check(await p.evaluate(() => window.app.sequenceur._visibles) === 2 && Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-v]').getBoundingClientRect().height)) === 26,
+    check(await p.evaluate(() => window.app.sequenceur._visibles) === 2 && Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-v]').getBoundingClientRect().height - 3)) === 26,
         'tirée vers le bas, la poignée s\'arrête à deux lignes visibles, les barres gardent 26 px');
     q = await centre(p, '#sq-poignee');
     await p.mouse.dblclick(q.x, q.y); await p.waitForTimeout(300);

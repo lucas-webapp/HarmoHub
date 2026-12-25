@@ -47,7 +47,7 @@ const graine = () => {
     const quitter = async (p) => { await p.mouse.move(8, 400); await p.waitForTimeout(350); };
 
     // ======================================================================================================
-    console.log('\n=== A. Le bouton « Séquenceur » : à l\'extrémité droite, avec son nom, vert ===');
+    console.log('\n=== A. Le bouton « Séquenceur » : à l\'extrémité droite, avec son nom, vert seulement ouvert ===');
     let p = await ouvrir(1440);
     const pos = await p.evaluate(() => {
         const b = document.getElementById('vue-sequenceur');
@@ -57,7 +57,8 @@ const graine = () => {
     check(pos.dansEntete && !pos.dansBarre, 'il est dans l\'en-tête de la grille, plus dans le bloc « Vues » de la barre de lecture');
     check(pos.vuesGardent, 'le bloc « Vues » garde Clavier et Guitare');
     check(pos.nom, 'il porte son nom « Séquenceur » à côté du logo (1440 px)');
-    check((() => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(pos.bord); return !!m && +m[2] > +m[1] + 20 && +m[2] > +m[3] + 10; })(), `bordé de vert (${pos.bord})`);
+    // Lot B (25/12) : vert SEULEMENT ouvert. Bordé de vert en permanence, il avait l'air allumé alors qu'il était fermé.
+    check((() => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(pos.bord); return !!m && Math.abs(m[2] - m[1]) <= 12 && Math.abs(m[2] - m[3]) <= 12; })(), `fermé, sa bordure est grise (${pos.bord})`);
     check(pos.fond === 'none', 'fermé, il n\'a pas de fond plein');
     const rs = await rect(p, '#vue-sequenceur'), rv = await rect(p, '#voicing-btn'), rt = await rect(p, '.grid-head-sticky');
     check(rs.h === 32 && rs.w >= 124, `à la jauge : 32 px de haut, large de ${Math.round(rs.w)} px`);

@@ -115,7 +115,7 @@ const graine = () => {
     await appui(p, '#guitar-nav-label');
     check((await noms(p, '#guitar-doigtes-pop')).length === 0, 'rien n\'est écrit dans les petits diagrammes de la popover');
     await p.keyboard.press('Escape'); await p.waitForTimeout(250);
-    // La roue des diagrammes règle la même chose, et le nombre de doigtés proposés.
+    // Les curseurs des diagrammes règlent la même chose, et le nombre de doigtés proposés.
     await appui(p, '#vues-reglages');
     check(await p.evaluate(() => !document.getElementById('vues-reglages-pop').hidden) && await p.locator('#vues-mode-piano button').count() === 3 && await p.locator('#vues-mode-guitare button').count() === 3 && await p.locator('#vues-max-doigtes button').count() === 5, 'la roue ouvre « Diagrammes » : affichage piano (3 choix), affichage guitare (3 choix) et nombre de diagrammes (5 choix)');
     check((await p.textContent('#vues-reglages-pop')).includes('Nb diagrammes') && !(await p.textContent('#vues-reglages-pop')).includes('Écriture'), 'libellés courts : « Affichage piano », « Affichage guitare », « Nb diagrammes »');
@@ -132,12 +132,12 @@ const graine = () => {
     const nm = await noms(p, '#guitar-viz');
     check(nm.includes('♭3') && nm.includes('♭7') && !nm.some(n => /^b/i.test(n)), `Am7 : tierce « ♭3 » et septième « ♭7 » avec le signe bémol (${nm.join(' ')})`);
     await p.click('#progression-sections .chord-grid[data-section="0"] .grid-cell[data-index="0"]'); await p.waitForTimeout(500);
-    await appui(p, '#vues-reglages'); // cliquer une case de la grille a refermé la roue (clic à côté) : on la rouvre
+    await appui(p, '#vues-reglages'); // cliquer une case de la grille a refermé les réglages (clic à côté) : on la rouvre
     await appui(p, '#vues-max-doigtes [data-max="2"]');
     check((await etat(p)).total <= 2 && await p.evaluate(() => localStorage.getItem('harmohubMaxDoigtes')) === '2', `« 2 » doigtés proposés au plus : la liste passe à ${(await etat(p)).total}, et le réglage se mémorise`);
     await appui(p, '#vues-max-doigtes [data-max="4"]');
     await p.keyboard.press('Escape'); await p.waitForTimeout(250);
-    check(await p.evaluate(() => document.getElementById('vues-reglages-pop').hidden), 'Échap referme la roue');
+    check(await p.evaluate(() => document.getElementById('vues-reglages-pop').hidden), 'Échap referme les réglages');
     await p.click('#open-settings'); await p.waitForTimeout(400);
     check(await p.getAttribute('#guitar-label-mode [data-mode="degres"]', 'aria-checked') === 'true' && await p.getAttribute('#piano-label-mode [data-mode="degres"]', 'aria-checked') === 'true', 'Paramètres › Affichage montre les mêmes choix que la roue (touches du piano, pastilles de la guitare)');
     await p.click('#guitar-label-mode [data-mode="rien"]'); await p.click('#piano-label-mode [data-mode="rien"]'); await p.waitForTimeout(300);

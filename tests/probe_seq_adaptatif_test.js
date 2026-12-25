@@ -52,7 +52,7 @@ plan(12);
         const t = await p.evaluate(()=>{ const pa=document.getElementById('panneau-accord').getBoundingClientRect(), l=document.getElementById('barre-lecture').getBoundingClientRect();
             const cs=[...document.querySelectorAll('#sq-grille .sq-case[data-r]')], der=cs[cs.length-1]; der.scrollIntoView({ block: 'nearest' });
             const d=der.getBoundingClientRect(), c=cs[0].getBoundingClientRect();
-            return { sur: window.app._bulle && window.app._bulle.index, haut: Math.round(pa.top), bas: Math.round(pa.bottom), barre: Math.round(l.top), derniere: Math.round(d.bottom), colW: Math.round(c.width), colH: Math.round(c.height), page: document.documentElement.scrollTop }; });
+            return { sur: window.app._bulle && window.app._bulle.index, haut: Math.round(pa.top), bas: Math.round(pa.bottom), barre: Math.round(l.top), derniere: Math.round(d.bottom), colW: Math.round(c.width), colH: Math.round(c.height - 3) /* sans les 3 px qui la joignent à la suivante, 25/12 */, page: document.documentElement.scrollTop }; });
         console.log('telephone  ', JSON.stringify(t));
         ck(o.ok && t.sur === 6 && t.haut >= 0 && t.bas <= t.barre + 1 && t.derniere <= t.bas + 1, `téléphone : l'onglet Rythme s'ouvre sur l'accord choisi, le panneau tient au-dessus de la barre de lecture et sa dernière ligne s'y atteint en le faisant défiler (${o.detail}, panneau ${t.haut}→${t.bas}, barre ${t.barre}, dernière ligne ${t.derniere}, page ${t.page})`);
         ck(t.colH === 40 && t.colW >= 30, `téléphone (plein écran, 13/11 : lignes de 40 px) : les croches restent atteignables au doigt — ${t.colW}×${t.colH}px par croche`);
@@ -66,7 +66,8 @@ plan(12);
     await p2.evaluate(graine, [8, 40]);
     await p2.reload({waitUntil:'load'}); await p2.waitForTimeout(700);
     await R.ouvrirNouveau(p2);
-    const h = await p2.evaluate(()=>Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height));
+    // La case déborde de 3 px sur l'interligne depuis le 25/12 (lignes jointives) : la hauteur de la ligne est la sienne moins 3.
+    const h = await p2.evaluate(()=>Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3));
     ck(h === 40, `la hauteur de lignes réglée à la main est respectée — ${h}px pour 40 mémorisés`);
     await p2.context().close();
 

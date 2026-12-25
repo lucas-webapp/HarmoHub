@@ -7018,3 +7018,22 @@ Constats reproduits sur la version actuelle avant de coder : les cinq y étaient
 
 **Résultats** : `avant-envoi` 452 verts ; diagrammes, mobile, voicing et structure sur sept appareils : 1 680 verts, 0 échec. Balayage complet (18 min) : 262 verts, 22 rouges, 4 sans verdict. Quatre rouges hors liste
 (`apercu_barre_tracee`, `seq_dup_drag`, `seq_repere_glisse`, `three_fixes`) rejoués sur la version d'avant : mêmes échecs, donc antérieurs à ce lot ; ils portent sur les gestes du séquenceur, probablement ceux changés le 24/12. À réécrire.
+
+## Session du 25/12 (suite) — lot B : boutons cohérents, curseurs, fond des notes du séquenceur
+
+- **Un seul style « allumé »** (proposition 1) : `--allume-fond` (vert sombre) pour un bouton OUVERT ou activé, `--choix-fond` + `--choix-trait` (texte vert, trait dessous) pour un onglet ou un choix. Cinq styles avant.
+  Le bouton Séquenceur n'est plus bordé de vert fermé (il avait l'air allumé), au téléphone non plus.
+- **Curseurs au lieu de la roue** (proposition 9) sur les réglages d'une vue : `sq-reglages`, `vues-reglages`, `bl-reorg`, Options des Paroles (qui dit maintenant `aria-expanded`). La roue ne reste qu'aux Paramètres.
+- **Fond des notes** (demande de l'utilisateur du 25/12 : « Je ne comprends pas les nuances de gris en fond de séquenceur. Je veux quelque chose de plus efficace et de très bien travaillé visuellement »).
+  Cause : une ligne sur deux ET les touches noires se mélangeaient, donc deux touches blanches voisines n'avaient pas le même gris ; l'écart de 3 px entre les lignes laissait voir le fond bleu du verre.
+  Maintenant le ton dit la touche (deux tons en vue Piano, un seul en vue Accord), les traits disent le temps (mesure > temps > croche), un trait plus net sous chaque Do, accord choisi à peine éclairé.
+  Lignes jointives par une marge de -3 px : le pas d'une ligne (hauteur + 3) ne change pas, seule la CASE mesure 3 px de plus. Notes opaques : les traits de temps passaient au travers.
+  Clavier de gauche d'un seul tenant ; une touche non jouée garde son ton, seul son nom pâlit. Téléphone : mêmes fonds, règle sans coins arrondis (les lignes s'y voyaient passer).
+- **Défaut trouvé par un test intermittent** : `.sq-case.tete { box-shadow: none }` éteignait le filet des lignes au passage de la lecture. Corrigé, et testé.
+
+**Tests** : `sequenceur/fond-des-notes.spec.ts`, `grille/boutons-allumes.spec.ts`, un ajout dans `paroles/parties-options` ; le test des bandes alternées de `retours-23-12` est retiré avec elles, sa partie « ligne sous la souris » reste.
+Douze sabotages sur deux copies, tous vus. **Bancs réécrits** : hauteur de ligne = hauteur de case moins 3 (`sequenceur`, `sequenceur_telephone`, `sequenceur_barre`, `volet_hauteur_poignee`, `zoom`, `probe_seq_adaptatif`, `_retrait_ancien`),
+bouton Séquenceur neutre fermé (`grille_l5b`, `telephone_rangee_haut`), curseurs (`barre_l5c`).
+
+**Résultats** : `avant-envoi` 454 verts ; séquenceur, affichage et tiroir sur Chromium 204 verts ; les tests du lot verts sur les six autres appareils. Balayage complet (18 min) : 262 verts, 22 rouges, 4 sans verdict, tous connus.
+`sequenceur_tailles` réécrit en partie après ce balayage (51 / 5) : ses cinq rouges restants sont ceux des Paramètres par onglets, déjà notés.

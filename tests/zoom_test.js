@@ -57,7 +57,7 @@ plan(8);
     check(await page.evaluate(() => !document.getElementById('seq-plein-ecran') && !document.getElementById('seq-zoom-overlay')), 'ni loupe, ni vue agrandie à ouvrir (A2, 13/11 : la fenêtre agrandie a quitté la page)');
     const ouvert = await R.ouvrirNouveau(page);
     exiger(ouvert.ok, `le séquenceur du bloc « Vues » s'ouvre par son bouton (${ouvert.detail})`);
-    const hauteur = () => page.evaluate(() => Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height * 10) / 10);
+    const hauteur = () => page.evaluate(() => Math.round((document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3) * 10) / 10);
     const h0 = await hauteur();
     // RÉÉCRIT À L1a (14/11) : la hauteur d'une barre se règle dans Paramètres › Affichage (« Barres du séquenceur », 22 à 48 px) ; la poignée règle le nombre de lignes visibles.
     await page.click('#open-settings'); await page.waitForTimeout(500);

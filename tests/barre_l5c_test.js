@@ -119,19 +119,20 @@ const graine = () => {
     await p.close();
 
     // ======================================================================================================
-    console.log('\n=== B. La barre : 8 px entre les boutons, la roue, la popover « Barre de lecture » ===');
+    console.log('\n=== B. La barre : 8 px entre les boutons, les curseurs, la popover « Barre de lecture » ===');
     p = await ouvrir(1440);
     const ecarts = await p.evaluate(() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         return { tempoMetro: r('#bl-metro').left - r('#bl-tempo').right, metroPiano: r('#toggle-viz-piano').left - r('#bl-metro').right, pianoGuitare: r('#toggle-viz-guitar').left - r('#toggle-viz-piano').right, guitareRoue: r('#bl-reorg').left - r('#toggle-viz-guitar').right };
     });
     check(Object.values(ecarts).every(x => Math.abs(x - 8) <= 1), `8 px entre tempo, métronome, clavier, guitare et réglage (${JSON.stringify(ecarts)})`);
-    check(await p.evaluate(() => document.getElementById('bl-reorg').innerHTML.replace(/\s+/g, '') === document.getElementById('open-settings').innerHTML.replace(/\s+/g, '')), 'le bouton de réglage de la barre a la ROUE des Paramètres');
+    // RÉÉCRIT AU LOT B (25/12) : la roue est réservée aux Paramètres (trois roues à l'écran faisaient chercher la bonne) ; les réglages d'une vue ont les mêmes curseurs partout.
+    check(await p.evaluate(() => { const d = (id) => [...document.querySelectorAll(`#${id} svg path`)].map(x => x.getAttribute('d')).join('|'); return d('bl-reorg') !== d('open-settings') && d('bl-reorg') === d('sq-reglages') && d('bl-reorg').length > 20; }), 'le bouton de réglage de la barre a les CURSEURS des réglages d\'une vue, pas la roue des Paramètres');
     await p.click('#bl-reorg'); await p.waitForTimeout(250);
     const pop = await p.evaluate(() => { const e = document.getElementById('bl-reglages-pop'), r = e.getBoundingClientRect(); return { visible: !e.hidden, titre: e.querySelector('.settings-group-title').textContent, libelles: [...e.querySelectorAll('.settings-toggle-row label, .settings-slider-head label')].map(x => x.textContent), pied: [...e.querySelectorAll('.rb-pied button')].map(x => x.textContent.trim()), dansEcran: r.right <= window.innerWidth && r.bottom <= window.innerHeight, au_dessus: r.bottom <= document.getElementById('bl-reorg').getBoundingClientRect().top, curseurInactif: document.getElementById('bl-r-largeur').disabled }; });
-    exiger(pop.visible, 'la roue ouvre la popover « Barre de lecture »');
+    exiger(pop.visible, 'les curseurs ouvrent la popover « Barre de lecture »');
     check(JSON.stringify(pop.libelles) === JSON.stringify(['Frise pleine largeur', 'Largeur', 'Noms', 'Mesure', 'Réorganiser']) && JSON.stringify(pop.pied) === JSON.stringify(['Ordre', 'Rétablir']), `des libellés COURTS, dans le gabarit des Paramètres : ${pop.libelles.join(' · ')} / ${pop.pied.join(' · ')}`);
-    check(pop.dansEcran && pop.au_dessus, 'elle se pose au-dessus de la roue, entièrement à l\'écran');
+    check(pop.dansEcran && pop.au_dessus, 'elle se pose au-dessus des curseurs, entièrement à l\'écran');
     check(pop.curseurInactif, 'tant que la frise est en pleine largeur, le curseur « Largeur » est grisé');
     const pleine = (await rect(p, '.bl-bloc[data-bloc="parties"]')).w;
     await p.click('#bl-r-pleine'); await p.waitForTimeout(250);
@@ -142,7 +143,7 @@ const graine = () => {
     const limitee = (await rect(p, '.bl-bloc[data-bloc="parties"]')).w;
     check(Math.abs(limitee - choisie) <= 2 && limitee < pleine - 100, `la frise prend la largeur choisie (${choisie} px → ${Math.round(limitee)} px au lieu de ${Math.round(pleine)})`);
     check(await p.evaluate(() => document.getElementById('bl-r-largeur-val').textContent === document.getElementById('bl-r-largeur').value + ' px'), 'la valeur est écrite à côté du curseur');
-    check(await p.evaluate(() => { const b = document.getElementById('bl-reorg').getBoundingClientRect(); return Math.abs(window.innerWidth - 26 - b.right) <= 30; }), 'la roue reste à l\'extrémité droite de la barre');
+    check(await p.evaluate(() => { const b = document.getElementById('bl-reorg').getBoundingClientRect(); return Math.abs(window.innerWidth - 26 - b.right) <= 30; }), 'les curseurs restent à l\'extrémité droite de la barre');
     await p.click('#bl-r-noms'); await p.waitForTimeout(150);
     check(await p.evaluate(() => getComputedStyle(document.querySelector('.bl-frise-part')).fontSize === '0px'), '« Noms » éteint : les parties n\'ont plus leur nom dans la frise');
     await p.click('#bl-r-mesure'); await p.waitForTimeout(150);
@@ -226,7 +227,7 @@ const graine = () => {
     const tel = await p.evaluate(() => ({ roue: document.getElementById('bl-reorg').getBoundingClientRect().width === 0 ? 'none' : 'visible', pop: document.getElementById('bl-reglages-pop').hidden, ligne: !!document.querySelector('#panneau-lecture #bl-tempo-ligne'),
         sous: document.querySelector('#panneau-lecture #bl-tempo-ligne #bl-hote-subdivision #toggle-metronome-subdivision') ? 'ligne-du-tempo' : 'ailleurs', curseur: !!document.querySelector('#panneau-lecture #bl-vitesse'), boutons: document.querySelectorAll('#panneau-lecture [data-vitesse]').length,
         chev: document.getElementById('bl-tempo-plus').textContent }));
-    check(tel.roue === 'none' && tel.pop, 'la barre n\'a pas de roue au téléphone (rien à ouvrir)');
+    check(tel.roue === 'none' && tel.pop, 'la barre n\'a pas de curseurs au téléphone (rien à ouvrir)');
     check(tel.ligne && tel.sous === 'ligne-du-tempo' && tel.curseur && tel.boutons === 0, 'le panneau Lecture porte la rangée du tempo, le contretemps à droite de TAP (L7b : plus de ligne à part) et UN curseur de vitesse');
     const t1 = await bpm(p);
     const pl = await centre(p, '#bl-tempo-plus');

@@ -113,7 +113,7 @@ test.describe('Séquenceur : affichage @parametres @ordinateur', () => {
   test('« Barres du séquenceur » : 26 px au départ, de 22 à 48 par pas de 2 ; la hauteur des cases suit le curseur et est retenue @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSequenceur(page);
-    const hauteur = () => grille(page).locator('.sq-case').first().evaluate(e => Math.round(e.getBoundingClientRect().height));
+    const hauteur = () => grille(page).locator('.sq-case').first().evaluate(e => Math.round(e.getBoundingClientRect().height - 3));   // la case déborde de 3 px sur l'interligne (lignes jointives, 25/12)
     expect(await hauteur()).toBe(26);
     await ouvrirSur(page, 'Affichage');
     const c = curseur(page, 'Barres du séquenceur');

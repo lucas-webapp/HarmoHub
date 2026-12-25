@@ -229,7 +229,7 @@ async function sansLecturePropre(p) {
 // RÉÉCRIT À L1a (14/11) : la poignée ne règle plus la hauteur des BARRES (Paramètres › Affichage, 22 à 48 px, 26 par défaut) mais le NOMBRE de lignes visibles :
 // tirée vers le bas, le séquenceur en montre moins (la grille défile en interne, les barres gardent leur hauteur) ; double-clic = toutes les lignes.
 async function poigneeLignes(p) {
-    const m = () => p.evaluate(() => ({ barre: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height), grille: Math.round(document.getElementById('sq-grille').getBoundingClientRect().height), visibles: window.app.sequenceur._visibles }));
+    const m = () => p.evaluate(() => ({ barre: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3), grille: Math.round(document.getElementById('sq-grille').getBoundingClientRect().height), visibles: window.app.sequenceur._visibles }));
     const m0 = await m();
     const q = await centre(p, '#sq-poignee');
     await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(q.x, q.y + 60, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(300);
@@ -357,7 +357,7 @@ async function tientTel(p) {
         const cs = [...g.querySelectorAll(`.sq-case[data-r][data-c="${idx}"]`)];
         const d = loadProgressionSections()[window.app.activeSection || 0].chords[idx];
         const gr = g.getBoundingClientRect();
-        return { n: cs.length, lignes: new Set(cs.map(x => x.dataset.r)).size, voix: SequenceurHarmo.voixDe(d).positions.length, h: Math.round(cs[0].getBoundingClientRect().height),
+        return { n: cs.length, lignes: new Set(cs.map(x => x.dataset.r)).size, voix: SequenceurHarmo.voixDe(d).positions.length, h: Math.round(cs[0].getBoundingClientRect().height - 3),   // sans les 3 px qui la joignent à la suivante (25/12)
             gauche: Math.round(Math.min(...cs.map(x => x.getBoundingClientRect().left)) - gr.left), droite: Math.round(Math.max(...cs.map(x => x.getBoundingClientRect().right)) - gr.right), larg: window.innerWidth };
     });
     return { ok: r.lignes === r.voix && r.n === r.lignes * 8 && (r.h === 40 || r.h === 36) && r.gauche >= -1 && r.droite <= 1,

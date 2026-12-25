@@ -83,12 +83,10 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     await expect.poll(async () => Object.values((await motifStocke(page, 0, 0)).intensiteVoix ?? {})).toEqual([55, 55]);
   });
 
-  test('4. les lignes se distinguent (bandes alternées contrastées) et la ligne sous la souris est éclairée avec sa touche', async ({ ouvrirAppli }) => {
+  // Les bandes alternées d'origine ont été retirées le 25/12 (voir fond-des-notes.spec.ts) ; reste la ligne sous la souris.
+  test('4. la ligne sous la souris est éclairée avec sa touche', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     await ouvrirSurAccord(page, 1);
-    const fond = (r: number) => page.locator(`#sq-grille .sq-case[data-r="${r}"][data-k="1"]`).first().evaluate(e => getComputedStyle(e).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number));
-    const [l0, l1] = [await fond(0), await fond(1)];
-    expect(Math.abs(l0.reduce((s, x) => s + x, 0) - l1.reduce((s, x) => s + x, 0))).toBeGreaterThanOrEqual(15);   // avant : 3 niveaux d'écart sur 765
     await page.locator('#sq-grille .sq-case[data-r="1"][data-k="3"]').first().hover();
     await expect(page.locator('#sq-grille .sq-etiq[data-r="1"]')).toHaveClass(/sq-survol/);
     await expect(page.locator('#sq-grille .sq-case[data-r="1"][data-k="5"]').first()).toHaveClass(/sq-survol/);

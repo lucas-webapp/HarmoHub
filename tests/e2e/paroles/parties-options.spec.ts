@@ -70,8 +70,14 @@ test.describe('Options @paroles', () => {
     const page = await ouvrirAppli(morceauParoles(UNE_PARTIE));
     await ouvrirParoles(page);
     await expect(panneauOptions(page)).toBeHidden();
+    // Lot B (25/12) : des curseurs (la roue est réservée aux Paramètres), et le bouton dit et montre que son panneau est ouvert.
+    await expect(boutonOptions(page)).toHaveAttribute('aria-expanded', 'false');
+    expect(await boutonOptions(page).innerHTML()).not.toContain('M19.4 15a1.65');
+    const ferme = await boutonOptions(page).evaluate(e => getComputedStyle(e).backgroundImage);
     await appuyer(page, boutonOptions(page));
     await expect(panneauOptions(page)).toBeVisible();
+    await expect(boutonOptions(page)).toHaveAttribute('aria-expanded', 'true');
+    expect(await boutonOptions(page).evaluate(e => getComputedStyle(e).backgroundImage)).not.toBe(ferme);
     await expect(curseurTaille(page)).toBeVisible();
     await appuyer(page, boutonOptions(page));
     await expect(panneauOptions(page)).toBeHidden();

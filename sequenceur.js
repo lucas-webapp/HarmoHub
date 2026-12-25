@@ -850,8 +850,9 @@
                         if (k === 0) cls.push('mesure');
                         if (c === i) cls.push('choisi');
                         if (boucle && c >= boucle[0] && c <= boucle[1]) cls.push('dans-boucle');
-                        if (ri % 2 === 1) cls.push('pair');
-                        if (touche && diese) cls.push('noire');   // vue Piano : la ligne d'une touche noire est plus sombre, comme dans un piano-roll
+                        // Lignes par HAUTEUR (vue Piano, « Toutes » au téléphone) : la ligne d'une touche noire est plus sombre, et un trait plus net passe sous chaque Do. Vue Accord : un seul ton (25/12).
+                        if (L.type === 'hauteur' && diese) cls.push('noire');
+                        if (L.type === 'hauteur' && ((L.midi % 12) + 12) % 12 === 0) cls.push('do');
                         if (v == null && L.type === 'voix') {
                             html.push(`<div class="${cls.join(' ')} sans-voix" style="grid-row:${row};grid-column:${col + k}"></div>`);
                             continue;

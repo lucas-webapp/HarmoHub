@@ -89,7 +89,7 @@ const partie = (titre) => {
     const R = require('./_retrait_ancien');
     const mesurerSq = (page) => page.evaluate(() => {
         const sq = document.getElementById('sequenceur'), s = sq.getBoundingClientRect(), h = document.querySelector('.top-bar').getBoundingClientRect();
-        return { ligne: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height), haut: Math.round(s.top), plafond: Math.round(h.bottom), sqH: Math.round(s.height),
+        return { ligne: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3), haut: Math.round(s.top), plafond: Math.round(h.bottom), sqH: Math.round(s.height),
             visibles: window.app.sequenceur._visibles, grille: Math.round(document.querySelector('.history-section').getBoundingClientRect().height), classeCachee: document.querySelector('.col-right').classList.contains('diagrams-hidden') };
     });
     const tirerSq = async (page, dy) => {

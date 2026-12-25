@@ -293,7 +293,7 @@ test.describe('Tiroir clavier / guitare @diagrammes @ordinateur', () => {
       await expect(boutonPiano(page)).toBeDisabled();
       await expect(boutonGuitare(page)).toBeDisabled();
       expect(await fond(boutonPiano(page))).not.toBe(allume);                    // plus de vert : rien n'est montré
-      expect(await fond(boutonPiano(page))).toBe(await fond(boutonGuitare(page)));
+      await expect.poll(async () => (await fond(boutonPiano(page))) === (await fond(boutonGuitare(page)))).toBe(true);   // le fond glisse d'une couleur à l'autre : on attend la fin
       const b = (await boutonGuitare(page).boundingBox())!;
       await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);             // un vrai clic sur le bouton grisé ne change rien
       await expect(boutonGuitare(page)).toHaveAttribute('aria-pressed', 'false');

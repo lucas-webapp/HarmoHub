@@ -82,7 +82,8 @@ async function alignement(p) {
         check(a390.carres.every(v => Math.abs(v - 44) <= 1) && Math.abs(a390.hauteurBarre - 44) <= 1 && a390.rayons.every(r => r === 7),
             `barre de 44 px de haut, deux carrés de 44 px, angles de 7 px (${a390.carres.map(Math.round).join('×')})`);
         const vert = await p.evaluate(() => { const c = getComputedStyle(document.getElementById('tel-sequenceur')).color.match(/\d+/g).map(Number); return c; });
-        check(vert[1] > vert[0] + 60 && vert[1] > vert[2] + 40, `le logo du bouton Séquenceur est vert (rgb ${vert.join(',')})`);
+        // Lot B (25/12) : un seul style « allumé », vert seulement ouvert ; fermé, le bouton est gris comme son voisin « Affichage ».
+        check(Math.max(...vert.slice(0, 3)) - Math.min(...vert.slice(0, 3)) <= 20, `fermé, le logo du bouton Séquenceur est gris (rgb ${vert.join(',')})`);
         const nbTrait = await p.evaluate(() => document.querySelectorAll('#tel-sequenceur svg path').length);
         check(nbTrait === 1, 'et c\'est le logo du bouton Séquenceur de l\'ordinateur, repris tel quel (un seul tracé de quatre barres)');
         await p.close(); await ctx.close();

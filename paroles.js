@@ -106,6 +106,7 @@ applyPrefs();
 document.getElementById('btn-options').addEventListener('click', () => {
     const panel = document.getElementById('options-panel');
     panel.hidden = !panel.hidden;
+    document.getElementById('btn-options').setAttribute('aria-expanded', String(!panel.hidden)); // dit (et montre, en vert) que le panneau est ouvert
     if (!panel.hidden) afficherVersionsParoles({ cloud: true });
 });
 document.getElementById('opt-font-size').addEventListener('input', (e) => {

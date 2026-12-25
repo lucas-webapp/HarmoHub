@@ -70,6 +70,13 @@
        utilisée quand une plage à boucler est active (updatePlayButtonsForLoopRange). */
     --btn-orange-1: #5c4023; --btn-orange-2: #3a2a16; --btn-orange-border: #7c5c34; --btn-orange-border-hover: #a37c45;
     --btn-text: #e9f3ec;
+    /* UN SEUL STYLE « ALLUMÉ » (lot B, 25/12 ; proposition 1 de l'essai du 24/12, qui en comptait cinq). Deux cas et pas un de plus :
+       - un bouton OUVERT ou ACTIVÉ (il montre un panneau, ou garde un mode en marche) : fond vert sombre, `--allume-fond` ;
+       - un ONGLET ou un choix parmi plusieurs : texte vert souligné, `--choix-fond` + `--choix-trait`.
+       Le bleu reste à ce qui ajoute ou valide, le gris clair à l'accord choisi. */
+    --allume-fond: radial-gradient(120% 160% at 20% 0%, rgba(255, 255, 255, 0.10), transparent 55%), linear-gradient(160deg, var(--btn-green-1), var(--btn-green-2) 70%);
+    --choix-fond: rgba(255, 255, 255, 0.08);
+    --choix-trait: inset 0 -2px 0 var(--accent);
 
     /* Échelle typographique unique : toute taille de texte de l'appli s'y réfère (voir plus bas),
        pour éviter la dérive de valeurs ad hoc (0.56rem, 0.58rem, 0.66rem, 0.78rem, 0.82rem...) qui
@@ -1715,7 +1722,7 @@ body[data-app-mode="edit"] #duration-dd { display: none; }
 .btn-seq-court.active {
     background-image: radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(160deg, var(--btn-green-1), var(--btn-green-2) 70%);
     border-color: var(--btn-green-border);
-    color: #0b1d12;
+    color: var(--btn-text);
 }
 
 /* État "actif" (ex. panneau séquenceur ouvert) */
@@ -2647,7 +2654,7 @@ button:active { transform: translateY(1px); }
     font-size: var(--fs-sm);
     cursor: pointer;
 }
-.guitar-edit-tab.active { color: var(--text-main); border-bottom-color: var(--accent); }
+.guitar-edit-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .guitar-edit-pane .guitar-controls-row { margin-top: 4px; justify-content: center; }
 
 /* Onglet « Taper le nom » : la saisie et son bouton sur une seule ligne, centrés sous le manche.
@@ -3051,7 +3058,8 @@ button:active { transform: translateY(1px); }
         cursor: pointer;
         white-space: nowrap;
     }
-    .rr-puce:hover, .rr-puce[aria-expanded="true"] { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .rr-puce:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .rr-puce[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     .rr-puce:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--btn-blue-border-hover); }
     .rr-nom { color: var(--text-muted); font-weight: 500; }
     .rr-val { font-weight: 700; }
@@ -3216,7 +3224,7 @@ button:active { transform: translateY(1px); }
         cursor: pointer;
     }
     .prog-section-menu .icon { width: 16px; height: 16px; }
-    .prog-section-menu:hover, .prog-section-menu[aria-expanded="true"] {
+    .prog-section-menu:hover {
         color: var(--text-main);
         border-color: var(--border);
         background: rgba(255, 255, 255, 0.06);
@@ -5353,7 +5361,8 @@ body.impression-structure #structure-print-zone { display: block; }
         font-weight: 700;
         cursor: pointer;
     }
-    .tb-titre:hover, .tb-titre[aria-expanded="true"] { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .tb-titre:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .tb-titre[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     .tb-titre-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tb-titre-chevron { width: 14px; height: 14px; flex: none; color: var(--text-muted); }
     /* Le champ de renommage prend la place du titre, mêmes dimensions : rien ne saute. */
@@ -5794,7 +5803,7 @@ body.impression-structure #structure-print-zone { display: block; }
         font-size: var(--fs-sm);
         cursor: pointer;
     }
-    .ajout-7e[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    .ajout-7e[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
 }
 
 /* ===== Refonte, lot 7b : la barre de sélection, et les touches du clic droit ===== */
@@ -5823,7 +5832,7 @@ body.impression-structure #structure-print-zone { display: block; }
     }
     .bs-btn:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
     .bs-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--btn-blue-border-hover); }
-    .bs-btn[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+    .bs-btn[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     .bs-danger { color: #ff9a8f; }
     .bs-danger:hover { background: rgba(255, 90, 80, 0.12); border-color: rgba(255, 120, 110, 0.5); }
     .bs-icone { width: var(--bouton-h, 32px); padding: 0; }
@@ -5867,7 +5876,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .vues-titre { display: none; }
     .vues-espace { flex: 1; }
     .vues-barre .icon-btn { width: var(--bouton-h); height: var(--bouton-h); padding: 0; border-radius: var(--rayon-bouton, 7px); }
-    .vues-barre .icon-btn[aria-pressed="true"] { color: var(--accent); }
+    .vues-barre .icon-btn[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     /* TAILLE DES DIAGRAMMES (11/11) : l'échelle posée par la poignée (épinglé) ou le coin (libre) grossit le clavier et la guitare ; le titre de l'accord et la
        bande de construction gardent leur taille. */
     .vues-corps .viz-diagrams { zoom: var(--vues-echelle, 1); }
@@ -5927,7 +5936,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
         border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px);
         background: transparent; color: var(--text-muted); cursor: pointer;
     }
-    .kb-lecture.active { color: #cfe0ff; border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.16); }
+    .kb-lecture.active { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .kb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .kb-actions button { height: var(--bouton-h); min-width: 0; padding: 0 12px; border-radius: var(--rayon-bouton, 7px); font-size: var(--fs-sm); font-weight: 600; }
     .kb-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -5956,8 +5965,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
         background: radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,0.16), transparent 55%), linear-gradient(160deg, #2d4570, #1e304e 70%);
     }
     #grid-zoom.btn-seq-court.active {
-        border-color: var(--btn-blue-border-hover); color: #fff;
-        background: radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,0.16), transparent 55%), linear-gradient(160deg, #2d4570, #1e304e 70%);
+        color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond);
         box-shadow: inset 0 1px 3px rgba(0,0,0,0.45);
     }
 
@@ -6241,7 +6249,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .col-left .tel-affichage { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--bouton-h-lg, 44px); height: var(--bouton-h-lg, 44px); padding: 0; border-radius: var(--rayon-bouton, 7px); }
     .tel-affichage .icon { width: 18px; height: 18px; }
     /* Ouvert : l'état allumé de la famille (liseré vert), jamais un aplat vif. */
-    .col-left .tel-affichage[aria-expanded="true"] { color: var(--text-main); border-color: var(--btn-green-border); box-shadow: inset 0 -2px 0 var(--accent); }
+    .col-left .tel-affichage[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
 
     /* LES QUATRE CASES : les puces de l'ordinateur (#rangee-reglages, déplacée ici par placerRangeeReglages), sur deux colonnes, le nom au-dessus
        de la valeur comme la maquette ; Transposer garde sa ligne pleine largeur dessous — la maquette ne l'avait pas, mais il était dans la
@@ -6254,7 +6262,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
         border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px); background: var(--fond-bouton-sombre, #1c2027);
         color: var(--text-main); text-align: left; cursor: pointer;
     }
-    #tel-reglages-cases .rr-puce[aria-expanded="true"] { border-color: var(--btn-blue-border-hover); }
+    #tel-reglages-cases .rr-puce[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     #tel-reglages-cases .rr-nom { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8f98; }
     #tel-reglages-cases .rr-val { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
     #tel-reglages-cases .rr-chevron { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; color: var(--text-muted); }
@@ -6323,7 +6331,6 @@ body.avec-barre-selection .toast { bottom: 132px; }
         border: 1px solid transparent; border-radius: var(--rayon-bouton, 7px); background: transparent; color: var(--text-muted); cursor: pointer;
     }
     .prog-section-menu .icon { width: 18px; height: 18px; }
-    .prog-section-menu[aria-expanded="true"] { color: var(--text-main); border-color: var(--border); background: rgba(255, 255, 255, 0.06); }
     .tb-menu.partie-menu { position: fixed; top: 0; left: 0; z-index: 90; width: min(280px, calc(100vw - 16px)); box-sizing: border-box; }
     .partie-menu .tb-mi { min-height: var(--bouton-h-lg, 44px); }
     .partie-rep { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 6px 10px; }
@@ -6469,7 +6476,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
         border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px);
         background: var(--fond-bouton-sombre, #1c2027); color: var(--text-main); font-size: 14px; cursor: pointer;
     }
-    .ajout-7e[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    .ajout-7e[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     .ajout-aide .rr-aide { margin: 0; }
     /* Le message passager (« 2 accords ajoutés ») monte au-dessus du panneau, comme au-dessus de la barre de sélection. */
     body.aj-ouvert .toast { bottom: calc(var(--haut-panneau-ajout, 0px) + var(--haut-barre-lecture, 68px) + 12px); }
@@ -6549,20 +6556,20 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .sq-outils .icon-btn .icon { width: 16px; height: 16px; }
     .sq-outils button:hover:not(:disabled) { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol); }
     .sq-outils button:disabled { color: #4a4a4a; cursor: default; }
-    .sq-outils button[aria-pressed="true"] { color: #cfe0ff; border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.16); }
+    .sq-outils button[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .sq-motif { padding: 0 10px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
     .sq-outils .sq-seg button { white-space: nowrap; }
     .sq-vignette { display: grid; grid-template-columns: repeat(8, 5px); grid-template-rows: repeat(4, 4px); row-gap: 2px; }
     .sq-vignette span { border-radius: 2px; }
     .sq-vignette span.lit { background: #8a8f98; }
-    .sq-motif[aria-pressed="true"] .sq-vignette span.lit { background: #cfe0ff; }
+    .sq-motif[aria-pressed="true"] .sq-vignette span.lit { background: var(--accent); }
     .sq-vignette span.g { border-top-left-radius: 0; border-bottom-left-radius: 0; }
     .sq-vignette span.d { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .sq-motif[data-sq-motif="main"] .sq-vignette span:not(.lit) { background: #2a2d33; width: 4px; border-radius: 1px; }
     /* Groupe segmenté (moins de huit choix) : 32 px tout compris. */
     .sq-seg { display: flex; padding: 2px; height: var(--bouton-h); box-sizing: border-box; border: 1px solid var(--btn-neutral-border); border-radius: var(--rayon-bouton); background: var(--fond-bouton-sombre); }
     .sq-outils .sq-seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); }
-    .sq-outils .sq-seg button[aria-pressed="true"] { color: #cfe0ff; background: rgba(47, 129, 247, 0.22); }
+    .sq-outils .sq-seg button[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
 
     /* La grille des notes : étiquettes (46 px), un petit jour, puis les croches (colonnes posées par sequenceur.js). Rangées : noms d'accords, règle, voix. */
     .sq-grille { display: grid; column-gap: 0; row-gap: 3px; align-items: stretch; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -6581,19 +6588,26 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .sq-etiq.diese { background: #2a2a2a; color: #e0e0e0; border: 1px solid #3a3a3a; }
     .sq-etiq.libre { background: transparent; color: #e0b0ff; border: 1px dashed rgba(224, 176, 255, 0.6); }
     .sq-etiq:empty { background: transparent; border: 0; }
-    /* Les cases : bandes alternées, un trait à chaque temps, un trait plus marqué à chaque début de mesure. */
-    .sq-case { position: relative; min-width: 0; background: #1b1b1b; border-left: 1px solid #222; cursor: pointer; }
-    .sq-case.pair { background: #181818; }
-    .sq-case.temps { border-left-color: #2c2c2c; }
-    .sq-case.mesure { border-left: 1px solid #4a4a4a; }
-    .sq-case.choisi { background: #1c2230; }
-    .sq-case.pair.choisi { background: #1a1f2b; }
+    /* LE FOND DES NOTES (25/12) : « Je ne comprends pas les nuances de gris en fond de séquenceur. Je veux quelque chose de plus efficace et de très bien travaillé visuellement. »
+       Une seule règle par nuance, et plus de bandes alternées, qui donnaient deux gris à deux touches blanches voisines :
+       - le TON dit la touche : clair = blanche, sombre = noire (vue Piano et « Toutes ») ; en vue Accord, un seul ton ;
+       - les TRAITS disent le temps, du plus net au plus discret : mesure, temps, croche ; de haut en bas, un filet entre deux lignes, plus net sous chaque Do (changement d'octave) ;
+       - l'accord choisi est à peine éclairé : son nom et son liseré suffisent.
+       Les lignes se touchent : la marge de -3 px recouvre l'écart de la grille (gardé tel quel : sequenceur.js compte la hauteur d'une ligne + 3), où se voyait le fond coloré du verre. */
+    .sq-grille { --sq-blanche: #22252b; --sq-noire: #17191d; --sq-blanche-choisie: #292d35; --sq-noire-choisie: #1d2026; --sq-filet: rgba(255, 255, 255, 0.055); }
+    .sq-case { position: relative; min-width: 0; margin-bottom: -3px; background: var(--sq-blanche); border-left: 1px solid rgba(255, 255, 255, 0.03); box-shadow: inset 0 -1px 0 var(--sq-filet); cursor: pointer; }
+    .sq-case.noire { background: var(--sq-noire); }
+    .sq-case.do { --sq-filet: rgba(255, 255, 255, 0.2); }
+    .sq-case.temps { border-left-color: rgba(255, 255, 255, 0.09); }
+    .sq-case.mesure { border-left-color: rgba(255, 255, 255, 0.32); }
+    .sq-case.choisi { background: var(--sq-blanche-choisie); }
+    .sq-case.noire.choisi { background: var(--sq-noire-choisie); }
     .sq-case.dans-boucle { background-image: linear-gradient(rgba(255, 179, 0, 0.13), rgba(255, 179, 0, 0.13)); }
     .sq-case.sans-voix { cursor: default; }
     .sq-case.tete { box-shadow: inset 0 0 0 2px var(--accent); }
     /* UNE NOTE TENUE = UNE BARRE CONTINUE : des croches soudées n'ont ni coins ni espace entre elles ; une croche seule reste un plot court. */
     .sq-note {
-        position: absolute; inset: 2px 1px; z-index: 1;
+        position: absolute; inset: 3px 1px 4px; z-index: 1;   /* 3 + 4 : centrée dans la ligne, dont le filet occupe le bas */
         display: flex; align-items: center; padding-left: 3px; overflow: hidden; white-space: nowrap;
         font-size: 10px; font-weight: 800; color: #f2f5f3; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
         border-radius: 5px; box-sizing: border-box;
@@ -6621,9 +6635,9 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .sq-formes { display: contents; }
     /* Une forme de l'utilisateur : sa vignette et son × dans un même cadre (maquette v17). */
     .sq-forme { display: inline-flex; align-items: center; height: var(--bouton-h); box-sizing: border-box; border: 1px solid var(--btn-neutral-border); border-radius: var(--rayon-bouton); overflow: hidden; background: var(--fond-bouton-sombre); }
-    .sq-forme:has(.sq-motif[aria-pressed="true"]) { border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.16); }
+    .sq-forme:has(.sq-motif[aria-pressed="true"]) { background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .sq-outils .sq-forme > button { height: 30px; border: 0; border-radius: 0; background: transparent; }
-    .sq-outils .sq-forme > .sq-motif[aria-pressed="true"] { background: transparent; }
+    .sq-outils .sq-forme > .sq-motif[aria-pressed="true"] { background: transparent; box-shadow: none; }
     .sq-outils .sq-forme-suppr { width: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-left: 1px solid var(--btn-neutral-border) !important; color: var(--text-muted); }
     .sq-forme-suppr svg { width: 12px; height: 12px; }
     .sq-outils .sq-forme-suppr:hover { color: #ff8a80; }
@@ -6652,7 +6666,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .sq-bande .icon-btn .icon { width: 14px; height: 14px; }
     .sq-bande-titre { font-size: 12px; font-weight: 800; color: #cfe0ff; }
     .sq-bande .sq-seg button { height: 26px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); }
-    .sq-bande .sq-seg button[aria-pressed="true"] { color: #cfe0ff; background: rgba(47, 129, 247, 0.22); }
+    .sq-bande .sq-seg button[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .sq-octave { display: inline-flex; align-items: center; height: var(--bouton-h); box-sizing: border-box; border: 1px solid var(--btn-neutral-border); border-radius: var(--rayon-bouton); background: var(--fond-bouton-sombre); }
     .sq-bande .sq-octave button { width: 28px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--text-main); font-size: 15px; }
     #sq-libre-octave { min-width: 18px; text-align: center; font-size: 13px; font-weight: 800; }
@@ -6674,7 +6688,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
     }
     .sq-libre-btn .icon { width: 16px; height: 16px; }
     .sq-libre-btn:hover { border-color: var(--btn-neutral-border-hover); }
-    .sq-libre-btn[aria-pressed="true"] { color: #cfe0ff; border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.16); }
+    .sq-libre-btn[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     /* Le × d'une ligne de note libre, au début de son étiquette. */
     .sq-etiq.libre { justify-content: space-between; gap: 2px; padding-left: 2px; }
     .sq-libre-retirer { flex: none; width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; border: 1px solid #3a3a3a; background: #16191e; color: #a0a0a0; cursor: pointer; }
@@ -6693,7 +6707,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
 @media (max-width: 899px) {
     .pa-onglets { display: flex; flex: none; padding: 2px; border: 1px solid var(--btn-neutral-border); border-radius: var(--rayon-bouton, 7px); background: var(--fond-bouton-sombre); }
     .pa-onglets button { flex: 1 1 0; min-width: 0; height: 40px; padding: 0; border: 0; border-radius: 5px; box-shadow: none; font-size: 13px; font-weight: 700; color: var(--text-muted); background: transparent; }
-    .pa-onglets button[aria-pressed="true"] { color: #cfe0ff; background: rgba(47, 129, 247, 0.22); }
+    .pa-onglets button[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     /* L'onglet Rythme prend la hauteur du panneau agrandi (« Son ») : quatre lignes de 44 px, la règle et les outils ; le reste défile dans le panneau. */
     .panneau-accord.pa-onglet-rythme:not([hidden]) {
         height: calc(100dvh - var(--haut-barre, 111px) - var(--haut-barre-lecture, 68px) - var(--reserve-panneau-accord, 150px));
@@ -6900,7 +6914,7 @@ body.avec-barre-selection .toast { bottom: 132px; }
 #sq-dessin { display: none; }
 @media (pointer: coarse) { #sq-dessin { display: inline-flex; } }
 .sequenceur.sq-dessin .sq-grille { touch-action: none; }
-.sq-outils #sq-dessin[aria-pressed="true"] { color: #cfe0ff; border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.16); }
+.sq-outils #sq-dessin[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); box-shadow: none; }
 
 
 /* ======================================================================================================
@@ -7014,7 +7028,8 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
 }
 /* Mise en valeur du compteur (« L'affichage du nombre de diagrammes disponibles, pour moi, doit être un petit peu plus mis en valeur. Peux-tu l'afficher en gris plus clair ? Aurais-tu
    des idées pour améliorer son affichage ? ») : gris clair (#e6e6e6) et gras, dans un cadre de bouton, puisqu'un clic dessus ouvre tous les doigtés ; le cadre et le survol le disent. */
-.guitar-nav .guitar-nav-label:hover, .guitar-nav .guitar-nav-label[aria-expanded="true"] { color: #fff; background: var(--fond-bouton-sombre-survol); border-color: var(--btn-neutral-border-hover, #4a4a4a); }
+.guitar-nav .guitar-nav-label:hover { color: #fff; background: var(--fond-bouton-sombre-survol); border-color: var(--btn-neutral-border-hover, #4a4a4a); }
+.guitar-nav .guitar-nav-label[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
 .guitar-doigtes-pop {
     position: fixed; z-index: 60; box-sizing: border-box;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px;
@@ -7028,7 +7043,7 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px); background: var(--fond-bouton-sombre);
 }
 .guitar-doigtes-pop .doigte-choix:hover { background: var(--fond-bouton-sombre-survol); }
-.guitar-doigtes-pop .doigte-choix[aria-pressed="true"] { border-color: rgba(255, 255, 255, .6); background: var(--fond-bouton-sombre-survol); }
+.guitar-doigtes-pop .doigte-choix[aria-pressed="true"] { background: var(--choix-fond); box-shadow: var(--choix-trait); }
 .guitar-doigtes-pop .doigte-choix { display: flex; flex-direction: column; align-items: stretch; }  /* sans cela, l'étiquette réduisait le diagramme à la largeur de son texte (117 px au lieu de 164) */
 .guitar-doigtes-pop .doigte-choix svg { display: block; width: 100%; height: auto; max-height: none; }
 /* Étiquette courte sous une vignette (« sans quinte ») : une ligne, sans cadre. */
@@ -7069,10 +7084,10 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
       tant qu'il est vert. Couleur de l'icône et du liseré seulement : jamais d'aplat vif. */
 #guitar-lock-btn, #guitar-edit-lock { color: #f0b45a; border-color: var(--btn-orange-border); }
 #guitar-lock-btn:hover, #guitar-edit-lock:hover { color: #ffc978; border-color: var(--btn-orange-border-hover); }
-#guitar-lock-btn.active, #guitar-edit-lock.active { color: var(--accent); border-color: var(--btn-green-border-hover); }
+#guitar-lock-btn.active, #guitar-edit-lock.active { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
 .doigte-verrouille { opacity: .4; cursor: not-allowed; }
 
-/* 12. Groupe segmenté des Paramètres (gabarit : boutons de 32 px, arrondi 7 px, un choix parmi moins de huit ; sélection grise claire, jamais d'aplat vert vif). Sert d'abord à
+/* 12. Groupe segmenté des Paramètres (gabarit : boutons de 32 px, arrondi 7 px, un choix parmi moins de huit ; texte vert souligné depuis le lot B, jamais d'aplat vert vif). Sert d'abord à
        « Pastilles de la guitare : Rien | Notes | Degrés ». */
 .settings-seg { display: inline-flex; gap: 4px; }
 .settings-seg button {
@@ -7081,7 +7096,7 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     background: var(--fond-bouton-sombre); color: var(--text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
 }
 .settings-seg button:hover { background: var(--fond-bouton-sombre-survol); color: var(--text-main); }
-.settings-seg button[aria-checked="true"] { color: #fff; border-color: rgba(255, 255, 255, .55); background: var(--fond-bouton-sombre-survol); }
+.settings-seg button[aria-checked="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
 
 /* 13. La roue des diagrammes et les étiquettes du clavier. La popover est posée en fixe hors du tiroir (qui applique un zoom). Sur les touches actives, le nom ou le degré s'écrit en
        petit, en bas de la touche. */
@@ -7175,11 +7190,11 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     /* Les noms de notes rapetissent de 18 à 23 px de hauteur de barre (ils disparaissaient sous 24 px). */
     .sequenceur.lignes-moyennes .sq-note { font-size: 10px; letter-spacing: 0; }
     /* Tête de lecture : plus de contour qui saute de croche en croche, une fine barre verticale qui glisse (#sq-tete, sequenceur.js). */
-    .sq-case.tete { box-shadow: none; }
+    .sq-case.tete { box-shadow: inset 0 -1px 0 var(--sq-filet); }   /* seulement le filet de toutes les cases : à « none », il s'éteignait au passage de la lecture (25/12) */
     .sq-tete { position: absolute; z-index: 5; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(79, 208, 143, 0.9); pointer-events: none; }
     /* Poignée de largeur : piste de 18 px de la grille, juste après la dernière croche, centrée sur les lignes de notes. Un trait de 4 × 60 px qui devient une languette
        de 10 px (trois points) au survol et pendant qu'on tire — la forme de toutes les poignées de l'appli (« poignées unifiées », 14/11). */
-    .sq-poignee-largeur { position: relative; z-index: 4; cursor: ew-resize; touch-action: none; }
+    .sq-poignee-largeur { position: relative; z-index: 4; margin-bottom: -3px; /* jusqu'au bas de la dernière ligne, qui déborde d'autant */ cursor: ew-resize; touch-action: none; }
     .sq-poignee-largeur::before {
         content: ""; position: absolute; left: 7px; top: 50%; width: 4px; height: min(60px, 100%); transform: translateY(-50%); box-sizing: border-box;
         border-radius: 5px; background-color: #2a2f36; border: 1px solid transparent;
@@ -7283,7 +7298,7 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     .sq-biblio .bi-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; font-size: 13px; text-align: left; cursor: pointer; }
     .sq-biblio .bi-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
     .sq-biblio .bi-item:disabled { opacity: 0.45; cursor: default; }
-    .sq-biblio .bi-item[aria-pressed="true"] { background: rgba(255, 255, 255, 0.07); }
+    .sq-biblio .bi-item[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .sq-biblio .bi-nom { flex: 1; }
     .sq-biblio .bi-etat { color: var(--text-muted); font-size: 11px; }
     .sq-biblio .bi-sec { padding: 8px 8px 2px; color: var(--text-muted); font-size: 11px; }
@@ -7295,7 +7310,7 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     .sq-biblio .bi-pied .btn-sec { height: 32px; padding: 0 12px; border-radius: 7px; font-size: 13px; min-width: 0; }
     .sq-biblio .bi-seg { display: flex; gap: 6px; margin-bottom: 8px; }
     .sq-biblio .bi-seg button { flex: 1; height: 32px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; }
-    .sq-biblio .bi-seg button[aria-pressed="true"] { color: #cfe0ff; border-color: var(--btn-blue-border-hover); background: rgba(47, 129, 247, 0.18); }
+    .sq-biblio .bi-seg button[aria-pressed="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
     .sq-biblio .bi-grille { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; user-select: none; touch-action: none; }
     .sq-biblio .bi-case { min-width: 0; height: 26px; padding: 0; border: 0; border-radius: 3px; background: #1b1b1b; cursor: pointer; }
     .sq-biblio .bi-case.temps { background: #202020; }
@@ -7352,7 +7367,8 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
         border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px);
         background: var(--fond-bouton-sombre, #1c2027); color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
     }
-    .rr-voicing:hover, .rr-voicing[aria-expanded="true"] { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .rr-voicing:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
+    .rr-voicing[aria-expanded="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
     .rr-voicing:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--btn-blue-border-hover); }
     .rr-voicing .icon { width: 18px; height: 18px; flex: none; }
     .rr-voicing-nom { display: none; }
@@ -7445,19 +7461,19 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
    ====================================================================================================== */
 @media (min-width: 900px) {
     /* LE BOUTON « SÉQUENCEUR » (D) : à l'extrémité droite de l'en-tête de la grille, à gauche de « Voicing » (12 px d'écart, comme eux deux), « plus large, AVEC son
-       nom à côté du logo, bordé de vert, plein vert quand ouvert ». Seul le bouton Séquenceur perd son bleu (« les autres boutons bleus restent »). */
+       nom à côté du logo, bordé de vert, plein vert quand ouvert ». Seul le bouton Séquenceur perd son bleu (« les autres boutons bleus restent »).
+       Depuis le lot B (25/12) il n'est vert QU'OUVERT : fermé, il a le gris de « Voicing ». Bordé de vert en permanence, il avait l'air allumé. */
     #vue-sequenceur {
         flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
         margin-left: auto; width: var(--bouton-h, 32px); min-width: 0; height: var(--bouton-h, 32px); padding: 0;
-        border: 1px solid var(--btn-green-border); border-radius: var(--rayon-bouton, 7px);
-        background: transparent; color: var(--accent); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+        border: 1px solid var(--border); border-radius: var(--rayon-bouton, 7px);
+        background: var(--fond-bouton-sombre, #1c2027); color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
     }
     #vue-sequenceur .icon { width: 18px; height: 18px; flex: none; }
-    #vue-sequenceur:hover { border-color: var(--btn-green-border-hover); background: rgba(79, 208, 143, 0.08); }
+    #vue-sequenceur:hover { border-color: var(--btn-neutral-border-hover); background: var(--fond-bouton-sombre-survol, #262b33); }
     #vue-sequenceur:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--btn-blue-border-hover); }
     #vue-sequenceur[aria-pressed="true"] {
-        color: var(--btn-text); border-color: var(--btn-green-border-hover);
-        background-image: radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,0.10), transparent 55%), linear-gradient(160deg, var(--btn-green-1), var(--btn-green-2) 70%);
+        color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond);
     }
     .vue-sequenceur-nom { display: none; }
     /* « Voicing » reste le dernier : c'est le Séquenceur qui prend l'espace libre (marge automatique) ; l'écart de 12 px est le `gap` de 10 px de l'en-tête + 2 px. */
@@ -7576,7 +7592,7 @@ body.sq-etire, body.sq-etire * { cursor: ew-resize !important; }
     .barre-lecture.reorganiser .bl-bloc > * { pointer-events: none; }
     .barre-lecture.reorganiser .bl-bloc:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--btn-blue-border-hover); }
     .barre-lecture.reorganiser .bl-bloc.souleve { cursor: grabbing; z-index: 60; border-style: solid; border-color: var(--btn-blue-border-hover); background: rgba(31, 53, 80, 0.55); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); }
-    #bl-reorg[aria-pressed="true"] { border-color: var(--btn-blue-border-hover); color: #cfe0ff; }
+    #bl-reorg[aria-pressed="true"] { color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond); }
 
     /* Les réglages de la frise (mémorisés par appareil). */
     .barre-lecture.frise-limitee .bl-parties { flex: 0 1 var(--bl-frise-w, 480px); max-width: var(--bl-frise-w, 480px); }
@@ -7750,7 +7766,6 @@ body.entetes-gauche #progression-sections .prog-section-menu { margin-left: 0; }
     .col-left .tel-sequenceur {
         display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; min-width: 0;
         width: var(--bouton-h-lg, 44px); height: var(--bouton-h-lg, 44px); padding: 0; border-radius: var(--rayon-bouton, 7px);
-        color: var(--accent); border-color: var(--btn-green-border);
     }
     .tel-sequenceur .icon { width: 20px; height: 20px; }
     .col-left .tel-sequenceur:active { background: rgba(0, 230, 118, 0.12); }
@@ -8009,7 +8024,7 @@ body.struct-glisse, body.struct-glisse #structure-panel * { cursor: grabbing; us
 }
 #settings-overlay .settings-tab .icon { width: 16px; height: 16px; flex: none; }
 #settings-overlay .settings-tab:hover { color: var(--text-main); background: var(--fond-bouton-sombre-survol); }
-#settings-overlay .settings-tab[aria-selected="true"] { color: #fff; border-color: rgba(255, 255, 255, .55); background: var(--fond-bouton-sombre-survol); }
+#settings-overlay .settings-tab[aria-selected="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
 #settings-overlay .settings-page[hidden] { display: none; }
 @media (max-width: 899px) {
     #settings-overlay .settings-body { flex-direction: column; }
@@ -8132,7 +8147,7 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 #pdf-export-modal .pdf-onglets { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
 #pdf-export-modal .pdf-onglet { flex: 0 0 auto; min-width: 0; height: 32px; padding: 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; background: transparent; color: var(--text-muted); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 #pdf-export-modal .pdf-onglet:hover { color: var(--text-main); background: var(--fond-bouton-sombre-survol); }
-#pdf-export-modal .pdf-onglet[aria-selected="true"] { color: #fff; border-color: var(--border); background: var(--fond-bouton-sombre-survol); }
+#pdf-export-modal .pdf-onglet[aria-selected="true"] { color: var(--accent); background: var(--choix-fond); box-shadow: var(--choix-trait); }
 #pdf-export-modal .pdf-onglet[hidden] { display: none; }
 #pdf-export-modal .pdf-panneau[hidden] { display: none; }
 /* Toutes les listes de la fenêtre ont la MÊME largeur. */
@@ -8167,15 +8182,9 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     #sq-rythmes-retablir.sq-retablir[hidden] { display: none; }
     #sq-rythmes-retablir .sq-retablir-n { position: absolute; top: 1px; right: 2px; min-width: 12px; padding: 0 2px; border-radius: 6px; background: var(--btn-neutral-border-hover, #5d6f88); color: #fff; font-size: 9px; font-weight: 700; line-height: 12px; text-align: center; }
 
-    /* 4. Les lignes : bandes plus contrastées, un fin trait entre elles, et la ligne sous la souris éclairée avec sa touche à gauche. En vue Piano, les touches noires ont leur ligne sombre. */
-    #sq-grille .sq-case { background-color: #202227; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
-    #sq-grille .sq-case.pair { background-color: #131417; }
-    #sq-grille .sq-case.noire { background-color: #0f1012; }
-    #sq-grille .sq-case.choisi { background-color: #232a3a; }
-    #sq-grille .sq-case.pair.choisi { background-color: #1a2030; }
-    #sq-grille .sq-case.noire.choisi { background-color: #151a26; }
+    /* 4. La ligne sous la souris est éclairée avec sa touche à gauche. Les fonds sont au bloc du séquenceur (« LE FOND DES NOTES », 25/12). */
     /* La ligne sous la souris : une ombre intérieure claire (pas de background-image : la plage à boucler ne teinte pas les cases, les bancs le vérifient). */
-    #sq-grille .sq-case.sq-survol { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
+    #sq-grille .sq-case.sq-survol { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.05), inset 0 -1px 0 var(--sq-filet); }
     #sq-grille .sq-etiq.sq-survol { filter: brightness(1.18); box-shadow: 0 0 0 1px var(--accent); }
 
     /* 6. Où l'on est : un bandeau « Couplet · ligne 1 sur 2 » au-dessus des notes. Sous 1500 px (où le nom de la barre d'outils est masqué) seulement : au-delà il y est déjà. */
@@ -8234,7 +8243,7 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 @media (min-width: 900px) and (hover: hover) {
     /* Une case vide montre AVANT le clic la note qu'il poserait (EF-10), à la longueur retenue (EF-07) : un seul contour sur toutes ses croches (classes posées par survolerVide). */
     body:not(.sq-deplace):not(.sq-etire) #sq-grille .sq-case.sq-apercu:not(.on)::after {
-        content: ''; position: absolute; inset: 2px 0; border: 1px solid rgba(255, 255, 255, 0.38); border-width: 1px 0; background: rgba(255, 255, 255, 0.05); pointer-events: none;
+        content: ''; position: absolute; inset: 3px 0 4px; border: 1px solid rgba(255, 255, 255, 0.38); border-width: 1px 0; background: rgba(255, 255, 255, 0.05); pointer-events: none;
     }
     body #sq-grille .sq-case.sq-apercu.sq-apercu-g::after { left: 1px; border-left-width: 1px; border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
     body #sq-grille .sq-case.sq-apercu.sq-apercu-d::after { right: 1px; border-right-width: 1px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
@@ -8341,3 +8350,34 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 /* D5 : la fin des accords d'une partie longue était coupée au bord du cadre (il fallait deviner qu'il défilait de côté) : on passe à la ligne, entre deux mesures. */
 .struct-chords { white-space: normal; overflow-x: visible; line-height: 1.6; }
 .struct-mesure { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+
+/* ===== UN SEUL STYLE « ALLUMÉ » (lot B, 25/12) =====
+   Les boutons qui OUVRENT un panneau et ne le disaient pas (réglages du séquenceur, des diagrammes, de la barre de lecture, Fichiers, tempo, ⋯ d'une partie) : verts tant qu'il est ouvert.
+   Les autres règles « allumé » sont à leur place, dans ce fichier ; toutes passent par --allume-fond ou par --choix-fond et --choix-trait (en tête). */
+:is(.icon-btn, .btn-sec, .prog-section-menu, #file-menu-btn, #song-summary)[aria-expanded="true"],
+:is(.icon-btn, .btn-sec, .prog-section-menu, #file-menu-btn, #song-summary)[aria-expanded="true"]:hover {
+    color: var(--btn-text); border-color: var(--btn-green-border-hover); background: var(--allume-fond);
+}
+
+/* ======================================================================================================
+   SÉQUENCEUR, LE FOND DES NOTES, SUITE (lot B, 25/12). En fin de fichier : l'emporte sur les règles d'étiquettes et d'intensité plus haut.
+   ====================================================================================================== */
+/* Les notes sont OPAQUES : translucides, elles laissaient voir les traits de temps au travers. La transparence ne sert plus qu'à l'intensité, sur un fond toujours le même. */
+#sq-grille .sq-case .sq-note { background-color: #17191d; }
+/* Les étiquettes se centrent sur leur ligne, plus haute de 3 px qu'elles. */
+#sq-grille .sq-etiq { margin: 1px 0 -1px; }
+@media (min-width: 900px) {
+    /* Vue Piano : un vrai clavier d'un seul tenant, en deux tons lui aussi. Une touche que la partie ne joue pas garde son ton ; seul son nom pâlit (elle devenait un gris de plus). */
+    #sq-grille .sq-etiq.touche { margin: 0 0 -3px; border: 0; border-radius: 0 3px 3px 0; background: #d9dbdf; color: #141414; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.28); }
+    #sq-grille .sq-etiq.touche.diese { background: #24262b; color: #e4e6ea; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5); }
+    #sq-grille .sq-etiq.touche:not(.utilisee) { opacity: 1; color: rgba(20, 20, 20, 0.62); }
+    #sq-grille .sq-etiq.touche.diese:not(.utilisee) { color: rgba(228, 230, 234, 0.6); }
+    #sq-grille .sq-etiq.touche.do { color: #141414; box-shadow: inset 0 -2px 0 rgba(0, 160, 82, 0.75); }
+    #sq-grille .sq-etiq.touche.jouee { box-shadow: inset 0 0 0 1px var(--accent); }
+    #sq-grille .sq-etiq.touche.sq-survol { box-shadow: inset 0 0 0 1px var(--accent); }
+}
+@media (max-width: 899px) {
+    /* La grille coupe ce qui la dépasse : la dernière ligne y a ses 3 px, comme les autres. La règle est d'un seul tenant : ses coins arrondis laissaient voir les lignes qui passent dessous. */
+    #pa-rythme #sq-grille { padding-bottom: 3px; }
+    #pa-rythme #sq-grille .sq-temps { border-radius: 0; }
+}

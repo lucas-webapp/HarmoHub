@@ -14,13 +14,13 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». **Lot A livré le 25/12, le suivant est le lot B.** `/reprise` commence le premier lot non coché, sans redemander d'accord.
+**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». **Lots A et B livrés le 25/12, le suivant est le lot C.** `/reprise` continue le premier lot non coché, sans redemander d'accord. **Enchaîner TOUS les lots** (25/12 : « Tu pourras enchainer tous les lots jusqu'à épuisement des tokens avec Clear et reprise »), en mode `/silencieux`.
 
 **Source** : `tests/reports/2026-12-24-essai-simplicite.md` (constats, mesures, points à signaler ; à lire au début de chaque lot). Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (les « après » sont des maquettes, pas une cote exacte).
 
 **Les lots** (ordre décidé, ajustable ; un commit et un envoi par lot) :
 - [x] **A. Défauts** D1 à D5 (journal, « Session du 25/12 — lot A »).
-- [ ] **B. Boutons cohérents** : 1 un seul style « allumé », vert (vert sombre, jamais d'aplat vif ; Séquenceur vert seulement ouvert, Voicing vert quand il l'est) · 9 roue réservée aux Paramètres, curseurs pour les réglages locaux.
+- [x] **B. Boutons cohérents** : 1 et 9, plus le fond des notes du séquenceur, demandé en route (journal, « lot B »).
 - [ ] **C. Menus et mots** : 2 clic droit d'un accord, 17 lignes → 13 en quatre groupes, toutes les fonctions gardées · 7 « Partie » et « Fichiers » partout · 8 un seul endroit pour exporter, « Sauvegarde » nommée.
 - [ ] **D. Fenêtres** : 10 supprimer une partie sans fenêtre du navigateur, message « supprimé · Annuler » (il dit aussi les lignes de la Structure touchées et « Annuler » les rend, SN-08) · 11 boutons au même endroit, modèle export PDF.
 - [ ] **E. Grille** : 4 grille vide (champ large, exemple Am / F / C / G, suites à cliquer ; « + » qui s'élargit) · 12 « O3 » seulement si l'octave diffère du reste.
@@ -38,6 +38,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - (e) Bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Lot B, 25/12** : le nouveau fond des notes du séquenceur (deux tons en vue Piano, un seul en vue Accord, lignes jointives) ; un seul vert « allumé » ; curseurs au lieu de la roue.
 - **Lot A, 25/12** : Clavier, Guitare (et Séquenceur au téléphone) grisés dans Structure et Paroles, plutôt que d'ouvrir le panneau par-dessus.
 - **Téléphone, 24/12.** Son retour sur le séquenceur : « Ça fonctionne mieux ». Restent : l'appui long qui ne surligne plus (à confirmer sur SON iPhone, Playwright ne reproduit pas ce surlignage) ; toucher = choisir au lieu d'effacer ; consigne toujours visible ; glisser le nom de l'accord pour changer d'accord.
 - **Séquenceur à l'ordinateur, 23/12** : longueur retenue au clic (EF-07) ; p · mf · f sans mode (EF-08) ; vue Piano ouverte sur toutes les notes, grille plus courte au-dessus (EF-13) ; double-clic = effacer ; la note posée remplace celle du dessous ; Ctrl+V va dans l'accord suivant ; sensibilité verticale (environ 20 px).
@@ -66,7 +67,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612251000`) et celui de `paroles.css` dans `paroles.html` (actuel 26), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612251800`) et celui de `paroles.css` dans `paroles.html` (actuel 27), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
@@ -82,6 +83,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 **Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
 
 **Pièges** :
+- séquenceur : une CASE mesure 3 px de plus que la ligne (lignes jointives depuis le 25/12) ; hauteur de ligne = case − 3 ; un clic sur un nom d'accord le joue, donc `.tete` passe sur les cases ;
 - `min-width: 120px` hérité par les boutons des en-têtes de partie ; tout nouveau CSS en FIN de `style.css` ; toute popover se déclare dans `this._popups` ;
 - après un redessin, `e.target.closest()` échoue : `e.composedPath()` ;
 - au doigt, Chrome « aimante » le toucher vers l'élément voisin : relire `document.elementFromPoint` ;
@@ -99,9 +101,9 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), puis les lots du 19/11 au 24/12. Le dernier : lot A, les cinq défauts de l'essai du 24/12 (journal, « Session du 25/12 »).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), puis les lots du 19/11 au 24/12. Le dernier : lot B, boutons cohérents et fond des notes (journal, « Session du 25/12 (suite) »).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **Derniers contrôles (25/12)** : `avant-envoi` 452 verts ; e2e diagrammes, mobile, voicing et structure sur les sept appareils : 1 680 verts ; balayage complet 262 verts, 22 rouges, 4 sans verdict, sans régression. **CI de `a4f3ea4`** : verte sauf Chromium et Edge (voir « Autres pistes », a).
+- **Derniers contrôles (25/12, lot B)** : `avant-envoi` 454 verts ; séquenceur, affichage et tiroir sur Chromium 204 verts, tests du lot sur les six autres appareils verts ; balayage complet 262 verts, 22 rouges, 4 sans verdict, sans régression.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.

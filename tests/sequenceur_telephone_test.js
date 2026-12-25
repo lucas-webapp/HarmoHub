@@ -105,7 +105,8 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
         const vis = (s) => { const el = document.querySelector(s); return !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0; };
         const outils = [...document.querySelectorAll('#sequenceur .sq-outils > .icon-btn, #sequenceur .sq-rythme .icon-btn, #sequenceur .sq-motif, #sequenceur .sq-seg')].filter(b => b.getBoundingClientRect().height > 0).map(b => Math.round(b.getBoundingClientRect().height));
         return {
-            n: cases.length, lignes: new Set(cases.map(x => x.dataset.r)).size, h: Math.round(cases[0].getBoundingClientRect().height),
+            n: cases.length, lignes: new Set(cases.map(x => x.dataset.r)).size, h: Math.round(cases[0].getBoundingClientRect().height - 3),   // La case déborde de 3 px sur l'interligne depuis le 25/12 (lignes jointives) : la hauteur de la ligne est la sienne moins 3.
+           
             poignee: vis('#sq-poignee'), fermer: vis('#sq-fermer'), nom: vis('#sq-grille .sq-nom'), deborde: g.scrollWidth - g.clientWidth,
             droite: Math.round(cases.filter(x => x.dataset.c === '0').pop().getBoundingClientRect().right), outils,
         };

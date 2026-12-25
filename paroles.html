@@ -24,11 +24,11 @@
      n'a plus d'en-tête ni de logo — « il ne faut pas qu'elle garde sa propre en-tête, ni le logo ». Le drapeau est posé ici, avant la
      feuille de style, pour qu'aucun en-tête ne s'affiche un instant puis disparaisse. Ouverte seule (favori, téléphone), rien ne change. -->
 <script>if (/[?&]integre=1\b/.test(location.search)) document.documentElement.classList.add('integre');</script>
-<link rel="stylesheet" href="paroles.css?v=26">
+<link rel="stylesheet" href="paroles.css?v=27">
 <!-- L'EFFET VERRE de HarmoHub (Paramètres > Apparence de l'appli principale) : même réglage, même fichier — Paroles est un
      compagnon de HarmoHub, il doit suivre. verre.js se charge ici, sans defer, pour poser les attributs avant le premier affichage. -->
 <link rel="stylesheet" href="verre.css?v=202610281900">
-<link rel="stylesheet" href="verre-surfaces.css?v=202610281900">
+<link rel="stylesheet" href="verre-surfaces.css?v=202612251800">
 <script src="verre.js?v=202610281900" data-app="harmohub"></script>
 </head>
 <body>
@@ -115,13 +115,10 @@
                 </div>
             </div>
             <div id="armed-hint" class="armed-hint" hidden></div>
-            <button type="button" id="btn-options" class="mode-btn" title="Options d'affichage">
-                <!-- Même roue crantée que #open-settings dans index.html : « les réglages », dans
-                     Paroles comme dans HarmoHub, c'est toujours cette icône. -->
+            <button type="button" id="btn-options" class="mode-btn" aria-expanded="false" aria-controls="options-panel" title="Options d'affichage">
+                <!-- Des curseurs, comme les autres réglages d'une vue (lot B, 25/12) : la roue crantée est réservée aux Paramètres de l'appli. -->
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.04.05a2 2 0 1 1-2.83 2.83l-.05-.04a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.05.04a2 2 0 1 1-2.83-2.83l.04-.05a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.04-.05a2 2 0 1 1 2.83-2.83l.05.04a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82.33l.05-.04a2 2 0 1 1 2.83 2.83l-.04.05a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-                </svg>
+                    <path d="M5 21v-6"/><path d="M5 11V3"/><circle cx="5" cy="13" r="2" fill="currentColor" stroke="none"/><path d="M12 21v-2"/><path d="M12 15V3"/><circle cx="12" cy="17" r="2" fill="currentColor" stroke="none"/><path d="M19 21v-10"/><path d="M19 7V3"/><circle cx="19" cy="9" r="2" fill="currentColor" stroke="none"/></svg>
                 Options
             </button>
         </div>
@@ -173,7 +170,7 @@
     <script src="fichiers.js?v=202610030500"></script>
     <script src="historique.js?v=202611060300"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="paroles.js?v=38"></script>
+    <script src="paroles.js?v=39"></script>
     <!-- SYNCHRO CLOUD des paroles (Firebase) : mêmes scripts et même ordre que dans index.html. Chargés APRÈS paroles.js, dont
          l'adaptateur lit l'état (state, loadSong, showBanner). Si le SDK manque (premier chargement hors ligne), la synchro ne
          démarre pas et la page reste pleinement utilisable en local. -->

@@ -1,5 +1,5 @@
 // SÉQUENCEUR, L3 (14/11) — la barre d'outils : « + » en premier, vues « Accord | Piano », plus de portée, intensité « mf », menu du clic droit sur un rythme, signet = popover de
-// tous les rythmes (enregistrer / créer une forme), roue des réglages, noms des rythmes, barre sur UNE ligne — avec de vrais gestes.
+// tous les rythmes (enregistrer / créer une forme), curseurs des réglages, noms des rythmes, barre sur UNE ligne — avec de vrais gestes.
 //
 // CE QUE L'UTILISATEUR A DEMANDÉ (docs/decisions-13-14-11.md, lettres A7, D, E, T) : « + » en premier, « plus clair et plus court » ; « Voix et Toutes les notes, ce n'est pas clair,
 // si tu as des logos c'est encore mieux » ; « ces boutons [de portée] compliquent un peu l'application » ; aucune croix au survol (« un peu dangereux ») : un clic droit ouvre un
@@ -206,23 +206,24 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.close(); await ctx.close();
 
     // ======================================================================================================
-    console.log('\n=== F. La roue des réglages ===');
+    console.log('\n=== F. Les curseurs des réglages ===');
     ({ p, ctx } = await ouvrir({ viewport: { width: 1440, height: 900 } }));
     const pos = await p.evaluate(() => { const r = document.getElementById('sq-reglages').getBoundingClientRect(), f = document.getElementById('sq-fermer').getBoundingClientRect(); return { gauche: r.right <= f.left, h: r.height, svg: document.querySelector('#sq-reglages svg circle') !== null }; });
-    check(pos.gauche && pos.h === 32 && pos.svg, 'la roue des Paramètres est à gauche de la croix, bouton de 32 px');
+    check(pos.gauche && pos.h === 32 && pos.svg, 'les curseurs des réglages sont à gauche de la croix, bouton de 32 px');
     await cliquer(p, '#sq-reglages');
     const comp = await p.evaluate(() => { const d = document.getElementById('sq-reglages-pop'); return d.hidden ? null : { titre: !!d.querySelector('h3.settings-group-title'), curseurs: d.querySelectorAll('.settings-slider-row').length, interrupteurs: d.querySelectorAll('.settings-toggle-row .switch').length, seg: [...d.querySelectorAll('[data-sq-contenu]')].map(b => b.textContent).join('|') }; });
-    exiger(!!comp, 'la roue ouvre une popover');
+    exiger(!!comp, 'les curseurs ouvrent une popover');
     check(comp.titre && comp.curseurs === 2 && comp.interrupteurs === 2 && comp.seg === 'Rien|Notes|Degrés', `aux composants de Paramètres : deux curseurs, deux interrupteurs, « Barres : Rien | Notes | Degrés » (${JSON.stringify(comp)})`);
     await p.focus('#sq-r-hauteur');
     for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight');
     await p.waitForTimeout(200);
-    check(Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height)) === 36 && await p.evaluate(() => localStorage.getItem('harmohubSequenceurLigne')) === '36', 'le curseur de hauteur règle les barres (26 → 36 px), retenu par appareil');
+    // La case déborde de 3 px sur l'interligne depuis le 25/12 (lignes jointives) : la hauteur de la ligne est la sienne moins 3.
+    check(Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3)) === 36 && await p.evaluate(() => localStorage.getItem('harmohubSequenceurLigne')) === '36', 'le curseur de hauteur règle les barres (26 → 36 px), retenu par appareil');
     await cliquer(p, '#sq-r-auto');
-    const auto = await p.evaluate(() => ({ h: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height), off: document.getElementById('sq-r-hauteur').disabled }));
+    const auto = await p.evaluate(() => ({ h: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3), off: document.getElementById('sq-r-hauteur').disabled }));
     check(auto.off && auto.h === 48, `Auto : le curseur se fige et les barres s'adaptent (quatre lignes en vue Accord : ${auto.h} px)`);
     await cliquer(p, '#sq-vue-notes');
-    const piano = await p.evaluate(() => ({ h: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height), nb: document.querySelectorAll('#sq-grille .sq-etiq').length }));
+    const piano = await p.evaluate(() => ({ h: Math.round(document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3), nb: document.querySelectorAll('#sq-grille .sq-etiq').length }));
     check(piano.h < 48 && piano.nb > 6, `en vue Piano (${piano.nb} lignes), Auto rapetisse les barres (${piano.h} px)`);
     await cliquer(p, '#sq-vue-voix');
     await cliquer(p, '#sq-reglages');   // un clic ailleurs avait refermé la popover
@@ -245,7 +246,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     await p.reload(); await p.waitForFunction(() => !!window.app); await p.waitForTimeout(900);
     check(!await visible(p, '#sq-grille .sq-temps') && Math.abs(Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r="0"]').getBoundingClientRect().width)) - 42) <= 1 && await p.evaluate(() => localStorage.getItem('harmohubSequenceurCroche')) === '42', 'tout cela est retenu après rechargement');
     await cliquer(p, '#sq-reglages'); await cliquer(p, '#sq-r-retablir');
-    check(Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r="0"]').getBoundingClientRect().width)) === 34 && Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height)) === 26 && await visible(p, '#sq-grille .sq-temps'), 'Rétablir : barres de 26 px, croches de 34 px, règle visible');
+    check(Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r="0"]').getBoundingClientRect().width)) === 34 && Math.round(await p.evaluate(() => document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3)) === 26 && await visible(p, '#sq-grille .sq-temps'), 'Rétablir : barres de 26 px, croches de 34 px, règle visible');
     await p.mouse.click(60, 300); await p.waitForTimeout(250);
     check(await p.evaluate(() => document.getElementById('sq-reglages-pop').hidden), 'un clic à côté referme la popover');
     await p.close(); await ctx.close();
@@ -274,7 +275,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
         roue: getComputedStyle(document.getElementById('sq-reglages')).display, mf: getComputedStyle(document.getElementById('sq-niveaux')).display, retab: document.getElementById('sq-rythmes-retablir').hidden,
     }));
     check(tel.main === 'À la main' && tel.mainOrdi === 'none' && tel.voix !== 'none' && tel.portee !== 'none', `au téléphone : « À la main », « Voix », le choix de portée sont là (${JSON.stringify(tel)})`);
-    check(tel.roue === 'none' && tel.mf === 'none' && tel.retab, 'et ni la roue des réglages, ni p · mf · f (le téléphone garde son bouton Intensité), ni « Rétablir »');
+    check(tel.roue === 'none' && tel.mf === 'none' && tel.retab, 'et ni les curseurs des réglages, ni p · mf · f (le téléphone garde son bouton Intensité), ni « Rétablir »');
     await p.close(); await ctx.close();
 
     check(erreurs.length === 0, `aucune erreur de page ni de console (${erreurs.slice(0, 3).join(' | ')})`);

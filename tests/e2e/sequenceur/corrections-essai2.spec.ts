@@ -62,8 +62,8 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
     await tracer(page, 'G4', 1, 1, 2);
     await normal(celluleNote(page, 1, 'G4', 1));
     const dep = (await celluleNote(page, 1, 'G4', 1).boundingBox())!, haut = (await celluleNote(page, 1, 'A4', 1).boundingBox())!;
-    // Le point d'arrivée est l'interstice juste sous la case A4 (les cases font 26 px dans des lignes de 29 px) : avant, le déplacement était annulé sans un mot.
-    await glisser(page, { x: dep.x + dep.width / 2, y: dep.y + dep.height / 2 }, { x: dep.x + dep.width / 2, y: haut.y + haut.height + 1 }, 10);
+    // Le point d'arrivée est tout en bas de la ligne A4, dans ce qui était l'interstice de 3 px entre deux lignes (jointives depuis le 25/12) : avant, le déplacement y était annulé sans un mot.
+    await glisser(page, { x: dep.x + dep.width / 2, y: dep.y + dep.height / 2 }, { x: dep.x + dep.width / 2, y: haut.y + haut.height - 2 }, 10);
     await normal(celluleNote(page, 1, 'A4', 1));
     await vide(celluleNote(page, 1, 'G4', 1));
   });

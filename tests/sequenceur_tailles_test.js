@@ -54,7 +54,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
             grille: r(g), cases, poignee: h ? r(h) : null, nPoignees: g.querySelectorAll('.sq-poignee-largeur').length,
             premiereLigne: lignes.length ? r(lignes[0]) : null, derniereLigne: lignes.length ? r(lignes[lignes.length - 1]) : null,
             colonnes: g.style.gridTemplateColumns, maxHauteur: g.style.maxHeight, defile: g.scrollHeight > g.clientHeight + 1,
-            nLignes: new Set(lignes.map(x => x.dataset.r)).size, barre: Math.round(lignes[0] ? lignes[0].getBoundingClientRect().height : 0),
+            nLignes: new Set(lignes.map(x => x.dataset.r)).size, barre: Math.round(lignes[0] ? lignes[0].getBoundingClientRect().height - 3 /* la case déborde de 3 px sur l'interligne (lignes jointives, 25/12) */ : 0),
             largeurFenetre: window.innerWidth, memo: localStorage.getItem('harmohubSequenceurCroche'),
         };
     });
@@ -198,7 +198,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const sauts = xs.slice(1).map((x, i) => x - xs[i]).filter(d => d > 0);
     check(sauts.length >= 6 && Math.max(...sauts) < 34, `sans saut d'une croche entière : plus grand pas ${Math.max(...sauts).toFixed(1)} px (< 34)`);
     check(echantillons.every(e => Math.abs(e.t - e.gt) <= 2 && Math.abs(e.h - e.gh) <= 2), 'elle couvre toute la hauteur de la grille (règle et lignes de notes)');
-    check(echantillons.every(e => e.ombre === 'none'), 'le contour vert de la croche a disparu (box-shadow: none)');
+    check(echantillons.every(e => /^rgba\(255, 255, 255, 0\.\d+\) 0px -1px 0px 0px inset$/.test(e.ombre)), `le contour vert de la croche a disparu : elle garde le filet de toutes les cases (${echantillons[0] && echantillons[0].ombre})`);
     await p.click('#stop'); await p.waitForTimeout(400);
     check(await p.evaluate(() => document.getElementById('sq-tete').hidden && !document.querySelector('#sq-grille .tete')), 'Stop cache la barre et éteint la croche');
     await p.close(); await ctx.close();
