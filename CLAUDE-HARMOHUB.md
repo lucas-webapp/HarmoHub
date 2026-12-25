@@ -14,14 +14,20 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Rien de prévu** : aucune demande de l'utilisateur en attente, aucun code en cours, tout est poussé (dernier envoi de l'appli : `a4f3ea4`).
+**EN ATTENTE DES NUMÉROS DE L'UTILISATEUR : ne rien coder avant** (« Rien n'est encore validé : attends mes numéros avant de coder »). Aucun code en cours, tout est poussé (dernier envoi de l'appli : `a4f3ea4`).
+À la reprise : s'il a donné des numéros, les traiter ; sinon, lui rappeler la liste en bref, lui demander lesquels il veut, et s'arrêter là.
 
-**À lui proposer, dans cet ordre :**
-1. **CI rouge sur Chromium et Edge** (constaté le 25/12). Deux tests, `paroles/glisser-annuler.spec.ts` l. 31 et 110 : la pastille arrive à x = 456,7 alors que le test exige plus de 459,9. Mêmes deux tests rouges depuis au moins `c482bec` (09/12), à chaque envoi vérifié. `avant-envoi` est vert dans la VM, donc on ne le voyait pas. Piste NON vérifiée : police différente en CI, donc phrase moins large (le glissé vise 75 % de la ligne, le seuil est de 150 px fixes). Vérifier si c'est le test ou l'appli avant de toucher au seuil.
-2. Plage orange : zones de saisie de 28 / 44 px (LE-08), clic sur un numéro de mesure = départ (LE-04), frise cliquable (LE-09), pause (LE-10).
-3. « Mes morceaux » : glisser un dossier dans un autre, déplacer plusieurs dossiers, colonnes triables.
-4. Séquenceur : bandeau de la partie aussi au-delà de 1500 px ; « toute la partie » sur ordinateur ; décompte visible.
-5. Bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+**Essai du 24/12, simplicité et cohérence** (fait sur `84232bc` ; détail, mesures et points à signaler : `tests/reports/2026-12-24-essai-simplicite.md` ; images : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY) :
+- **Défauts** : D1 ordinateur, allumer Guitare sans accord choisi fait passer l'accord affiché de Am à C · D2 Clavier et Guitare s'allument dans Structure sans rien afficher · D3 téléphone, toucher le cadre vide d'une partie ne fait rien · D4 pas de croix sur le panneau Voicing · D5 téléphone, Structure : fin des accords coupée (partie de 8 mesures).
+- **Propositions** : 1 un seul style « allumé », vert · 2 clic droit d'un accord en 13 lignes et quatre groupes · 3 fenêtre d'accord à droite de la grille si l'écran est large (revient sur le 12/11) · 4 grille vide : champ large, exemple, suites à cliquer, « + » qui s'élargit · 5 téléphone : vraie bande Clavier / Guitare / Fichier où le piano s'ouvre, boutons de 44 px · 6 Paroles : boutons comme ailleurs, une seule heure d'enregistrement · 7 « Partie » et « Fichiers » partout · 8 un seul endroit pour exporter · 9 roue réservée aux Paramètres · 10 supprimer une partie : message « supprimé · Annuler » · 11 boutons des fenêtres au même endroit · 12 « O3 » seulement si l'octave diffère.
+- **Méthode, une fois les numéros reçus** : reproduire d'abord le constat sur la version actuelle, puis un lot par groupe de numéros proches.
+
+**Autres pistes, à lui proposer ensuite** (en lettres, pour ne pas les confondre avec ses numéros) :
+- (a) **CI rouge sur Chromium et Edge** (constaté le 25/12). Deux tests, `paroles/glisser-annuler.spec.ts` l. 31 et 110 : la pastille arrive à x = 456,7 alors que le test exige plus de 459,9. Mêmes deux tests rouges depuis au moins `c482bec` (09/12), à chaque envoi vérifié. `avant-envoi` est vert dans la VM, donc on ne le voyait pas. Piste NON vérifiée : police différente en CI, donc phrase moins large (le glissé vise 75 % de la ligne, le seuil est de 150 px fixes). Vérifier si c'est le test ou l'appli avant de toucher au seuil.
+- (b) Plage orange : zones de saisie de 28 / 44 px (LE-08), clic sur un numéro de mesure = départ (LE-04), frise cliquable (LE-09), pause (LE-10).
+- (c) « Mes morceaux » : glisser un dossier dans un autre, déplacer plusieurs dossiers, colonnes triables.
+- (d) Séquenceur : bandeau de la partie aussi au-delà de 1500 px ; « toute la partie » sur ordinateur ; décompte visible.
+- (e) Bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Téléphone, 24/12.** Son retour sur le séquenceur : « Ça fonctionne mieux ». Restent : l'appui long qui ne surligne plus (à confirmer sur SON iPhone, Playwright ne reproduit pas ce surlignage) ; toucher = choisir au lieu d'effacer ; consigne toujours visible ; glisser le nom de l'accord pour changer d'accord.
@@ -84,7 +90,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 ## Où on en est
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), puis les lots du 19/11 au 24/12. Le dernier : séquenceur au doigt et appuis longs au téléphone (journal, « Session du 24/12 » et sa suite).
-- **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **Aucun bug ouvert** dans `bugs.md` ; cinq défauts signalés le 24/12 attendent son accord (D1 à D5, « Suite à faire »). Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
 - **Derniers contrôles (24/12)** : `avant-envoi` 448 verts ; e2e mobile, structure, séquenceur, paroles, fichiers et paramètres sur Android, iPhone et tablette : 1 527 verts ; balayage ciblé de 42 suites sans régression. Dernier balayage complet : 09/12 (259 verts, 25 rouges, 4 sans verdict). **CI de `a4f3ea4`** : verte sauf Chromium et Edge (voir « Suite à faire »).
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.
