@@ -3,7 +3,7 @@
 Transmis par l'utilisateur le 25/12. Essai Playwright fait depuis une autre session sur la version publiée `84232bc` (donc AVANT `a4f3ea4`, appuis longs au téléphone). Aucun code modifié.
 Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (privé ; les « après » sont des maquettes posées sur la vraie appli). Texte ci-dessous : celui de l'utilisateur, complété par les précisions de la page.
 
-**RIEN N'EST VALIDÉ. L'utilisateur : « attends mes numéros avant de coder ».** Cela vaut aussi pour les défauts D1 à D5. Attention, la page n'emploie pas « D1 » à « D5 » : ses cinq défauts sont dans le même ordre.
+**TOUT EST VALIDÉ le 25/12** : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». Découpage en lots A à H : `CLAUDE-HARMOHUB.md`, « Suite à faire ». Attention, la page n'emploie pas « D1 » à « D5 » : ses cinq défauts sont dans le même ordre.
 
 ## Défauts
 
@@ -34,7 +34,7 @@ Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (priv�
 
 (Les images D1 et D2 de la page illustrent la proposition 6, pas les défauts D1 et D2.)
 
-## À lui signaler s'il choisit ces numéros (ajouté à la réception, non vérifié dans l'appli)
+## Points d'attention (ajoutés à la réception, non vérifiés dans l'appli)
 
 - **1** : `CLAUDE.md` dit « jamais d'aplat vert vif » : prendre un fond vert sombre, comme l'actuel.
 - **3** : revient sur « sous la case », validé le 12/11 (l'utilisateur le sait, c'est écrit dans sa demande).

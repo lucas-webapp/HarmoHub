@@ -14,13 +14,21 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**EN ATTENTE DES NUMÉROS DE L'UTILISATEUR : ne rien coder avant** (« Rien n'est encore validé : attends mes numéros avant de coder »). Aucun code en cours, tout est poussé (dernier envoi de l'appli : `a4f3ea4`).
-À la reprise : s'il a donné des numéros, les traiter ; sinon, lui rappeler la liste en bref, lui demander lesquels il veut, et s'arrêter là.
+**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». Aucun code commencé, tout est poussé (dernier envoi de l'appli : `a4f3ea4`). `/reprise` commence le premier lot non coché, sans redemander d'accord.
 
-**Essai du 24/12, simplicité et cohérence** (fait sur `84232bc` ; détail, mesures et points à signaler : `tests/reports/2026-12-24-essai-simplicite.md` ; images : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY) :
-- **Défauts** : D1 ordinateur, allumer Guitare sans accord choisi fait passer l'accord affiché de Am à C · D2 Clavier et Guitare s'allument dans Structure sans rien afficher · D3 téléphone, toucher le cadre vide d'une partie ne fait rien · D4 pas de croix sur le panneau Voicing · D5 téléphone, Structure : fin des accords coupée (partie de 8 mesures).
-- **Propositions** : 1 un seul style « allumé », vert · 2 clic droit d'un accord en 13 lignes et quatre groupes · 3 fenêtre d'accord à droite de la grille si l'écran est large (revient sur le 12/11) · 4 grille vide : champ large, exemple, suites à cliquer, « + » qui s'élargit · 5 téléphone : vraie bande Clavier / Guitare / Fichier où le piano s'ouvre, boutons de 44 px · 6 Paroles : boutons comme ailleurs, une seule heure d'enregistrement · 7 « Partie » et « Fichiers » partout · 8 un seul endroit pour exporter · 9 roue réservée aux Paramètres · 10 supprimer une partie : message « supprimé · Annuler » · 11 boutons des fenêtres au même endroit · 12 « O3 » seulement si l'octave diffère.
-- **Méthode, une fois les numéros reçus** : reproduire d'abord le constat sur la version actuelle, puis un lot par groupe de numéros proches.
+**Source** : `tests/reports/2026-12-24-essai-simplicite.md` (constats, mesures, points à signaler ; à lire au début de chaque lot). Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (les « après » sont des maquettes, pas une cote exacte).
+
+**Les lots** (ordre décidé, ajustable ; un commit et un envoi par lot) :
+- [ ] **A. Défauts** : D1 Guitare fait passer l'accord affiché de Am à C · D2 Clavier et Guitare s'allument dans Structure sans rien afficher · D3 téléphone, toucher le cadre vide d'une partie ouvre l'ajout · D4 croix sur le panneau Voicing · D5 téléphone, Structure : accords coupés, passer à la ligne.
+- [ ] **B. Boutons cohérents** : 1 un seul style « allumé », vert (vert sombre, jamais d'aplat vif ; Séquenceur vert seulement ouvert, Voicing vert quand il l'est) · 9 roue réservée aux Paramètres, curseurs pour les réglages locaux.
+- [ ] **C. Menus et mots** : 2 clic droit d'un accord, 17 lignes → 13 en quatre groupes, toutes les fonctions gardées · 7 « Partie » et « Fichiers » partout · 8 un seul endroit pour exporter, « Sauvegarde » nommée.
+- [ ] **D. Fenêtres** : 10 supprimer une partie sans fenêtre du navigateur, message « supprimé · Annuler » (il dit aussi les lignes de la Structure touchées et « Annuler » les rend, SN-08) · 11 boutons au même endroit, modèle export PDF.
+- [ ] **E. Grille** : 4 grille vide (champ large, exemple Am / F / C / G, suites à cliquer ; « + » qui s'élargit) · 12 « O3 » seulement si l'octave diffère du reste.
+- [ ] **F. Fenêtre d'accord** : 3 à droite de la grille si l'écran est assez large, sinon sous la case comme avant (remplace la décision du 12/11).
+- [ ] **G. Téléphone** : 5 vraie bande Clavier / Guitare / Fichier au-dessus de la lecture, le piano s'y ouvre ; 44 px, « + Accord » compris.
+- [ ] **H. Paroles** : 6 « Options » arrondi, « − + » agrandis, icônes texte et PDF distinctes, une seule heure d'enregistrement.
+
+**Méthode de chaque lot** : (1) reproduire le constat par Playwright sur la version ACTUELLE (l'essai date de `84232bc`) ; s'il n'y est plus, le dire et cocher ; (2) coder, ajuster si la maquette ne convient pas au réel ; (3) en cas de doute sur un choix, refaire un essai Playwright ciblé et trancher, sans l'interroger pour un détail ; (4) comparer des captures avant / après, ordinateur et téléphone ; (5) tests, sabotages, bancs qui citent les libellés réécrits (surtout 7 et 11), puis « Règles de travail ».
 
 **Autres pistes, à lui proposer ensuite** (en lettres, pour ne pas les confondre avec ses numéros) :
 - (a) **CI rouge sur Chromium et Edge** (constaté le 25/12). Deux tests, `paroles/glisser-annuler.spec.ts` l. 31 et 110 : la pastille arrive à x = 456,7 alors que le test exige plus de 459,9. Mêmes deux tests rouges depuis au moins `c482bec` (09/12), à chaque envoi vérifié. `avant-envoi` est vert dans la VM, donc on ne le voyait pas. Piste NON vérifiée : police différente en CI, donc phrase moins large (le glissé vise 75 % de la ligne, le seuil est de 150 px fixes). Vérifier si c'est le test ou l'appli avant de toucher au seuil.
@@ -90,7 +98,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 ## Où on en est
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), puis les lots du 19/11 au 24/12. Le dernier : séquenceur au doigt et appuis longs au téléphone (journal, « Session du 24/12 » et sa suite).
-- **Aucun bug ouvert** dans `bugs.md` ; cinq défauts signalés le 24/12 attendent son accord (D1 à D5, « Suite à faire »). Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **Aucun bug ouvert** dans `bugs.md` ; cinq défauts de l'essai du 24/12 à corriger (lot A de « Suite à faire »). Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
 - **Derniers contrôles (24/12)** : `avant-envoi` 448 verts ; e2e mobile, structure, séquenceur, paroles, fichiers et paramètres sur Android, iPhone et tablette : 1 527 verts ; balayage ciblé de 42 suites sans régression. Dernier balayage complet : 09/12 (259 verts, 25 rouges, 4 sans verdict). **CI de `a4f3ea4`** : verte sauf Chromium et Edge (voir « Suite à faire »).
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.
