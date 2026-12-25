@@ -11164,20 +11164,17 @@ class HarmoHubApp {
         saveProgressionSections(sections);
     }
 
-    // Supprime une partie entière (demande confirmation si elle contient des accords)
+    // Supprime une partie entière, tout de suite, puis le dit avec un bouton « Annuler ». Validé le 25/12 (proposition 10) : « Supprimer une partie
+    // sans fenêtre du navigateur ». Une question avant chaque suppression coûte un clic à chaque fois ; un retour en arrière n'en coûte un que si l'on s'est trompé.
     deleteSection(s) {
         const sections = loadProgressionSections();
         if (sections.length <= 1 || !sections[s]) return;
         const sec = sections[s];
-        if (sec.chords.length > 0) {
-            const label = sec.title || `Partie ${s + 1}`;
-            // SN-08 : la confirmation dit aussi ce que la structure y perd (les passages deviendraient des lignes « supprimée »).
-            const passages = (loadStructureBrute() || []).filter(it => it.sid && it.sid === sec.sid).length;
-            const suite = passages ? ` Elle est jouée ${passages} fois dans la structure : ${passages > 1 ? 'ces passages seront barrés' : 'ce passage sera barré'} (annulable).` : '';
-            if (!confirm(`Supprimer « ${label} » et ses ${sec.chords.length} accord(s) ?${suite}`)) return;
-            // Version AVANT (lot 3b), seulement quand il y avait quelque chose à perdre — une partie vide ne mérite pas de version.
-            this.gardeVersion('avant-suppression-partie', `Avant la suppression de « ${label} »`);
-        }
+        const label = sec.title || `Partie ${s + 1}`;
+        // SN-08 : le message dit aussi ce que la structure y perd (les passages deviennent des lignes barrées) ; « Annuler » les rend.
+        const passages = (loadStructureBrute() || []).filter(it => it.sid && it.sid === sec.sid).length;
+        // Version AVANT (lot 3b), seulement quand il y avait quelque chose à perdre — une partie vide ne mérite pas de version.
+        if (sec.chords.length > 0) this.gardeVersion('avant-suppression-partie', `Avant la suppression de « ${label} »`);
         this.pushUndo(sections);
         // Les passages de la structure qui renvoyaient à cette partie gardent son nom (SN-08) : sans lui, plusieurs lignes « Partie supprimée »
         // ne se distinguaient plus (un Couplet d'un Pont).
@@ -11196,6 +11193,11 @@ class HarmoHubApp {
         if (this.loopRange) this.loopRange = null;
 
         this.loadProgression();
+        const barres = passages ? ` · ${passages} passage${passages > 1 ? 's' : ''} barré${passages > 1 ? 's' : ''} dans la structure` : '';
+        this.flashHint(`Partie « ${label} » supprimée${barres}`, 8000, {
+            libelle: 'Annuler', annuleGrille: true,
+            fait: () => { this.annulerGrille(); if (loadProgressionSections()[s]) this.setActiveSection(s); },
+        });
     }
 
     // Duplique une partie entière (titre + tous ses accords), juste après elle — même esprit que
@@ -21797,6 +21799,7 @@ class HarmoHubApp {
         this.undoStack.push(JSON.stringify(snap));
         if (this.undoStack.length > this.undoLimit) this.undoStack.shift();
         this.redoStack = [];
+        this.retirerAnnulerPropose();
         this.updateGlobalUndoRedoButtons();
     }
 
@@ -21813,6 +21816,25 @@ class HarmoHubApp {
         // Une nouvelle action rend tout « rétablir » caduc — exactement comme chaque pile vide déjà
         // son propre redoStack.
         this._journalRedo = [];
+        this.retirerAnnulerPropose();
+    }
+
+    // Le message « … supprimée · Annuler » vise SA suppression. Dès qu'une autre action entre dans l'historique, son bouton déferait cette autre action :
+    // le message s'en va (Ctrl+Z, lui, continue de tout défaire dans l'ordre).
+    retirerAnnulerPropose() {
+        const t = document.getElementById('toast');
+        if (!this._toastAnnuleGrille || !t) return;
+        this._toastAnnuleGrille = false;
+        clearTimeout(this._toastTimer);
+        t.classList.remove('show', 'avec-action');
+    }
+
+    // Défait la dernière action de la GRILLE, même si une fenêtre ou la vue Paroles est ouverte entre-temps (globalUndo viserait alors leur historique).
+    annulerGrille() {
+        const i = this._journalUndo.lastIndexOf('grille');
+        this.undo();
+        if (i >= 0) { this._journalUndo.splice(i, 1); this._journalRedo.push('grille'); }
+        this.updateGlobalUndoRedoButtons();
     }
 
     pushUndo(sections) {
@@ -22070,6 +22092,7 @@ class HarmoHubApp {
     // Vide l'historique annuler/rétablir (appelé lors d'un changement de morceau : undo/redo
     // ne doit pas traverser deux morceaux différents)
     clearHistory() {
+        this.retirerAnnulerPropose();
         this.undoStack = [];
         this.redoStack = [];
         // Le journal chronologique doit oublier ces actions en même temps que la pile : sans ça, il
@@ -22824,6 +22847,7 @@ class HarmoHubApp {
         }
         t.textContent = msg;
         t.classList.toggle('avec-action', !!action);
+        this._toastAnnuleGrille = !!(action && action.annuleGrille);   // voir retirerAnnulerPropose
         if (action) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'toast-action'; b.textContent = action.libelle;

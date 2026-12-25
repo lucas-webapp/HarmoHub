@@ -10,7 +10,7 @@ import type { Accord } from '../support/appli';
 import { reglagesMorceau, estMobile, caseN } from '../grille/aide-grille';
 import { appuiLong } from '../mobile/aide-mobile';
 
-export { C_AM_F_G, caseN, cases, noms, titres, titresParties, reglagesMorceau, estMobile, repondreAuxConfirmations, ouvrirMenuPartie } from '../grille/aide-grille';
+export { C_AM_F_G, caseN, cases, noms, titres, titresParties, reglagesMorceau, estMobile, repondreAuxConfirmations, messageSuppression, annulerSuppression, ouvrirMenuPartie } from '../grille/aide-grille';
 export { telecharger, creerMorceau, etat, toast } from '../fichiers/aide-fichiers';
 export { ouvrirTempo, fermerTempo, plusLent } from '../lecture/aide-lecture';
 

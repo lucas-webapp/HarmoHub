@@ -4,7 +4,7 @@
 import { test, expect } from '../support/fixtures';
 import {
   morceauTroisParties, ouvrirStructure, retourGrille, lire, titresLignes, repsLignes, lignes, ouvrirMenuPartie, appuyer, titresParties, titres,
-  repondreAuxConfirmations, plus, badgeGrille, fenetre, ongletStructure, structureStockee, noms, choisirAction, estMobile,
+  repondreAuxConfirmations, annulerSuppression, plus, badgeGrille, fenetre, ongletStructure, structureStockee, noms, choisirAction, estMobile,
 } from './aide-structure';
 import { taper } from '../tonalite/aide-tonalite';
 
@@ -94,7 +94,7 @@ test.describe('La structure suit la grille @structure', () => {
     const messages = repondreAuxConfirmations(page, true);
     await actionPartie(page, 1, 'Supprimer la partie');
     await expect(parties(page)).toHaveCount(2);
-    expect(messages.length).toBe(1);
+    expect(messages.length).toBe(0);
     await ouvrirStructure(page);
     expect(await titresLignes(page)).toEqual(['Couplet', 'Pont']);
     const v = await lire(page);
@@ -103,10 +103,11 @@ test.describe('La structure suit la grille @structure', () => {
     expect(v.lignes.map(l => l.position)).toEqual(['mes. 1–3', 'mes. 4–5']);
   });
 
-  test('refuser la suppression dans la grille ne change pas la structure', async ({ ouvrirAppli }) => {
+  test('« Annuler » juste après la suppression dans la grille rend la structure entière', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauTroisParties());
-    repondreAuxConfirmations(page, false);
     await actionPartie(page, 1, 'Supprimer la partie');
+    await expect(parties(page)).toHaveCount(2);
+    await appuyer(page, annulerSuppression(page));
     await expect(parties(page)).toHaveCount(3);
     await ouvrirStructure(page);
     expect(await titresLignes(page)).toEqual(['Couplet', 'Refrain', 'Pont']);

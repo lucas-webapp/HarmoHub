@@ -140,7 +140,7 @@ const graine = ({ src, avec }) => {
     await p.waitForTimeout(250);
     await p.click('#unsaved-discard');
     const vAb = await attendreVersion(p, 's1', 'abandon');
-    check(!!vAb && vAb.accords === nAvantAbandon, `« Continuer sans enregistrer » garde les modifications abandonnées (${vAb && vAb.accords} accords, dont le G#) avant de les perdre`);
+    check(!!vAb && vAb.accords === nAvantAbandon, `« Ne pas enregistrer » garde les modifications abandonnées (${vAb && vAb.accords} accords, dont le G#) avant de les perdre`);
     check(await p.evaluate(() => localStorage.getItem('harmohubCurrentSongId')) === 's2', '…et le changement de morceau a bien eu lieu');
     // suppression d'un morceau
     const nomS2 = await p.evaluate(() => JSON.parse(localStorage.getItem('harmohubSongs')).find(x => x.id === 's2').name);

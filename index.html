@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612252000">
+    <link rel="stylesheet" href="style.css?v=202612252100">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612252000">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612252100">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -238,17 +238,17 @@
                 <div class="settings-content unsaved-modal-body">
                     <p>Des modifications ne sont pas enregistrées et seront perdues si tu continues.</p>
                     <div class="unsaved-modal-actions">
-                        <button type="button" id="unsaved-save-continue" class="btn-blue">Enregistrer et continuer</button>
-                        <button type="button" id="unsaved-export-continue" class="btn-sec">Faire une sauvegarde et continuer</button>
-                        <button type="button" id="unsaved-discard" class="btn-stop">Continuer sans enregistrer</button>
                         <button type="button" id="unsaved-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="unsaved-discard" class="btn-sec btn-danger" title="Continuer sans enregistrer : une version est gardée dans l'historique">Ne pas enregistrer</button>
+                        <button type="button" id="unsaved-export-continue" class="btn-sec" title="Faire une sauvegarde sur le disque et continuer">Sauvegarde</button>
+                        <button type="button" id="unsaved-save-continue" class="btn-blue" title="Enregistrer et continuer">Enregistrer</button>
                     </div>
                     <div class="unsaved-modal-nameprompt" hidden>
                         <label for="unsaved-nameprompt-input">Nom du morceau</label>
                         <input type="text" id="unsaved-nameprompt-input" class="compact inline-rename-input" placeholder="Nom du morceau…">
                         <div class="unsaved-modal-actions">
-                            <button type="button" data-nameprompt-ok class="btn-blue">Enregistrer</button>
                             <button type="button" data-nameprompt-cancel class="btn-sec">Annuler</button>
+                            <button type="button" data-nameprompt-ok class="btn-blue">Enregistrer</button>
                         </div>
                     </div>
                 </div>
@@ -272,8 +272,8 @@
                         <label for="new-song-folder-select">Dossier</label>
                         <select id="new-song-folder-select" class="compact"></select>
                         <div class="unsaved-modal-actions">
-                            <button type="button" id="new-song-create" class="btn-blue">Créer</button>
                             <button type="button" id="new-song-cancel" class="btn-sec">Annuler</button>
+                            <button type="button" id="new-song-create" class="btn-blue">Créer</button>
                         </div>
                     </div>
                 </div>
@@ -297,9 +297,9 @@
                          chooseMidiExportMode : « Tout le morceau » toujours, puis la plage orange, la sélection et « certaines parties » quand ils existent. -->
                     <fieldset id="midi-etendue" class="midi-etendue" aria-label="Quoi exporter" hidden></fieldset>
                     <div class="unsaved-modal-actions">
-                        <button type="button" id="midi-export-single" class="btn-blue">Un seul fichier</button>
-                        <button type="button" id="midi-export-persection" class="btn-sec">Un fichier par partie</button>
                         <button type="button" id="midi-export-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="midi-export-persection" class="btn-sec">Un fichier par partie</button>
+                        <button type="button" id="midi-export-single" class="btn-blue">Un seul fichier</button>
                     </div>
                 </div>
             </div>
@@ -586,9 +586,9 @@
                         <button type="button" id="import-conflict-skip" class="btn-sec">ignorer</button>
                     </div>
                     <div id="import-conflict-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="import-conflict-apply" class="btn-blue">Appliquer</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="import-conflict-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="import-conflict-apply" class="btn-blue">Appliquer</button>
                     </div>
                 </div>
             </div>
@@ -610,9 +610,9 @@
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
                     <div id="export-full-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="export-full-go" class="btn-blue">Exporter</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="export-full-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="export-full-go" class="btn-blue">Exporter</button>
                     </div>
                 </div>
             </div>
@@ -638,10 +638,10 @@
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
                     <div id="struct-edit-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="struct-edit-ok" class="btn-blue">Valider</button>
-                        <button type="button" id="struct-edit-cancel" class="btn-sec">Annuler</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="struct-edit-delete" class="btn-sec btn-danger" hidden>Supprimer</button>
+                        <button type="button" id="struct-edit-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="struct-edit-ok" class="btn-blue">Valider</button>
                     </div>
                 </div>
             </div>
@@ -662,7 +662,7 @@
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
                     <div id="disk-files-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="disk-files-close" class="btn-sec">Fermer</button>
                     </div>
                 </div>
@@ -685,10 +685,10 @@
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
                     <div id="delete-files-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="delete-files-keep" class="btn-blue">Garder les fichiers</button>
-                        <button type="button" id="delete-files-all" class="btn-sec btn-danger">Supprimer aussi les fichiers</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="delete-files-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="delete-files-all" class="btn-sec btn-danger">Supprimer aussi les fichiers</button>
+                        <button type="button" id="delete-files-keep" class="btn-blue">Garder les fichiers</button>
                     </div>
                 </div>
             </div>
@@ -714,9 +714,9 @@
                         <button type="button" id="dedup-complete" class="btn-sec">garder la plus complète</button>
                     </div>
                     <div id="dedup-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="dedup-apply" class="btn-blue">Ranger</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="dedup-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="dedup-apply" class="btn-blue">Ranger</button>
                     </div>
                 </div>
             </div>
@@ -738,11 +738,11 @@
             <div class="settings-body">
                 <div class="settings-content unsaved-modal-body">
                     <div id="export-conflict-body"></div>
-                    <div class="unsaved-modal-actions import-conflict-actions">
-                        <button type="button" id="export-conflict-reload" class="btn-blue">Recharger depuis le disque</button>
-                        <button type="button" id="export-conflict-overwrite" class="btn-sec">Écraser le fichier</button>
-                        <button type="button" id="export-conflict-both" class="btn-sec">Garder les deux</button>
+                    <div class="unsaved-modal-actions">
                         <button type="button" id="export-conflict-cancel" class="btn-sec">Annuler</button>
+                        <button type="button" id="export-conflict-both" class="btn-sec">Garder les deux</button>
+                        <button type="button" id="export-conflict-overwrite" class="btn-sec">Écraser le fichier</button>
+                        <button type="button" id="export-conflict-reload" class="btn-blue" title="Recharger depuis le disque">Recharger</button>
                     </div>
                 </div>
             </div>
@@ -2287,19 +2287,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612252000"></script>
+    <script src="synchro-cloud.js?v=202612252100"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612252000"></script>
-    <script src="sequenceur.js?v=202612252000"></script>
+    <script src="synchro-doigtes.js?v=202612252100"></script>
+    <script src="sequenceur.js?v=202612252100"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612252000"></script>
+    <script src="script.js?v=202612252100"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612252000"></script>
+    <script src="synchro-harmohub.js?v=202612252100"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

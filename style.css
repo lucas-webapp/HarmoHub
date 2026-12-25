@@ -313,12 +313,22 @@ body.body-scroll-locked { overflow: hidden !important; }
 
 /* Boîte de dialogue « modifications non enregistrées » (voir confirmDiscardUnsavedIfNeeded dans
    script.js) : bien plus compacte que .settings-modal (pas de liste de réglages à faire défiler),
-   juste un message et 4 actions empilées — plus facile à viser au doigt qu'une rangée de boutons. */
-.unsaved-modal { max-width: 380px; }
+   juste un message et ses actions sur une ligne (voir .unsaved-modal-actions). */
+.unsaved-modal { max-width: 480px; }
+/* Quatre boutons sur une ligne pour ces trois-là. */
+:is(#unsaved-modal, #delete-files-modal, #export-conflict-modal) .unsaved-modal { max-width: 580px; }
 .unsaved-modal-body { padding-top: 4px; }
+/* Une longue liste (doublons, conflits, fichiers du disque) défile AU-DESSUS des boutons, qui restent en bas de la fenêtre au lieu de partir avec elle. */
+.unsaved-modal-body { display: flex; flex-direction: column; overflow: hidden; }
+.unsaved-modal-body > div[id$="-body"] { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.unsaved-modal-body > .unsaved-modal-actions { flex: none; margin-top: 12px; }
 .unsaved-modal-body p { margin: 0 0 16px; color: var(--text-muted); }
-.unsaved-modal-actions { display: flex; flex-direction: column; gap: 8px; }
-.unsaved-modal-actions button { width: 100%; }
+/* Les boutons d'une fenêtre sont TOUJOURS au même endroit (proposition 11, validée le 25/12 ; modèle : la fenêtre d'export PDF, `.apercu-pied`) :
+   « Annuler », puis les autres choix, puis l'action, côte à côte et calés à droite. « MIDI et Nouveau morceau les empilent », disait l'essai. */
+.unsaved-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.unsaved-modal-actions button { flex: 0 0 auto; min-width: 0; }
+/* Ce qui supprime se tient à l'écart, à gauche : on ne le touche pas en visant « Valider ». */
+.unsaved-modal-actions #struct-edit-delete { margin-right: auto; }
 
 /* CONFLIT D'IMPORT (voir #import-conflict-modal / demanderResolutionImport). Une carte par morceau en
    conflit, et DEUX lignes dedans : la version en place, celle du fichier. C'est une comparaison, pas
@@ -348,10 +358,6 @@ body.body-scroll-locked { overflow: hidden !important; }
    elle est donc la seule chose colorée du bloc. */
 .import-conflict-recent { color: var(--accent); font-weight: 700; }
 .import-conflict-aide { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.5; }
-/* Trois boutons ici, contre deux ailleurs : côte à côte tant que la place le permet, empilés sinon —
-   « Garder les deux » ne tient pas sur une ligne étroite à côté de ses voisins. */
-.import-conflict-actions { flex-direction: row; flex-wrap: wrap; }
-.import-conflict-actions button { width: auto; flex: 1 1 auto; min-width: 8em; }
 .unsaved-modal-nameprompt label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: var(--fs-sm); }
 .unsaved-modal-nameprompt input, .unsaved-modal-nameprompt select { width: 100%; box-sizing: border-box; margin-bottom: 14px; }
 /* Fenêtre « Mes morceaux » (voir openFilesWindow dans script.js) : elle réutilise .settings-modal,
@@ -8079,7 +8085,9 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 .files-selection-n { font-size: var(--fs-sm); margin-right: auto; }
 .files-selection .btn-sec { flex: none; min-width: 0; padding: 6px 12px; font-size: var(--fs-sm); }
 .files-selection select { min-width: 0; max-width: 100%; height: var(--bouton-h, 32px); padding: 0 8px; border-radius: var(--rayon-bouton, 7px); font-size: var(--fs-sm); }
-.toast.avec-action { pointer-events: auto; }
+/* `.show` compte : sans lui, le message éteint gardait un bouton « Annuler » invisible qui prenait les clics du bas de l'écran. */
+.toast.avec-action.show { pointer-events: auto; }
+.toast:not(.show) .toast-action { visibility: hidden; }
 .toast .toast-action { margin-left: 8px; padding: 2px 12px; min-width: 0; flex: none; border-radius: var(--rayon-bouton, 7px); border: 1px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .1); color: inherit; font: inherit; cursor: pointer; }
 @media (max-width: 899px) {
     .file-select { width: 24px; height: 24px; }

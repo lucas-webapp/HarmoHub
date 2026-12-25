@@ -2,7 +2,9 @@
 // Le menu « … » d'une partie est le même sur ordinateur et sur téléphone ; seuls les gestes changent (clic / toucher).
 import { test, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
-import { C_AM_F_G, noms, titres, titresParties, ouvrirMenuPartie, reglagesMorceau, repondreAuxConfirmations, estMobile } from './aide-grille';
+import {
+  C_AM_F_G, noms, titres, titresParties, ouvrirMenuPartie, reglagesMorceau, repondreAuxConfirmations, estMobile, messageSuppression, annulerSuppression,
+} from './aide-grille';
 
 const DEUX_PARTIES = () => ({ reglages: reglagesMorceau([
   { titre: 'Couplet', accords: C_AM_F_G }, { titre: 'Refrain', accords: [{ root: 'D', quality: 'min' }, { root: 'E', quality: 'min' }] },
@@ -59,24 +61,27 @@ for (const [mode, etiquette] of [['ordinateur', '@ordinateur'], ['téléphone', 
       expect(await noms(page, 2)).toEqual(['Dm', 'Em']);
     });
 
-    test('« Supprimer la partie » demande confirmation, puis retire la partie et ses accords @critique', async ({ ouvrirAppli }) => {
+    test('« Supprimer la partie » la retire tout de suite, sans fenêtre du navigateur, et le dit @critique', async ({ ouvrirAppli }) => {
       const page = await ouvrirAppli(DEUX_PARTIES());
       const messages = repondreAuxConfirmations(page, true);
       const menu = await ouvrirMenuPartie(page, 0);
       await appuyer(page, menu.getByRole('menuitem', { name: 'Supprimer la partie' }));
-      await expect.poll(() => messages).toEqual(['Supprimer « Couplet » et ses 4 accord(s) ?']);
       await expect(parties(page)).toHaveCount(1);
+      expect(messages).toEqual([]);
+      await expect(messageSuppression(page)).toContainText('Partie « Couplet » supprimée');
       expect(await titres(page)).toEqual(['Refrain']);
       expect(await noms(page)).toEqual(['Dm', 'Em']);
     });
 
-    test('refuser la confirmation garde la partie intacte', async ({ ouvrirAppli }) => {
+    test('« Annuler » dans le message rend la partie, son titre et ses accords, à sa place @critique', async ({ ouvrirAppli }) => {
       const page = await ouvrirAppli(DEUX_PARTIES());
-      const messages = repondreAuxConfirmations(page, false);
-      const menu = await ouvrirMenuPartie(page, 1);
+      const menu = await ouvrirMenuPartie(page, 0);
       await appuyer(page, menu.getByRole('menuitem', { name: 'Supprimer la partie' }));
-      await expect.poll(() => messages.length).toBe(1);
+      await expect(parties(page)).toHaveCount(1);
+      await appuyer(page, annulerSuppression(page));
       await expect(parties(page)).toHaveCount(2);
+      expect(await titres(page)).toEqual(['Couplet', 'Refrain']);
+      expect(await noms(page, 0)).toEqual(['C', 'Am', 'F', 'G']);
       expect(await noms(page, 1)).toEqual(['Dm', 'Em']);
     });
 
@@ -137,7 +142,6 @@ test.describe('Parties — ordinateur, compteur de mesures @grille @ordinateur',
     const page = await ouvrirAppli(DEUX_PARTIES());
     const mesure = page.locator('#bl-mesure');
     await expect(mesure).toContainText('/ 6');
-    repondreAuxConfirmations(page, true);
     const menu = await ouvrirMenuPartie(page, 1);
     await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
     await expect(parties(page)).toHaveCount(1);

@@ -83,7 +83,11 @@ export async function glisserCase(page: Page, depuis: Locator, vers: Locator, fr
   await page.mouse.up();
 }
 
-// L'appli demande confirmation (boîte native `confirm`) avant de supprimer un accord ou une partie ; Playwright refuse par défaut.
+// Le message « Partie « X » supprimée · Annuler » (lot D, 25/12) : supprimer une partie ne pose plus de question, il se défait d'ici.
+export const messageSuppression = (page: Page): Locator => page.locator('#toast.show');
+export const annulerSuppression = (page: Page): Locator => messageSuppression(page).getByRole('button', { name: 'Annuler' });
+
+// L'appli demande confirmation (boîte native `confirm`) avant de supprimer un accord ; Playwright refuse par défaut.
 // Renvoie la liste des messages vus ; `reponse` = true (OK) ou false (Annuler).
 export function repondreAuxConfirmations(page: Page, reponse = true): string[] {
   const messages: string[] = [];

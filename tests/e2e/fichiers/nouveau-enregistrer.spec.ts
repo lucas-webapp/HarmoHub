@@ -136,8 +136,8 @@ test.describe('Modifications non enregistrées @fichiers', () => {
     const a = alerteNonEnregistre(page);
     await expect(a).toBeVisible();
     await expect(a).toContainText('Des modifications ne sont pas enregistrées et seront perdues si tu continues.');
-    for (const nom of ['Enregistrer et continuer', 'Faire une sauvegarde et continuer', 'Continuer sans enregistrer', 'Annuler'])
-      await expect(a.getByRole('button', { name: nom })).toBeVisible();
+    for (const nom of ['Annuler', 'Ne pas enregistrer', 'Sauvegarde', 'Enregistrer'])
+      await expect(a.getByRole('button', { name: nom, exact: true })).toBeVisible();
     await a.getByRole('button', { name: 'Annuler' }).click();
     await expect(a).toBeHidden();
     await expect(titre(page)).toHaveText('Alpha');
@@ -145,43 +145,43 @@ test.describe('Modifications non enregistrées @fichiers', () => {
     expect(await titrePartieStocke(page, 'a')).toBe('Couplet');
   });
 
-  test('« Enregistrer et continuer » garde les modifications, puis ouvre l\'autre morceau @critique', async ({ ouvrirAppli }) => {
+  test('« Enregistrer » garde les modifications, puis ouvre l\'autre morceau @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecModification(ouvrirAppli);
     await ouvrirMenuMorceau(page);
     await menuMorceau(page).getByRole('menuitemradio', { name: /Bravo/ }).click();
-    await alerteNonEnregistre(page).getByRole('button', { name: 'Enregistrer et continuer' }).click();
+    await alerteNonEnregistre(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(alerteNonEnregistre(page)).toBeHidden();
     await expect(titre(page)).toHaveText('Bravo');
     expect(await noms(page)).toEqual(['Dm', 'A']);
     expect(await titrePartieStocke(page, 'a')).toBe('Refrain');
   });
 
-  test('« Continuer sans enregistrer » ouvre l\'autre morceau et perd les modifications @critique', async ({ ouvrirAppli }) => {
+  test('« Ne pas enregistrer » ouvre l\'autre morceau et perd les modifications @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecModification(ouvrirAppli);
     await ouvrirMenuMorceau(page);
     await menuMorceau(page).getByRole('menuitemradio', { name: /Bravo/ }).click();
-    await alerteNonEnregistre(page).getByRole('button', { name: 'Continuer sans enregistrer' }).click();
+    await alerteNonEnregistre(page).getByRole('button', { name: 'Ne pas enregistrer' }).click();
     await expect(titre(page)).toHaveText('Bravo');
     expect(await noms(page)).toEqual(['Dm', 'A']);
     expect(await titrePartieStocke(page, 'a')).toBe('Couplet');
   });
 
-  test('« Faire une sauvegarde et continuer » télécharge le morceau MODIFIÉ (celui de l\'écran), puis continue @critique', async ({ ouvrirAppli }) => {
+  test('« Sauvegarde » télécharge le morceau MODIFIÉ (celui de l\'écran), puis continue @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecModification(ouvrirAppli);
     await ouvrirMenuMorceau(page);
     await menuMorceau(page).getByRole('menuitemradio', { name: /Bravo/ }).click();
-    const t = await telecharger(page, () => alerteNonEnregistre(page).getByRole('button', { name: 'Faire une sauvegarde et continuer' }).click());
+    const t = await telecharger(page, () => alerteNonEnregistre(page).getByRole('button', { name: 'Sauvegarde' }).click());
     expect(t.nom).toMatch(/^HarmoHub - Alpha - .*\.json$/);
     expect(jsonDe(t).songs[0].sections[0].title).toBe('Refrain');
     await expect(titre(page)).toHaveText('Bravo');
   });
 
-  test('« Nouveau morceau » avec des modifications demande aussi, puis « Continuer sans enregistrer » ouvre la fenêtre de création @critique', async ({ ouvrirAppli }) => {
+  test('« Nouveau morceau » avec des modifications demande aussi, puis « Ne pas enregistrer » ouvre la fenêtre de création @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecModification(ouvrirAppli);
     await choisirDansMenuMorceau(page, 'Nouveau morceau');
     await expect(alerteNonEnregistre(page)).toBeVisible();
     await expect(fenetreNouveau(page)).toBeHidden();
-    await alerteNonEnregistre(page).getByRole('button', { name: 'Continuer sans enregistrer' }).click();
+    await alerteNonEnregistre(page).getByRole('button', { name: 'Ne pas enregistrer' }).click();
     await expect(fenetreNouveau(page)).toBeVisible();
     await fenetreNouveau(page).getByRole('textbox', { name: 'Titre du morceau' }).fill('Charlie');
     await fenetreNouveau(page).getByRole('button', { name: 'Créer' }).click();

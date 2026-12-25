@@ -4,7 +4,7 @@
 // annuler ne touche jamais la grille ni les identités des parties.
 import { test, expect } from '../support/fixtures';
 import {
-  ouvrirMenuPartie, repondreAuxConfirmations,
+  ouvrirMenuPartie,
   morceauTroisParties, ouvrirStructure, retourGrille, lire, titresLignes, repsLignes, plus, moins, monter, descendre, appuyer, lignes,
   noms, estMobile, structureStockee, structureDuMorceau, choisirAction, renommer, commenter, ajouterPartie, boutonApercu,
 } from './aide-structure';
@@ -128,7 +128,6 @@ test.describe('Annuler et rétablir la structure @structure', () => {
     await ouvrirStructure(page);
     await appuyer(page, plus(page, 0));                                 // Couplet ×2 : l'arrangement existe
     await retourGrille(page);
-    repondreAuxConfirmations(page);
     const menu = await ouvrirMenuPartie(page, 0);
     await appuyer(page, menu.getByRole('menuitem', { name: 'Supprimer la partie' }));
     await ouvrirStructure(page);

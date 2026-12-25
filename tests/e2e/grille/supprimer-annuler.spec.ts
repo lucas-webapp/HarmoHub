@@ -1,8 +1,11 @@
 // MODULE « grille » — supprimer (touche Suppr, barre de sélection, menu du clic droit), annuler / rétablir (boutons de la barre du haut et Ctrl+Z / Ctrl+Maj+Z).
 import { test, expect } from '../support/fixtures';
-import { C_AM_F_G, caseN, cases, noms, ouvrirMenuContextuel, cliquerPlusAvant, saisirAjoutRapide, titres, ouvrirMenuPartie, repondreAuxConfirmations, selectionner, ajouterAuGroupe } from './aide-grille';
+import {
+  C_AM_F_G, caseN, cases, noms, ouvrirMenuContextuel, cliquerPlusAvant, saisirAjoutRapide, titres, ouvrirMenuPartie, repondreAuxConfirmations, selectionner, ajouterAuGroupe, messageSuppression, annulerSuppression,
+} from './aide-grille';
 
-const annuler = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Annuler', exact: true });
+// Le bouton de la barre du haut : après une suppression, le message en porte un second, du même nom.
+const annuler = (page: import('@playwright/test').Page) => page.locator('#global-undo-btn');
 const retablir = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Rétablir', exact: true });
 
 test.describe('Supprimer — ordinateur @grille @ordinateur', () => {
@@ -141,12 +144,66 @@ test.describe('Annuler / rétablir — ordinateur @grille @ordinateur', () => {
     const messages = repondreAuxConfirmations(page, true);
     const menu = await ouvrirMenuPartie(page, 0);
     await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
-    await expect.poll(() => messages).toEqual(['Supprimer « Couplet » et ses 4 accord(s) ?']);
     await expect(page.locator('#progression-sections .prog-section')).toHaveCount(1);
+    expect(messages).toEqual([]);                                                          // plus de fenêtre du navigateur (lot D)
     await annuler(page).click();
     await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
     expect(await noms(page, 0)).toEqual(['C', 'Am', 'F', 'G']);
     expect((await titres(page))[0]).toBe('Couplet');
+  });
+});
+
+// Le bouton « Annuler » du message vise SA suppression : dès qu'on fait autre chose, il déferait cette autre chose. Il s'en va donc.
+test.describe('Message « supprimée · Annuler » @grille', () => {
+  test('une autre modification retire le message ; Ctrl+Z défait toujours tout, dans l\'ordre @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
+    const menu = await ouvrirMenuPartie(page, 1);
+    await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
+    await expect(messageSuppression(page)).toContainText('Partie « Partie 2 » supprimée');   // une partie vide se défait aussi
+    await selectionner(page, 0, 0);
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await expect.poll(() => noms(page)).toEqual(['C', 'Am', 'F', 'G', 'C']);   // sans choix après la copie, le collage va en fin de partie
+    await expect(annulerSuppression(page)).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => noms(page)).toEqual(['C', 'Am', 'F', 'G']);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
+  });
+
+  test('une action muette le retire aussi (« Annuler » défairait la partie ajoutée après)', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
+    const menu = await ouvrirMenuPartie(page, 1);
+    await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
+    await expect(annulerSuppression(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
+    await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
+    await expect(messageSuppression(page)).toHaveCount(0, { timeout: 2_000 });
+  });
+
+  test('le message éteint ne garde pas de bouton invisible qui prendrait les clics', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
+    const menu = await ouvrirMenuPartie(page, 1);
+    await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
+    const b = (await annulerSuppression(page).boundingBox())!;
+    const dessus = () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#toast'), [b.x + b.width / 2, b.y + b.height / 2]);
+    expect(await dessus()).toBe(true);
+    await expect(messageSuppression(page)).toHaveCount(0, { timeout: 12_000 });
+    await expect.poll(dessus).toBe(false);
+  });
+
+  test('« Annuler » puis « Rétablir » : la partie revient, puis repart @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    await page.getByRole('button', { name: 'Ajouter une partie' }).click();
+    const menu = await ouvrirMenuPartie(page, 0);
+    await menu.getByRole('menuitem', { name: 'Supprimer la partie' }).click();
+    await annulerSuppression(page).click();
+    await expect(page.locator('#progression-sections .prog-section')).toHaveCount(2);
+    await page.locator('#global-redo-btn').click();
+    await expect(page.locator('#progression-sections .prog-section')).toHaveCount(1);
   });
 });
 

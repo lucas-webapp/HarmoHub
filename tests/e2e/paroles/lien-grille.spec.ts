@@ -123,7 +123,6 @@ test.describe('Les paroles suivent leur partie @paroles', () => {
 
   test('supprimer le couplet dans la grille : le refrain garde SON texte', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauParoles(DEUX_PARTIES));
-    repondreAuxConfirmations(page, true);
     await preparer(page);
     await actionPartie(page, 0, 'Supprimer la partie');
     await ouvrirParoles(page);
