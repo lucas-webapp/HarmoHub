@@ -47,7 +47,7 @@ test.describe('Fenêtre Paramètres @parametres', () => {
     await expect(interrupteur(page, NOM.nomsRythmes)).toHaveAttribute('aria-checked', page.viewportSize()!.width > 1340 ? 'true' : 'false');
     await expect(curseur(page, 'Barres du séquenceur')).toHaveValue('26');
     await expect(liste(page, 'Position d\'accord')).toHaveValue(/.+/);
-    await expect(liste(page, 'Position d\'accord').locator('option:checked')).toHaveText('Octave + renversement (O3-R1)');
+    await expect(liste(page, 'Position d\'accord').locator('option:checked')).toHaveText('Octave + renversement (O4-R1)');
     await expect(interrupteur(page, NOM.dateModif)).toHaveAttribute('aria-checked', 'true');
     await expect(choix(page, 'Touches du piano', 'Rien')).toBeChecked();
     await expect(choix(page, 'Pastilles de la guitare', 'Rien')).toBeChecked();

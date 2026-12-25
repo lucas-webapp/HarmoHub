@@ -16,7 +16,7 @@ test.describe('Onglet Voicing @accord @ordinateur', () => {
     await expect(f.getByRole('group', { name: 'Renv.' }).locator('[aria-pressed="true"]')).toHaveCount(0);
     await expect(f.getByRole('group', { name: 'Drop' }).locator('[aria-pressed="true"]')).toHaveCount(0);
     await expect(f.getByRole('combobox')).toHaveValue('');
-    await expect(meta(page)).toHaveText('O3');
+    await expect(meta(page)).toHaveCount(0);
   });
 
   test('l\'octave se règle entre 2 et 5 et se lit dans la case @critique', async ({ ouvrirAppli }) => {
@@ -35,7 +35,7 @@ test.describe('Onglet Voicing @accord @ordinateur', () => {
     await expect(meta(page)).toHaveText('O2');
     await expect(moins).toBeDisabled();           // butée basse
     await attendreAccord(page, 0, 1, { octave: 2 });
-    await expect(meta(page, 0)).toHaveText('O3');   // les voisins ne bougent pas
+    await expect(meta(page, 0)).toHaveCount(0);   // les voisins ne bougent pas : rien d'écrit, ils sont à l'octave du morceau (lot E, proposition 12)
   });
 
   test('un renversement se pose, se lit dans la case, et un second clic dessus revient à « fondamental » @critique', async ({ ouvrirAppli }) => {
@@ -44,14 +44,14 @@ test.describe('Onglet Voicing @accord @ordinateur', () => {
     await choisirOnglet(f, 'Voicing');
     const renv = f.getByRole('group', { name: 'Renv.' });
     await renv.getByRole('button', { name: '1er renv.' }).click();
-    await expect(meta(page)).toHaveText('O3-R1');
+    await expect(meta(page)).toHaveText('R1');
     await attendreAccord(page, 0, 1, { inversion: 1 });
     await renv.getByRole('button', { name: '2e renv.' }).click();
-    await expect(meta(page)).toHaveText('O3-R2');
+    await expect(meta(page)).toHaveText('R2');
     await expect(renv.locator('[aria-pressed="true"]')).toHaveText('2');
     await attendreAccord(page, 0, 1, { inversion: 2 });
     await renv.getByRole('button', { name: '2e renv.' }).click();
-    await expect(meta(page)).toHaveText('O3');
+    await expect(meta(page)).toHaveCount(0);
     await attendreAccord(page, 0, 1, { inversion: 0 });
   });
 
@@ -61,14 +61,14 @@ test.describe('Onglet Voicing @accord @ordinateur', () => {
     await choisirOnglet(f, 'Voicing');
     const drop = f.getByRole('group', { name: 'Drop' });
     await drop.getByRole('button', { name: 'Drop 2' }).click();
-    await expect(meta(page)).toHaveText('O3-D2');
+    await expect(meta(page)).toHaveText('D2');
     await attendreAccord(page, 0, 1, { drop: 'drop2' });
     await drop.getByRole('button', { name: 'Drop 3' }).click();
-    await expect(meta(page)).toHaveText('O3-D3');
+    await expect(meta(page)).toHaveText('D3');
     await expect(drop.locator('[aria-pressed="true"]')).toHaveText('3');
     await attendreAccord(page, 0, 1, { drop: 'drop3' });
     await drop.getByRole('button', { name: 'Drop 3' }).click();
-    await expect(meta(page)).toHaveText('O3');
+    await expect(meta(page)).toHaveCount(0);
     await attendreAccord(page, 0, 1, { drop: 'none' });
   });
 
@@ -94,7 +94,7 @@ test.describe('Onglet Voicing @accord @ordinateur', () => {
     await choisirOnglet(f, 'Voicing');
     await expect(troisieme).toBeEnabled();        // Am7 : quatre sons
     await troisieme.click();
-    await expect(meta(page)).toHaveText('O3-R3');
+    await expect(meta(page)).toHaveText('R3');
     await attendreAccord(page, 0, 1, { inversion: 3 });
   });
 

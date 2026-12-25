@@ -8408,3 +8408,25 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     .ctx-rangee { min-height: 44px; }
     .context-menu .ctx-seg button { min-width: 44px; height: 40px; }
 }
+
+/* ======================================================================================================
+   LOT E (25/12) — GRILLE VIDE ET « + » QUI S'ÉLARGIT (proposition 4 : « grille vide : champ large, exemple Am / F / C / G, suites à cliquer »).
+   Tout ceci disparaît au premier accord.
+   ====================================================================================================== */
+.grid-cell-add-large { max-width: none; justify-self: stretch; }
+.grid-cell-add-large .cell-add-input::placeholder { color: var(--text-muted, #8a93a1); font-weight: 500; }
+/* Pendant la frappe, le « + » passe par-dessus le dernier accord s'il manque de place : il lui faut un fond opaque. */
+/* z-index 12 : au-dessus aussi des petits « + » entre deux cases (.cell-ins), qui prenaient le clic à travers lui. */
+.grid-cell-add.grid-cell-add-saisie { z-index: 12; background-color: #0f1c14; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+.depart-suites { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; margin-top: 10px; }
+.depart-suite {
+    display: flex; align-items: center; justify-content: space-evenly; gap: 4px; min-width: 0;
+    height: var(--bouton-h, 32px); padding: 0 6px; white-space: nowrap; border-radius: var(--rayon-bouton, 7px);
+    border: 1px solid var(--border); background: rgba(255, 255, 255, .04); color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.depart-suite:hover { background: rgba(255, 255, 255, .09); }
+@media (max-width: 899px) {
+    /* Le champ large n'existe pas au téléphone (la saisie est dans le panneau d'ajout) : les suites, elles, y servent autant. Deux par ligne, au doigt. */
+    .depart-suites { grid-template-columns: 1fr 1fr; }
+    .depart-suite { height: 44px; }
+}

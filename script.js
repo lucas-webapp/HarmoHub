@@ -767,6 +767,14 @@ function buildMeasureZebra(s, beatsPerBar, beatsPerRow) {
 }
 
 // Octave de base d'un accord (défaut 3 = C3, compatibilité avec les sauvegardes sans octave)
+// L'octave « du morceau » : la plus fréquente de ses accords. À égalité, celle du premier accord concerné. null si le morceau est vide.
+function octaveCourante(sections) {
+    const n = new Map();
+    sections.forEach(s => s.chords.forEach(c => { const o = octaveFromData(c); n.set(o, (n.get(o) || 0) + 1); }));
+    let mieux = null;
+    n.forEach((v, o) => { if (mieux === null || v > n.get(mieux)) mieux = o; });
+    return mieux;
+}
 function octaveFromData(data) {
     return (data.octave != null) ? parseInt(data.octave) : 3;
 }
@@ -8553,6 +8561,11 @@ class HarmoHubApp {
         const beatsPerBar = this.beatsPerBar();
         const dragging = !!(this.drag && this.drag.moved);
 
+        // « O3 » n'apprend rien quand tout le morceau y est (proposition 12, validée le 25/12 : « répété sur les 20 accords ») : on n'écrit l'octave que
+        // sur les accords qui s'écartent de celle du morceau.
+        const octaveDuMorceau = octaveCourante(sections);
+        // GRILLE VIDE (proposition 4, validée le 25/12) : un champ large avec un exemple et des suites prêtes à cliquer, tant que le morceau n'a AUCUN accord.
+        const morceauVide = sections.every(x => !x.chords.length);
         this._rowsPerGroupParPartie = []; // lu par majPlageLegere : le tracé de la plage met les bandes à jour SANS redessiner toute la grille
         host.innerHTML = sections.map((sec, si) => {
             const history = sec.chords;
@@ -8563,7 +8576,9 @@ class HarmoHubApp {
                 const beatsPerRow = beatsPerRowFor(beatsPerBar, false, this.currentGridHZoom());
                 const plusSpan = Math.min(2, beatsPerRow);
                 gridStyle = `grid-template-rows: repeat(1, var(--row-h) var(--measure-row-h)); grid-template-columns: repeat(${beatsPerRow}, 1fr);`;
-                gridInner = this.buildAddCellHtml(si, 1, 0, plusSpan);
+                gridInner = morceauVide && si === 0
+                    ? this.buildAddCellHtml(si, 1, 0, beatsPerRow, false, true)
+                    : this.buildAddCellHtml(si, 1, 0, plusSpan);
             } else {
                 const { cells, rows: chordRows, beatsPerRow, cursor } = this.layoutProgression(history, beatsPerBar);
                 // Case "+" (voir buildAddCellHtml) juste après le dernier accord : même ligne s'il
@@ -8758,10 +8773,11 @@ class HarmoHubApp {
                     const nomsSeuls = bureau ? this.grilleDensite === 'compact' : !this.densiteTelephone().degres; // Compact : noms seuls (lot 5a ; téléphone, lot 10c)
                     // Les petits carrés du rythme (lot 5b) sont retirés (13/11, retour de l'utilisateur : « je ne veux plus ces petits points verts qui représentent le rythme […]
                     // je comprendrai directement avec le séquenceur »).
-                    if (this.showGridOctave && !nomsSeuls) badgeParts.push(`O${octaveFromData(h)}`);
+                    const octaveACote = octaveFromData(h) !== octaveDuMorceau;
+                    if (this.showGridOctave && !nomsSeuls && octaveACote) badgeParts.push(`O${octaveFromData(h)}`);
                     if (this.showGridVoicing && !nomsSeuls) badgeParts.push(...gridVoicingParts(h));
                     const hasMeta = !!(s.isFirst && badgeParts.length);
-                    const metaEl = hasMeta ? `<span class="cell-meta">${badgeParts.join('-')}</span>` : '';
+                    const metaEl = hasMeta ? `<span class="cell-meta"${octaveACote && this.showGridOctave ? ` title="Octave ${octaveFromData(h)} ; le reste du morceau est en octave ${octaveDuMorceau}"` : ''}>${badgeParts.join('-')}</span>` : '';
                     // .has-meta réserve, en CSS, la hauteur du badge sous le symbole (voir style.css) :
                     // le badge est en position:absolute (il ne doit pas décaler le symbole quand il est
                     // ABSENT), donc il ne pousse rien tout seul et finissait par recouvrir le symbole
@@ -8882,6 +8898,7 @@ class HarmoHubApp {
                     <button type="button" class="prog-section-menu" data-section="${si}" aria-haspopup="menu" aria-expanded="false" title="Répéter, renommer, déplacer, dupliquer, supprimer" aria-label="Actions de la partie ${escapeHtml(sec.title || `${si + 1}`)}"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
                 </div>
                 <div class="chord-grid" data-section="${si}" data-beats-per-row="${beatsPerRowFor(beatsPerBar, false, this.currentGridHZoom())}" style="${gridStyle}">${gridInner}</div>
+                ${morceauVide && si === 0 ? this.buildSuitesDepartHtml(si) : ''}
             </div>`;
         }).join('');
 
@@ -14122,8 +14139,8 @@ class HarmoHubApp {
                 <label for="grid-voicing-badge" title="Petite mention sous chaque accord : son octave, et son renversement/drop s'il en a un">Position d'accord</label>
                 <select id="grid-voicing-badge">
                     <option value="aucune"${positionValeur === 'aucune' ? ' selected' : ''}>Masquée</option>
-                    <option value="octave"${positionValeur === 'octave' ? ' selected' : ''}>Octave seule (O3)</option>
-                    <option value="complete"${positionValeur === 'complete' ? ' selected' : ''}>Octave + renversement (O3-R1)</option>
+                    <option value="octave"${positionValeur === 'octave' ? ' selected' : ''}>Octave seule (O4)</option>
+                    <option value="complete"${positionValeur === 'complete' ? ' selected' : ''}>Octave + renversement (O4-R1)</option>
                 </select>
             </div>
             <div class="settings-toggle-row">
@@ -18430,6 +18447,14 @@ class HarmoHubApp {
             e.preventDefault(); e.stopPropagation();
             this.ouvrirAideAjout(+e.target.dataset.section, null);
         });
+        // Une suite de départ (grille vide) : ses quatre accords d'un coup, un seul « Annuler » les retire.
+        host.addEventListener('click', (e) => {
+            const b = e.target.closest('.depart-suite');
+            if (!b) return;
+            const suite = this.suitesDepart()[+b.dataset.suite];
+            if (suite) this.commitChordList(+b.dataset.section, suite.map(a => parseChordSymbol(a.root + (QUALITY_LABEL[a.quality] ?? ''))));
+        });
+        host.addEventListener('input', (e) => { if (e.target.matches('.cell-add-input')) this.ajusterLargeurPlus(e.target); });
         // Toucher le CADRE VIDE d'une partie ouvre aussi l'ajout (défaut D3 de l'essai du 24/12 : il ne se passait rien, alors que c'est là qu'on attend les accords).
         // Téléphone seulement : à l'ordinateur la case « + » est dans le cadre. stopPropagation : le même clic refermerait sinon le panneau (clic à côté).
         host.addEventListener('click', (e) => {
@@ -18460,6 +18485,7 @@ class HarmoHubApp {
                 e.target.blur();
             } else if (e.key === 'Escape') {
                 e.target.value = '';
+                this.ajusterLargeurPlus(e.target);
                 e.target.blur();
             }
         });
@@ -19574,11 +19600,52 @@ class HarmoHubApp {
     // le champ d'ajout rapide séparé — pratique maintenant que les accords se réordonnent par glisser
     // (voir onGridPointerDown), plus besoin d'ajouter au bon endroit du premier coup. `gridRow` est
     // déjà la ligne CSS finale (traduite par l'appelant, voir loadProgression), pas un index logique.
-    buildAddCellHtml(section, gridRow, col, span, seulSurSaLigne = false) {
+    buildAddCellHtml(section, gridRow, col, span, seulSurSaLigne = false, large = false) {
         return `
-                    <div class="grid-cell grid-cell-add${seulSurSaLigne ? ' grid-cell-add-seule' : ''}" style="grid-column: ${col + 1} / span ${span}; grid-row: ${gridRow};">
-                        <input type="text" class="cell-add-input" data-section="${section}" placeholder="+" aria-label="Ajouter un accord à la fin de cette partie" autocomplete="off" autocapitalize="off" spellcheck="false"${this.ajoutTelephone() ? ' readonly' : ''} title="Ajouter un accord à la fin de cette partie — un accord seul (ex. Cm7), avec une basse via « _ » (ex. C_E = do avec mi à la basse), ou plusieurs accords séparés par « / » : un par mesure, sans renversement ni drop">
+                    <div class="grid-cell grid-cell-add${seulSurSaLigne ? ' grid-cell-add-seule' : ''}${large ? ' grid-cell-add-large' : ''}" style="grid-column: ${col + 1} / span ${span}; grid-row: ${gridRow};">
+                        <input type="text" class="cell-add-input" data-section="${section}" placeholder="${large ? 'ex. Am / F / C / G' : '+'}" aria-label="Ajouter un accord à la fin de cette partie" autocomplete="off" autocapitalize="off" spellcheck="false"${this.ajoutTelephone() ? ' readonly' : ''} title="Ajouter un accord à la fin de cette partie — un accord seul (ex. Cm7), avec une basse via « _ » (ex. C_E = do avec mi à la basse), ou plusieurs accords séparés par « / » : un par mesure, sans renversement ni drop">
                     </div>`;
+    }
+
+    // Les suites de départ : quatre accords de la tonalité, un par mesure, à cliquer. Les plus jouées, en majeur et en mineur ; elles suivent la tonalité choisie.
+    // Un degré diminué ferait un mauvais premier accord à entendre : on écarte les suites qui en contiennent un (certains modes).
+    suitesDepart() {
+        const mode = document.getElementById('global-mode').value;
+        const gamme = MODE_SCALES[mode] || MODE_SCALES.maj;
+        const accords = this.accordsDeLaTonalite(false);
+        const SUITES = gamme[2] === 3
+            ? [[0, 5, 2, 6], [0, 3, 6, 2], [0, 6, 5, 6], [0, 3, 0, 4]]
+            : [[0, 4, 5, 3], [5, 3, 0, 4], [0, 5, 3, 4], [1, 4, 0, 5]];
+        return SUITES.map(d => d.map(k => accords[k])).filter(l => l.every(a => a.quality === 'maj' || a.quality === 'min'));
+    }
+
+    buildSuitesDepartHtml(section) {
+        const nom = (a) => `${noteNameForPc(NOTES.indexOf(a.root), this.useFlatsForRoot(a.root))}${QUALITY_LABEL[a.quality] ?? ''}`;
+        return `<div class="depart-suites" role="group" aria-label="Suites d'accords prêtes à ajouter">${this.suitesDepart().map((l, i) => `
+                    <button type="button" class="depart-suite" data-section="${section}" data-suite="${i}" title="Ajouter ces quatre accords, un par mesure (${escapeHtml(l.map(a => a.roman).join(' · '))})" aria-label="Ajouter la suite ${escapeHtml(l.map(nom).join(', '))}">${l.map(a => `<span>${flatTight(escapeHtml(nom(a)))}</span>`).join('')}</button>`).join('')}</div>`;
+    }
+
+    // Le « + » s'élargit pendant la frappe (proposition 4) : « 38 px visibles pour 73 px de texte ». Il pousse vers la droite, puis vers la gauche s'il
+    // touche le bord du cadre (il passe alors par-dessus le dernier accord, le temps de la saisie). Vide, il reprend sa taille.
+    ajusterLargeurPlus(champ) {
+        const c = champ.closest('.grid-cell-add'), cadre = champ.closest('.chord-grid');
+        if (!c || !cadre || c.classList.contains('grid-cell-add-large')) return;
+        c.style.width = c.style.maxWidth = c.style.marginLeft = c.style.marginRight = '';
+        c.classList.remove('grid-cell-add-saisie');
+        if (!champ.value) return;
+        const st = getComputedStyle(champ);
+        const mesure = (this._toileMesure = this._toileMesure || document.createElement('canvas')).getContext('2d');
+        mesure.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        const r = c.getBoundingClientRect(), droite = cadre.getBoundingClientRect().right - 4;
+        const voulue = Math.min(Math.ceil(mesure.measureText(champ.value).width) + 28, cadre.clientWidth - 8);
+        if (voulue <= r.width) return;
+        c.classList.add('grid-cell-add-saisie');
+        c.style.maxWidth = 'none';
+        c.style.width = `${voulue}px`;
+        // Les marges négatives annulent l'élargissement aux yeux de la grille : sans elles, la colonne du « + » grandissait et les accords bougeaient.
+        const deborde = Math.max(0, r.left + voulue - droite), marge = parseFloat(getComputedStyle(c).marginLeft) || 0;
+        if (deborde > 0) c.style.marginLeft = `${Math.round(marge - deborde)}px`;
+        c.style.marginRight = `${Math.round(r.width - voulue + deborde)}px`;
     }
 
     // ---------- Étirement d'un accord (durée) directement dans la grille ----------

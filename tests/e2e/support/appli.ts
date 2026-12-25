@@ -8,8 +8,8 @@
 export const URL_EXTERNES_COUPEES = /^https:\/\/(tonejs\.github\.io|fonts\.googleapis\.com|fonts\.gstatic\.com|apis\.google\.com|accounts\.google\.com)\//;
 
 // Un morceau de départ, posé dans le stockage local de l'appli AVANT son chargement (mode « sans connexion »).
-export type Accord = { root: string; quality: string; beats?: number };
+export type Accord = { root: string; quality: string; beats?: number; octave?: number };
 export function morceauDeDepart(accords: Accord[], titrePartie = 'Couplet', nom = 'Démo') {
-  const sections = [{ title: titrePartie, chords: accords.map(a => ({ root: a.root, quality: a.quality, beats: a.beats ?? 4, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' })) }];
+  const sections = [{ title: titrePartie, chords: accords.map(a => ({ root: a.root, quality: a.quality, beats: a.beats ?? 4, inversion: 0, drop: 'none', octave: a.octave ?? 3, bass: null, playStyle: 'held' })) }];
   return { sections, nom };
 }

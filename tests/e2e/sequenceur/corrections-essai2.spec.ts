@@ -207,12 +207,12 @@ test.describe('Corrections du 2e essai neutre @sequenceur @ordinateur', () => {
   });
 
   test('EB-13 : dans une case au rythme vidé, « silence » ne chevauche plus le badge d\'octave', async ({ ouvrirAppli }) => {
-    const page = await ouvrirAppli({ accords: C_AM_F_G });
+    const page = await ouvrirAppli({ accords: [{ ...C_AM_F_G[0], octave: 4 }, ...C_AM_F_G.slice(1)] });   // seul l'accord qui s'écarte porte un badge (lot E)
     await ouvrirSurAccord(page, 0);
     await page.locator('#sq-effacer').click();
     const meta = page.locator('.grid-cell[data-section="0"][data-index="0"] .cell-meta');
     await expect(page.locator('.grid-cell[data-section="0"][data-index="0"]')).toHaveClass(/grid-cell-muet/);
-    if (await meta.count()) await expect(meta).toHaveCSS('visibility', 'hidden');
+    await expect(meta).toHaveCSS('visibility', 'hidden');
   });
 
   test('EB-12 : l\'étiquette d\'une ligne dit de quel accord elle est (infobulle)', async ({ ouvrirAppli }) => {

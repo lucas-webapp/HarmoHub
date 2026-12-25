@@ -65,7 +65,7 @@ test.describe('Menu du clic droit @grille @ordinateur', () => {
     let menu = await ouvrirMenuContextuel(page, 0, 0);
     await menu.getByRole('button', { name: 'Octave +1', exact: true }).click();
     await expect(meta(page, 0)).toHaveText('O4');
-    await expect(meta(page, 2)).toHaveText('O3');
+    await expect(meta(page, 2)).toHaveCount(0);   // l'octave du morceau ne s'écrit pas (lot E)
     menu = await ouvrirMenuContextuel(page, 0, 1);
     await menu.getByRole('button', { name: 'Octave -1', exact: true }).click();
     await expect(meta(page, 1)).toHaveText('O2');

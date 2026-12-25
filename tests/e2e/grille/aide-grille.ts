@@ -8,7 +8,7 @@ export const C_AM_F_G: Accord[] = [
   { root: 'C', quality: '' }, { root: 'A', quality: 'min' }, { root: 'F', quality: '' }, { root: 'G', quality: '' },
 ];
 
-const accordComplet = (a: Accord) => ({ root: a.root, quality: a.quality, beats: a.beats ?? 4, inversion: 0, drop: 'none', octave: 3, bass: null, playStyle: 'held' });
+const accordComplet = (a: Accord) => ({ root: a.root, quality: a.quality, beats: a.beats ?? 4, inversion: 0, drop: 'none', octave: a.octave ?? 3, bass: null, playStyle: 'held' });
 
 // Un morceau à PLUSIEURS parties, posé dans le stockage local avant le chargement (via l'option `reglages` de la fixture `ouvrirAppli`).
 export function reglagesMorceau(parties: { titre: string; accords: Accord[] }[], nom = 'Démo'): Record<string, string> {

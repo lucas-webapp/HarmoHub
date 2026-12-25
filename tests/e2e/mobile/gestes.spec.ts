@@ -70,7 +70,7 @@ test.describe('Appui long sur une case @mobile', () => {
 
   test('« Octave +1 » puis « Octave -1 » changent l\'octave affichée de la case', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await expect(meta(page, 0, 1)).toHaveText('O3');
+    await expect(meta(page, 0, 1)).toHaveCount(0);
     await appuiLong(page, caseN(page, 0, 1));
     await actionMenu(page, 'Octave +1').tap();
     await expect(meta(page, 0, 1)).toHaveText('O4');

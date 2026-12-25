@@ -13,14 +13,15 @@ export const fenetre = (page: Page): Locator => page.getByRole('dialog', { name:
 
 // Ouvre la fenêtre d'accord sur la case n de la partie p comme l'utilisateur : double-clic (ordinateur) ou double-tape (téléphone) sur la case.
 export async function ouvrirFenetre(page: Page, partie: number, n: number): Promise<Locator> {
-  const meta = caseN(page, partie, n).locator('.cell-meta');
+  // Le BAS de la case : son nom, au milieu, a son propre double-clic (renommer). La mention « O3 » servait de cible ; elle n'est plus toujours là (lot E).
+  const c = caseN(page, partie, n), { width, height } = (await c.boundingBox())!, position = { x: width / 2, y: height * 0.86 };
   const f = fenetre(page);
   // Sous WebKit chargé (1 fois sur ~100), le double-clic n'est pas reconnu par l'appli : l'utilisateur recommencerait. On recommence donc, comme lui,
   // jusqu'à 3 fois ; si la fenêtre n'apparaît jamais, le test échoue sur le `toBeVisible` ci-dessous. Voir « instabilités » du rapport.
   const nom = new RegExp(`^Accord ${(await caseN(page, partie, n).locator('.cell-sym').innerText()).trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`);
   for (let essai = 0; essai < 3; essai++) {
-    if (estMobile(page)) { await meta.tap(); await meta.tap(); }
-    else await meta.dblclick();
+    if (estMobile(page)) { await c.tap({ position }); await c.tap({ position }); }
+    else await c.dblclick({ position });
     // la fenêtre peut déjà être ouverte sur un autre accord : on attend qu'elle porte le nom de CETTE case
     if (await page.getByRole('dialog', { name: nom }).waitFor({ state: 'visible', timeout: 2_500 }).then(() => true, () => false)) break;
   }

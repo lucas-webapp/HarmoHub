@@ -10,10 +10,10 @@ import {
 import { bibliotheque, ouvrirMesMorceaux, ligne } from '../fichiers/aide-fichiers';
 import { ouvrirSequenceur, rythme, grille } from '../sequenceur/aide-sequenceur';
 
-// Un morceau dont les accords portent un renversement ou un drop : « O3-R1 », « O3-D2 », « O3-R2 », « O3 ».
+// Un morceau dont les accords portent un renversement ou un drop : « R1 », « O4-D2 », « R2 », et rien pour G7 : l'octave ne s'écrit que si elle diffère du reste (lot E).
 const accord = (root: string, quality: string, inversion: number, drop: string) => ({ root, quality, beats: 4, inversion, drop, octave: 3, bass: null, playStyle: 'held' });
 function morceauRenverse(): Record<string, string> {
-  const sections = [{ title: 'Couplet', chords: [accord('C', '', 1, 'none'), accord('A', 'min', 0, 'drop2'), accord('F', '', 2, 'none'), accord('G', 'dom7', 0, 'none')] }];
+  const sections = [{ title: 'Couplet', chords: [accord('C', '', 1, 'none'), { ...accord('A', 'min', 0, 'drop2'), octave: 4 }, accord('F', '', 2, 'none'), accord('G', 'dom7', 0, 'none')] }];
   return { harmohubSongs: JSON.stringify([{ id: 'e2e-1', name: 'Démo', savedAt: Date.now(), sections }]), harmohubCurrentSongId: 'e2e-1', myProgression: JSON.stringify({ sections }) };
 }
 
@@ -55,18 +55,18 @@ test.describe('Affichage de la grille @parametres', () => {
     await expect.poll(() => reperesAffiches(page)).toBe(4);
   });
 
-  test('« Position d\'accord » : « Masquée » ne montre rien, « Octave seule » montre O3, « Octave + renversement » montre aussi R1, D2… @critique', async ({ ouvrirAppli }) => {
+  test('« Position d\'accord » : « Masquée » ne montre rien, « Octave seule » montre O4 (la case qui s\'écarte du reste), « Octave + renversement » montre aussi R1, D2… @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: morceauRenverse() });
     await ouvrirSur(page, 'Affichage');
     const l = liste(page, 'Position d\'accord');
-    await expect(l.locator('option')).toHaveText(['Masquée', 'Octave seule (O3)', 'Octave + renversement (O3-R1)']);
-    expect(await mentions(page)).toEqual(['O3-R1', 'O3-D2', 'O3-R2', 'O3']);   // choix d'usine : octave + renversement
-    await l.selectOption({ label: 'Octave seule (O3)' });
-    await expect.poll(() => mentions(page)).toEqual(['O3', 'O3', 'O3', 'O3']);
+    await expect(l.locator('option')).toHaveText(['Masquée', 'Octave seule (O4)', 'Octave + renversement (O4-R1)']);
+    expect(await mentions(page)).toEqual(['R1', 'O4-D2', 'R2']);   // choix d'usine : octave + renversement
+    await l.selectOption({ label: 'Octave seule (O4)' });
+    await expect.poll(() => mentions(page)).toEqual(['O4']);
     await l.selectOption({ label: 'Masquée' });
     await expect.poll(() => mentions(page).then(m => m.filter(Boolean))).toEqual([]);
-    await l.selectOption({ label: 'Octave + renversement (O3-R1)' });
-    await expect.poll(() => mentions(page)).toEqual(['O3-R1', 'O3-D2', 'O3-R2', 'O3']);
+    await l.selectOption({ label: 'Octave + renversement (O4-R1)' });
+    await expect.poll(() => mentions(page)).toEqual(['R1', 'O4-D2', 'R2']);
   });
 
   test('« Date de dernière modification » : la liste « Mes morceaux » écrit la date à côté du nom ; éteinte, elle ne reste que le nombre d\'accords', async ({ ouvrirAppli }) => {
