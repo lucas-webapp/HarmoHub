@@ -37,6 +37,10 @@ test.describe('Boutons des fenêtres @fichiers', () => {
     await appuyer(page, fenetre(page, 'midi-export-modal').getByRole('button', { name: 'Annuler' }));
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
     await verifier(fenetre(page, 'pdf-export-modal'), ['Annuler', 'Exporter'], true);
+    // Une police plus large (celle de la machine de la CI, un réglage du téléphone) : l'état se replie, les deux boutons restent côte à côte.
+    await expect(page.locator('#pdf-apercu-etat')).not.toBeEmpty();
+    await page.addStyleTag({ content: '#pdf-apercu-etat { letter-spacing: .25em; }' });
+    await verifier(fenetre(page, 'pdf-export-modal'), ['Annuler', 'Exporter'], true);
   });
 
   test('Nouveau morceau, puis « Modifications non enregistrées » : même place @critique', async ({ ouvrirAppli }, info) => {

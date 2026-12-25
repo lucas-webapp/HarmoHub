@@ -7090,3 +7090,7 @@ Codés l'un après l'autre sur une copie, puis assemblés en cinq commits et val
 `settings_improvements`, `affichage_grille` (octave), `entete_partie`, `historique_versions` (suppression sans question).
 
 **Résultats** : avant-envoi 469 tests, 468 verts et un rouge intermittent (`pdf-apercu`, course du test, corrigé : 40 passages sur 40) ; tests des lots D à H sur six autres appareils : 1 275 verts, cinq rouges traités (un vrai débordement de 1 px sur Firefox, une attente de 32 px sur tablette alors que 44 est voulu, trois délais dépassés sous charge, verts rejoués seuls) ; balayage complet : 262 verts, 22 rouges et 4 sans verdict, tous déjà connus.
+
+### Après l'envoi `375b519` : un vrai défaut trouvé par la CI (iPhone)
+Partout vert, sauf `boutons-fenetres` sur iPhone : dans la fenêtre PDF, le texte d'état (« 1 page A4 · portrait ») poussait « Exporter » sous « Annuler » dès que la police était un peu plus large que la nôtre. L'état se replie maintenant dans la place qui
+reste (`.apercu-pied .apercu-etat`). Le test élargit la police exprès ; sabotage vu, avec la même mesure que la CI (63 px contre 62). Avant-envoi : 469 verts ; bancs `gabarit_boutons`, `verre`, `sentinelle_adresses` verts.

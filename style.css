@@ -8511,3 +8511,5 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 /* Sous 600 px, le nom seul : ses notes se lisent sur le manche, juste dessous. */
 @media (max-width: 599px) { .viz-bande-corps .guitar-override-row .chord-notes { display: none; } }
 @media (max-width: 899px) and (max-height: 480px) { .viz-bande-corps .guitar-override-row .chord-notes { display: none; } }
+/* L'état (« 3 pages, A4… ») prend la place qui reste et passe à la ligne DANS sa colonne : avec une police un peu large, il poussait « Exporter » sous « Annuler » au téléphone. */
+.apercu-pied .apercu-etat { flex: 1 1 4em; min-width: 0; }
