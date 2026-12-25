@@ -8420,8 +8420,8 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 .grid-cell-add.grid-cell-add-saisie { z-index: 12; background-color: #0f1c14; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .depart-suites { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; margin-top: 10px; }
 .depart-suite {
-    display: flex; align-items: center; justify-content: space-evenly; gap: 4px; min-width: 0;
-    height: var(--bouton-h, 32px); padding: 0 6px; white-space: nowrap; border-radius: var(--rayon-bouton, 7px);
+    display: flex; align-items: center; justify-content: space-evenly; gap: 2px; min-width: 0;
+    height: var(--bouton-h, 32px); padding: 0 2px; white-space: nowrap; border-radius: var(--rayon-bouton, 7px);
     border: 1px solid var(--border); background: rgba(255, 255, 255, .04); color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
 }
 .depart-suite:hover { background: rgba(255, 255, 255, .09); }
@@ -8490,3 +8490,24 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     .viz-bande-corps .guitar-controls-cote { flex-direction: row; flex-wrap: nowrap; }
     .viz-bande-corps .guitar-viz-wrap .guitar-controls-cote .guitar-niveau + .guitar-niveau .icon-btn { flex: none; width: var(--bouton-h-lg, 44px); }
 }
+/* Tablette debout : le panneau d'accord laisse de la place au-dessus de lui. Les diagrammes y restent, posés sur le panneau : on voit le clavier changer et on fixe un doigté pendant
+   qu'on règle l'accord. Sur un téléphone, le panneau et une rangée de la grille prennent tout ; les diagrammes reviennent en le fermant. */
+@media (max-width: 899px) and (min-width: 600px) and (min-height: 850px) {
+    body.pa-ouvert:not(.pa-rythme-ouvert, .aj-ouvert) .viz-bande { display: flex !important; bottom: calc(var(--haut-barre-lecture, 68px) + var(--haut-panneau-accord, 0px)); }
+    body.pa-ouvert:not(.pa-rythme-ouvert) .panneau-accord.pa-etendu:not([hidden]) { height: calc(100dvh - var(--haut-barre, 111px) - var(--haut-barre-lecture, 68px) - var(--reserve-panneau-accord, 150px) - var(--haut-bande, 0px)); }
+    body.pa-ouvert:not(.pa-rythme-ouvert) main { padding-bottom: calc(var(--haut-panneau-accord, 0px) + var(--haut-bande, 0px) + var(--haut-barre-lecture, 68px) + 16px); }
+}
+/* Un substitut à la guitare (deux accords, chacun au-dessus de SON diagramme) dans la bande du téléphone : les deux étiquettes se resserrent, le « × » reste dans la largeur du
+   manche. Il passait sous le bouton ‹ et ne se touchait plus. */
+@media (max-width: 899px) {
+    .viz-bande-corps .chord-header-row:not(:has(.chord-chip)) { display: none; }
+    .viz-bande-corps #piano-col { gap: 4px; }
+    .viz-bande-corps #piano-col .chord-chip, .viz-bande-corps .guitar-override-row .chord-chip { padding: 2px 8px; gap: 8px; }
+    .viz-bande-corps .guitar-override-row { flex-wrap: nowrap; gap: 6px; }
+    .viz-bande-corps .guitar-override-row .chord-notes { flex-wrap: nowrap; }
+    .viz-bande-corps .guitar-override-row .icon-btn { position: relative; left: 0; top: 0; transform: none; flex: none; width: 32px; min-width: 0; height: 32px; }
+    .viz-bande-corps .guitar-override-row .icon-btn::after { content: ""; position: absolute; inset: -6px; }   /* 44 px sous le doigt */
+}
+/* Sous 600 px, le nom seul : ses notes se lisent sur le manche, juste dessous. */
+@media (max-width: 599px) { .viz-bande-corps .guitar-override-row .chord-notes { display: none; } }
+@media (max-width: 899px) and (max-height: 480px) { .viz-bande-corps .guitar-override-row .chord-notes { display: none; } }

@@ -81,7 +81,7 @@ const graine = ({ src, avecMorceau }) => {
     await p.waitForTimeout(300);
     m = await mesure(p);
     check(m.val === '8' && m.temps === 32 && m.largeur === 960 && m.plusGrise && !m.moinsGrise, `jusqu'à 8 mesures (${m.temps / 4}), fenêtre de ${m.largeur}px, le › se grise au maximum`);
-    check(m.degres > 0 && m.meta > 0, 'les degrés et la position d\'accord restent : ce sont des réglages de Paramètres › Affichage, plus ceux d\'un affichage');
+    check(m.degres > 0 && m.meta === 0, 'les degrés restent, et la position d\'accord ne s\'écrit pas quand l\'octave est la même partout (lot E, 25/12). Avant : les degrés et la position d\'accord restent : ce sont des réglages de Paramètres › Affichage, plus ceux d\'un affichage');
     check(await p.evaluate(() => hasUnsavedChanges === true), 'changer de vue est un réglage du morceau : le voyant passe à « Non enregistré »');
     // La fenêtre rétrécit : le nombre redescend (une mesure = 112 px au moins, 78 px de marges), le morceau garde son choix.
     await p.setViewportSize({ width: 920, height: 900 }); await p.waitForTimeout(500);

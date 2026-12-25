@@ -13,7 +13,7 @@
    ============================================================ */
 
 /* ---- grandes surfaces : flou + teinte ---- */
-html[data-glass="1"] :is(.control-card, .viz-card, .dock,
+html[data-glass="1"] :is(.control-card, .viz-card:not(.viz-bande-corps .viz-card), .dock,
         .settings-modal, .context-menu, .duration-dd-menu, .playstyle-dd-menu, .toast) {
     -webkit-backdrop-filter: var(--glass-filter);
     backdrop-filter: var(--glass-filter);
@@ -186,5 +186,5 @@ html[data-glass="1"] .files-fantome { background: var(--glass-pop-fond); }
 /* LOT G (25/12) : la bande du téléphone (Clavier, Guitare, Fichiers, et les diagrammes qui s'y ouvrent) est une barre, comme celle de la lecture sur laquelle elle est posée. */
 @media (max-width: 899px) {
     html[data-glass="1"] .viz-bande { background: var(--glass-bar); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-hi); }
-    html[data-glass="1"] .viz-bande-corps .viz-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+    /* Les diagrammes n'y ont pas de second flou (voir le `:not` des grandes surfaces, plus haut) : une surface dans une surface se verrait. */
 }

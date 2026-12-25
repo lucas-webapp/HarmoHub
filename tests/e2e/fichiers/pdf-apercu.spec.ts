@@ -95,8 +95,8 @@ test.describe('Fenêtre d\'export PDF : onglets et aperçu en direct @fichiers',
     await expect(groupes.first().locator('.print-chord-part')).toHaveCount(2);
     await expect(groupes.first().locator('.print-chord-sym')).toHaveText(['C', 'D']);
     await expect(page.locator('#pdf-apercu-feuilles .print-chord-measure')).toHaveCount(0);
-    const [a, b] = await groupes.first().locator('.print-chord-part').evaluateAll(els => els.map(e => getComputedStyle(e).borderLeftWidth));
-    expect([a, b]).toEqual(['0px', '1px']);                      // le trait « rideau » entre les deux accords, pas avant le premier
+    // Le trait « rideau » entre les deux accords, pas avant le premier. L'aperçu se redessine juste après le clic : un élément remplacé entre-temps n'a plus de style, d'où l'attente.
+    await expect.poll(() => groupes.first().locator('.print-chord-part').evaluateAll(els => els.map(e => getComputedStyle(e).borderLeftWidth))).toEqual(['0px', '1px']);
   });
 
   test('toutes les listes de la fenêtre ont la même largeur, dans chaque onglet @critique @ordinateur', async ({ ouvrirAppli }) => {

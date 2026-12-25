@@ -52,7 +52,12 @@ test.describe('Grille vide @grille', () => {
     await fermerFenetre(page);
     const noms_ = await suites(page).evaluateAll(l => l.map(b => b.getAttribute('aria-label')!.replace('Ajouter la suite ', '')));
     expect(noms_[0]).toBe('B♭m, G♭, D♭, A♭');
-    expect(await suites(page).evaluateAll(l => l.every(b => b.scrollWidth <= b.clientWidth))).toBe(true);
+    // Au moins 4 px d'air en plus : la largeur d'un texte change d'un navigateur à l'autre (Firefox débordait de 1 px, le 25/12).
+    expect(await suites(page).evaluateAll(l => l.every(b => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect().width + 4 <= b.clientWidth; }))).toBe(true);
+    // En rangées pleines : quatre de front ou deux par deux, jamais un bouton seul à la ligne.
+    const hauts = await suites(page).evaluateAll(l => l.map(b => Math.round(b.getBoundingClientRect().y)));
+    expect([1, 2]).toContain(new Set(hauts).size);
+    expect(hauts.filter(y => y === hauts[0]).length % 2).toBe(0);
   });
 
   test('une partie vide à côté d\'une partie remplie garde le simple « + », sans suites', async ({ ouvrirAppli }) => {

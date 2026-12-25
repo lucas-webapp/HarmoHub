@@ -29,7 +29,7 @@ plan(6);
     await page.waitForTimeout(200);
     await page.evaluate(() => {
         const mk = (root, quality) => ({ root, quality, beats: 4, inversion: 0, drop: 0, octave: 4, bass: null, playStyle: 'held' });
-        const sections = [{ title: 'Couplet', chords: [mk('C', 'maj'), mk('D', 'min'), mk('E', 'min'), mk('F', 'maj'), mk('G', '7'), mk('A', 'min')] }];
+        const sections = [{ title: 'Couplet', chords: [mk('C', 'maj'), mk('D', 'min'), { ...mk('E', 'min'), octave: 5 }, mk('F', 'maj'), mk('G', '7'), mk('A', 'min')] }];
         localStorage.setItem('myProgression', JSON.stringify({ sections }));
     });
     await page.reload({ waitUntil: 'load' });

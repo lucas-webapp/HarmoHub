@@ -19,6 +19,7 @@ function check(cond, label) { if (cond) { PASS++; console.log('PASS - ' + label)
     // Active l'affichage guitare (masqué par défaut, voir showGuitarViz/toggle-viz-guitar).
     const guitarShown = await page.evaluate(() => document.getElementById('toggle-viz-guitar').getAttribute('aria-pressed') === 'true');
     if (!guitarShown) await page.click('#toggle-viz-guitar');
+    if (await page.getAttribute('#toggle-viz-piano', 'aria-pressed') !== 'true') await page.click('#toggle-viz-piano');   // fermé par défaut sous 900 px (lot G, 25/12)
     await page.waitForTimeout(200);
 
     // ============================================================
@@ -101,7 +102,8 @@ function check(cond, label) { if (cond) { PASS++; console.log('PASS - ' + label)
         const piano = document.getElementById('piano-viz').getBoundingClientRect();
         const dispChip = disp.querySelector('.chord-chip').getBoundingClientRect();
         const guitar = document.getElementById('guitar-viz').getBoundingClientRect();
-        const overrideChip = document.querySelector('#guitar-override-row .chord-chip').getBoundingClientRect();
+        // Sous 900 px, l'étiquette et son « × » sont centrés ENSEMBLE (lot G, 25/12) : le « × », sorti du centrage, passait sous le bouton ‹.
+        const overrideChip = document.querySelector('#guitar-override-row').getBoundingClientRect();
         return {
             dispInPianoCol: disp.parentElement.id === 'piano-col',
             pianoTitleCentered: Math.abs((dispChip.x + dispChip.width / 2) - (piano.x + piano.width / 2)) < 2,

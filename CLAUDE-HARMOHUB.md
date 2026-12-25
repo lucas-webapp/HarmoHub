@@ -14,30 +14,18 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**TOUT EST VALIDÉ (25/12) : faire D1 à D5 et 1 à 12.** L'utilisateur : « Tu pourras faire tous les numéros à la reprise, en ajustant si nécessaire. Si tu n'es pas certain, refais les tests playwright ». **Lots A, B et C livrés le 25/12, le suivant est le lot D.** `/reprise` continue le premier lot non coché, sans redemander d'accord. **Enchaîner TOUS les lots** (25/12 : « Tu pourras enchainer tous les lots jusqu'à épuisement des tokens avec Clear et reprise »), en mode `/silencieux`.
-
-**Source** : `tests/reports/2026-12-24-essai-simplicite.md` (constats, mesures, points à signaler ; à lire au début de chaque lot). Images avant / après : https://claude.ai/artifact/V391JyA5CxDJZAEMSeXEUY (les « après » sont des maquettes, pas une cote exacte).
-
-**Les lots** (ordre décidé, ajustable ; un commit et un envoi par lot) :
-- [x] **A. Défauts** D1 à D5 (journal, « Session du 25/12 — lot A »).
-- [x] **B. Boutons cohérents** : 1 et 9, plus le fond des notes du séquenceur, demandé en route (journal, « lot B »).
-- [x] **C. Menus et mots** : 2, 7 et 8 (journal, « lot C »).
-- [ ] **D. Fenêtres** : 10 supprimer une partie sans fenêtre du navigateur, message « supprimé · Annuler » (il dit aussi les lignes de la Structure touchées et « Annuler » les rend, SN-08) · 11 boutons au même endroit, modèle export PDF.
-- [ ] **E. Grille** : 4 grille vide (champ large, exemple Am / F / C / G, suites à cliquer ; « + » qui s'élargit) · 12 « O3 » seulement si l'octave diffère du reste.
-- [ ] **F. Fenêtre d'accord** : 3 à droite de la grille si l'écran est assez large, sinon sous la case comme avant (remplace la décision du 12/11).
-- [ ] **G. Téléphone** : 5 vraie bande Clavier / Guitare / Fichier au-dessus de la lecture, le piano s'y ouvre ; 44 px, « + Accord » compris.
-- [ ] **H. Paroles** : 6 « Options » arrondi, « − + » agrandis, icônes texte et PDF distinctes, une seule heure d'enregistrement.
-
-**Méthode de chaque lot** : (1) reproduire le constat par Playwright sur la version ACTUELLE (l'essai date de `84232bc`) ; s'il n'y est plus, le dire et cocher ; (2) coder, ajuster si la maquette ne convient pas au réel ; (3) en cas de doute sur un choix, refaire un essai Playwright ciblé et trancher, sans l'interroger pour un détail ; (4) comparer des captures avant / après, ordinateur et téléphone ; (5) tests, sabotages, bancs qui citent les libellés réécrits (surtout 7 et 11), puis « Règles de travail ».
+**Rien de prévu.** Les cinq défauts et les douze propositions de l'essai du 24/12 sont livrés (lots A à H, 25/12 ; journal, « Session du 25/12 »). À la reprise : relire « À lui faire valider » avec lui, puis lui proposer les pistes ci-dessous.
 
 **Autres pistes, à lui proposer ensuite** (en lettres, pour ne pas les confondre avec ses numéros) :
-- (a) **CI rouge sur Chromium et Edge** (constaté le 25/12). Deux tests, `paroles/glisser-annuler.spec.ts` l. 31 et 110 : la pastille arrive à x = 456,7 alors que le test exige plus de 459,9. Mêmes deux tests rouges depuis au moins `c482bec` (09/12), à chaque envoi vérifié. `avant-envoi` est vert dans la VM, donc on ne le voyait pas. Piste NON vérifiée : police différente en CI, donc phrase moins large (le glissé vise 75 % de la ligne, le seuil est de 150 px fixes). Vérifier si c'est le test ou l'appli avant de toucher au seuil.
+- (a) À vérifier : `commitGlobalSettingUndo` ne passe pas par `noterAction` ; un changement de tempo après une action du séquenceur pourrait s'annuler dans le mauvais ordre (lu dans le code, NON reproduit).
 - (b) Plage orange : zones de saisie de 28 / 44 px (LE-08), clic sur un numéro de mesure = départ (LE-04), frise cliquable (LE-09), pause (LE-10).
 - (c) « Mes morceaux » : glisser un dossier dans un autre, déplacer plusieurs dossiers, colonnes triables.
 - (d) Séquenceur : bandeau de la partie aussi au-delà de 1500 px ; « toute la partie » sur ordinateur ; décompte visible.
 - (e) Bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Lots C à H, 25/12** : menu du clic droit en quatre groupes ; import et export seulement dans « Fichiers » ; suppression d'une partie sans question, avec « Annuler » ; quatre suites proposées sur une grille vide ; octave écrite seulement
+  si elle diffère ; fenêtre d'accord à droite de la grille ; au téléphone, piano fermé tant qu'on ne l'ouvre pas, et caché pendant qu'on règle un accord (pas sur tablette) ; Paroles : « Options » sans son mot au téléphone.
 - **Lot B, 25/12** : le nouveau fond des notes du séquenceur (deux tons en vue Piano, un seul en vue Accord, lignes jointives) ; un seul vert « allumé » ; curseurs au lieu de la roue.
 - **Lot A, 25/12** : Clavier, Guitare (et Séquenceur au téléphone) grisés dans Structure et Paroles, plutôt que d'ouvrir le panneau par-dessus.
 - **Téléphone, 24/12.** Son retour sur le séquenceur : « Ça fonctionne mieux ». Restent : l'appui long qui ne surligne plus (à confirmer sur SON iPhone, Playwright ne reproduit pas ce surlignage) ; toucher = choisir au lieu d'effacer ; consigne toujours visible ; glisser le nom de l'accord pour changer d'accord.
@@ -67,7 +55,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612252000`) et celui de `paroles.css` dans `paroles.html` (actuel 27), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612260400`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
@@ -83,6 +71,7 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 **Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
 
 **Pièges** :
+- téléphone : ce qui se pose en bas de l'écran compte `--haut-barre-lecture` ET `--haut-bande` (mesurées) ; `.viz-card` et `.chord-header-row` vivent dans `#viz-bande-corps` sous 900 px ;
 - séquenceur : une CASE mesure 3 px de plus que la ligne (lignes jointives depuis le 25/12) ; hauteur de ligne = case − 3 ; un clic sur un nom d'accord le joue, donc `.tete` passe sur les cases ;
 - `min-width: 120px` hérité par les boutons des en-têtes de partie ; tout nouveau CSS en FIN de `style.css` ; toute popover se déclare dans `this._popups` ;
 - après un redessin, `e.target.closest()` échoue : `e.composedPath()` ;
@@ -101,9 +90,9 @@ Mis à jour le 25/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), puis les lots du 19/11 au 24/12. Le dernier : lot B, boutons cohérents et fond des notes (journal, « Session du 25/12 (suite) »).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, puis les lots A à H du 25/12 (essai de simplicité).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **Derniers contrôles (25/12, lot B)** : `avant-envoi` 454 verts ; séquenceur, affichage et tiroir sur Chromium 204 verts, tests du lot sur les six autres appareils verts ; balayage complet 262 verts, 22 rouges, 4 sans verdict, sans régression.
+- **Derniers contrôles (25/12, lots D à H ensemble)** : avant-envoi 469 tests, 468 verts et un rouge intermittent (`pdf-apercu`, course du test, corrigé : 40 passages sur 40) ; tests des lots D à H sur six autres appareils : 1 275 verts, cinq rouges traités (un vrai débordement de 1 px sur Firefox, une attente de 32 px sur tablette alors que 44 est voulu, trois délais dépassés sous charge, verts rejoués seuls) ; balayage complet : 262 verts, 22 rouges et 4 sans verdict, tous déjà connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.

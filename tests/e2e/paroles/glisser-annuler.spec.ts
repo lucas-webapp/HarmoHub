@@ -40,7 +40,7 @@ test.describe('Glisser une pastille @paroles', () => {
     const l = await rectLigne(page, 0, 0);
     await glisser(page, 0, l.x + l.width * 0.75);
     await expect(pastilles(page)).toHaveCount(1);
-    expect(await gauchePastille(page)).toBeGreaterThan(x0 + 150);
+    expect(await gauchePastille(page)).toBeGreaterThan(x0 + l.width * 0.5);   // en part de la phrase : sa largeur dépend de la police de la machine (147 px en CI, 150 exigés)
     await expect.poll(async () => (await parolesStockees(page))!.sections[0].placements[0].id).toBe(avant.id);
     await expect.poll(async () => {
       const p = (await parolesStockees(page))!.sections[0].placements[0];
@@ -117,7 +117,7 @@ test.describe('Glisser une pastille @paroles', () => {
     const l = await rectLigne(page, 0, 0);
     await glisser(page, 0, l.x + l.width * 0.75);
     const x1 = await gauchePastille(page);
-    expect(x1).toBeGreaterThan(x0 + 150);
+    expect(x1).toBeGreaterThan(x0 + l.width * 0.5);
     await appuyer(page, annuler(page));
     await expect.poll(() => gauchePastille(page)).toBeCloseTo(x0, 0);
     await expect(pastilles(page)).toHaveCount(1);

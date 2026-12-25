@@ -3,7 +3,7 @@
 import { test, expect } from '../support/fixtures';
 import type { Page, Locator } from '@playwright/test';
 import {
-  morceauParoles, DEUX_PARTIES, UNE_PARTIE, estMobile, ouvrirParoles, retourGrille, cadre, ecrire, armer, boutonOptions, boutonTexte, boutonCopier, boutonPdf, boutonReinit, boutonArreter,
+  morceauParoles, DEUX_PARTIES, UNE_PARTIE, ouvrirParoles, retourGrille, cadre, ecrire, armer, boutonOptions, boutonTexte, boutonCopier, boutonPdf, boutonReinit, boutonArreter,
   modeSyllabe, repMoins, repPlus, panneauOptions, appuyer, parolesStockees,
 } from './aide-paroles';
 
@@ -23,7 +23,7 @@ test.describe('Paroles : boutons et heure d\'enregistrement @paroles', () => {
   test('« Options », les exports, « Réinitialiser » et « − + » ont la jauge de l\'appli (32 px, 44 au doigt) et ses angles @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli(morceauParoles(DEUX_PARTIES));
     await ouvrirParoles(page);
-    const cote = estMobile(page) ? 44 : 32;
+    const cote = await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32;   // au doigt, tablette comprise
     for (const b of [boutonOptions(page), boutonTexte(page), boutonCopier(page), boutonPdf(page), boutonReinit(page), repMoins(page), repPlus(page)]) {
       const r = await boite(b);
       expect(Math.round(r.height)).toBe(cote);
@@ -62,6 +62,8 @@ test.describe('Paroles : boutons et heure d\'enregistrement @paroles', () => {
     await vieillir(page);
     await ouvrirParoles(page);
     await expect(cadre(page).locator('#save-status')).toBeHidden();
+    // On écrit « dix minutes plus tard » : l'heure attendue n'est ni celle du morceau, ni celle de l'ouverture de la page.
+    await cadre(page).locator('body').evaluate(() => { const vrai = Date.now.bind(Date); Date.now = () => vrai() + 600_000; });
     await ecrire(page, 0, 'Au loin');
     await expect.poll(async () => (await parolesStockees(page))?.sections[0].lyricsHtml ?? '').toContain('Au loin');
     const ecrit = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('harmohub_lyrics_v1_id-'))!; return JSON.parse(localStorage.getItem(k)!).savedAt as number; });

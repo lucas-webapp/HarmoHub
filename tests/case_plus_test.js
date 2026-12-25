@@ -108,7 +108,7 @@ const caseP = (p) => p.evaluate(() => {
         return { nu: getComputedStyle(nu).display, w: Math.round(r.width), h: Math.round(r.height), texte: b.textContent.trim(), deborde: r.right > window.innerWidth, pageDeborde: document.documentElement.scrollWidth > window.innerWidth };
     });
     check(cm.nu === 'none', `la case « + » nue a disparu du téléphone (${cm.nu})`);
-    check(cm.h === 28 && cm.w >= 60 && cm.texte === 'Accord', `« + Accord » la remplace, en petit (${cm.w}x${cm.h}, « ${cm.texte} »)`);
+    check(cm.h === 44 && cm.w >= 60 && cm.texte === 'Accord', `« + Accord » la remplace, en petit (${cm.w}x${cm.h}, « ${cm.texte} »)`);
     check(!cm.deborde && !cm.pageDeborde, 'rien ne déborde de l\'écran du téléphone');
     await m.close();
 

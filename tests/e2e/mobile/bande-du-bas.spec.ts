@@ -253,4 +253,41 @@ test.describe('Bande du bas et bloc « Voir » au téléphone @mobile', () => {
     const g = await boite(guitare(page)), f = await boite(bandeFichier(page));
     expect(g.x + g.width).toBeLessThanOrEqual(f.x);
   });
+
+  test('tablette debout : les diagrammes restent au-dessus du panneau d\'accord, sans cacher l\'accord réglé ; panneau agrandi compris', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: DEUX_PARTIES });
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await bandeClavier(page).tap();
+    await bandeGuitare(page).tap();
+    await ouvrirFenetre(page, 0, 1);
+    for (const agrandi of [false, true]) {
+      if (agrandi) await fenetre(page).getByRole('button', { name: 'Réglages du son' }).tap();
+      await expect(piano(page)).toBeVisible();
+      await expect(page.locator('#guitar-lock-btn')).toBeVisible();
+      await expect.poll(async () => {
+        const c = await boite(caseN(page, 0, 1)), b = await boite(page.locator('#viz-bande')), f = await boite(fenetre(page));
+        return c.y + c.height <= b.y + 1 && b.y + b.height <= f.y + 1;
+      }).toBe(true);
+    }
+  });
+
+  test('un substitut à la guitare : son nom et son « × » tiennent dans la bande, rien ne se recouvre, et le « × » le retire', async ({ ouvrirAppli }) => {
+    const r = DEUX_PARTIES as Record<string, string>, prog = JSON.parse(r.myProgression);
+    prog.sections[0].chords[1].guitarOverride = { root: 'C', quality: 'maj7', bass: 'E' };
+    const page = await ouvrirAppli({ reglages: { ...r, myProgression: JSON.stringify(prog) } });
+    await bandeClavier(page).tap();
+    await bandeGuitare(page).tap();
+    await caseN(page, 0, 1).tap();
+    const nom = page.locator('#guitar-override-row .chord-title'), croix = page.locator('#guitar-override-clear');
+    await expect(nom).toHaveText('Cmaj7/E');
+    for (const largeur of [320, page.viewportSize()!.width]) {
+      await page.setViewportSize({ width: largeur, height: page.viewportSize()!.height });
+      const [n, c, p] = [await boite(nom), await boite(croix), await boite(page.locator('#guitar-prev'))];
+      expect(c.x).toBeGreaterThanOrEqual(n.x + n.width);
+      expect(c.x + c.width).toBeLessThanOrEqual(p.x);
+    }
+    await croix.tap();
+    await expect(nom).toBeHidden();
+    await expect(guitare(page)).toBeVisible();
+  });
 });

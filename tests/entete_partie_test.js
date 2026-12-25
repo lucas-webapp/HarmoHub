@@ -38,12 +38,11 @@ const graine = (opts) => {
     const nav = await chromium.launch();
     const erreurs = [];
     let dialogues = [];
-    let reponseDialogue = true;
     const ouvrir = async (viewport, opts = {}) => {
         const p = await nav.newPage({ viewport });
         p.on('pageerror', e => erreurs.push(e.message));
         p.on('console', m => { if (m.type() === 'error' && !estBruitReseau(m.text()) && !/AudioContext/.test(m.text())) erreurs.push('console: ' + m.text()); });
-        p.on('dialog', d => { dialogues.push(d.message()); if (reponseDialogue) d.accept(); else d.dismiss(); });
+        p.on('dialog', d => { dialogues.push(d.message()); d.accept(); });
         await p.goto(`${BASE}/index.html`);
         await p.evaluate(graine, opts);
         await p.reload();
@@ -174,18 +173,16 @@ const graine = (opts) => {
     await article(p, 'dupliquer').click(); await p.waitForTimeout(200);
     check(JSON.stringify(await titres(p)) === '["Couplet","Refrain","Bridge","Bridge (copie)","Fin"]', `« Dupliquer » : la copie juste après (${JSON.stringify(await titres(p))})`);
 
-    // Supprimer : une confirmation ; refusée, rien ne part ; acceptée, la partie part — et une version est gardée AVANT.
-    reponseDialogue = false; dialogues = [];
-    await ouvrirMenu(p, 3);
-    await article(p, 'supprimer').click(); await p.waitForTimeout(200);
-    check(dialogues.length === 1 && (await titres(p)).length === 5, `« Supprimer », confirmation refusée : rien ne part (${dialogues.length} question, ${(await titres(p)).length} parties)`);
+    // Supprimer (lot D, 25/12) : plus de question du navigateur ; la partie part, le message propose « Annuler » qui la rend, et une version est gardée AVANT.
+    dialogues = [];
     const avant = await p.evaluate(() => HistoriqueVersions.lister('s1').then(l => l.filter(v => v.motif === 'avant-suppression-partie').length));
-    reponseDialogue = true; dialogues = [];
     await ouvrirMenu(p, 3);
     await article(p, 'supprimer').click(); await p.waitForTimeout(400);
-    check(JSON.stringify(await titres(p)) === '["Couplet","Refrain","Bridge","Fin"]', `confirmation acceptée : la copie est supprimée (${JSON.stringify(await titres(p))})`);
+    check(dialogues.length === 0 && JSON.stringify(await titres(p)) === '["Couplet","Refrain","Bridge","Fin"]', `« Supprimer » : la copie part, sans fenêtre du navigateur (${dialogues.length} question, ${JSON.stringify(await titres(p))})`);
     const versions = await p.evaluate(() => HistoriqueVersions.lister('s1').then(l => l.filter(v => v.motif === 'avant-suppression-partie').map(v => ({ libelle: v.libelle, parties: v.charge.sections.map(s => s.title) }))));
     check(versions.length === avant + 1 && versions[0] && versions[0].parties.includes('Bridge (copie)'), `une version « avant suppression » a été gardée, AVEC la partie supprimée (${JSON.stringify(versions[0])})`);
+    await p.click('.toast.show .toast-action'); await p.waitForTimeout(300);
+    check(JSON.stringify(await titres(p)) === '["Couplet","Refrain","Bridge","Bridge (copie)","Fin"]', `« Annuler », dans le message, rend la partie à sa place (${JSON.stringify(await titres(p))})`);
     await p.close();
 
     // Une seule partie : elle ne se supprime pas, et le menu le dit au lieu de cacher l'article.

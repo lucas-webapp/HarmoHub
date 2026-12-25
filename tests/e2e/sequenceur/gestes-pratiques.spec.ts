@@ -227,7 +227,7 @@ test.describe('Séquenceur — gestes pratiques @sequenceur @ordinateur', () => 
     });
     const v = await vues();
     expect(v.jouees).toBeGreaterThan(6);
-    if (doigt) { expect(v.ligne).toBe(26); return; }                    // tablette : des lignes resserrées seraient trop fines pour le doigt
+    if (doigt) { expect(v.ligne).toBe(29); return; }                    // tablette : des lignes resserrées seraient trop fines pour le doigt (26 px, et la case en déborde de 3 depuis le lot B)
     expect(v.visibles).toBe(v.jouees);                                 // C3, E3 et F3 étaient sous la douzième ligne
     expect(v.ligne).toBeGreaterThanOrEqual(18);                        // les noms des notes restent lisibles
     await expect(grille(page).locator('.sq-nom').first()).toBeVisible();

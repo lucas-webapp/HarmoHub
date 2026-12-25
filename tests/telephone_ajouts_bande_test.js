@@ -67,7 +67,7 @@ const defiler = async (p, haut) => { await p.evaluate((h) => window.scrollTo(0, 
         const men = await boite(p, '.prog-section-head .prog-section-menu');
         const grille = await boite(p, '#progression-sections .chord-grid');
         exiger(!!aj && aj.vis && !!men && men.vis, '« + Accord » et ⋯ sont à l\'écran');
-        check(Math.abs(aj.h - 28) <= 1 && aj.police === 12 && aj.style === 'solid' && /58, 64, 72/.test(aj.bord) && /139, 148, 159/.test(aj.couleur), `28 px de haut, 12 px, contour et texte gris (${Math.round(aj.h)} px, ${aj.police} px, ${aj.bord}, ${aj.couleur})`);
+        check(Math.abs(aj.h - 44) <= 1 && aj.police >= 12 && aj.police <= 13 && aj.style === 'solid' && /58, 64, 72/.test(aj.bord) && /139, 148, 159/.test(aj.couleur), `44 px de haut (lot G, 25/12 ; 28 avant), 12 à 13 px, contour et texte gris (${Math.round(aj.h)} px, ${aj.police} px, ${aj.bord}, ${aj.couleur})`);
         check(men.rt <= aj.x + 1 && Math.abs(aj.rt - grille.rt) <= 2, `tout à droite de l'en-tête, après le ⋯ (⋯ finit à ${Math.round(men.rt)}, « + Accord » de ${Math.round(aj.x)} à ${Math.round(aj.rt)}, grille jusqu'à ${Math.round(grille.rt)})`);
         const texte = await p.evaluate(() => document.querySelector('.prog-section-ajout').textContent.trim());
         check(texte === 'Accord', `libellé « + Accord » (le plus est le logo : « ${texte} »)`);
@@ -87,7 +87,7 @@ const defiler = async (p, haut) => { await p.evaluate((h) => window.scrollTo(0, 
         const bas = await boite(p, '#add-section');
         const mot = await p.evaluate(() => ({ apres: getComputedStyle(document.getElementById('add-section'), '::after').content, nom: document.getElementById('add-section').getAttribute('aria-label') }));
         check(bas.vis && bas.y >= 0 && bas.b <= 844, `en défilant jusqu'en bas, « + Partie » est à l'écran (de ${Math.round(bas.y)} à ${Math.round(bas.b)})`);
-        check(Math.abs(bas.h - 28) <= 1 && bas.style === 'dashed' && /58, 64, 72/.test(bas.bord) && /0, 0, 0, 0|transparent/.test(bas.fond) && /139, 148, 159/.test(bas.couleur), `petit, gris, en pointillés, sans fond (${Math.round(bas.h)} px, ${bas.style}, ${bas.bord})`);
+        check(Math.abs(bas.h - 44) <= 1 && bas.style === 'dashed' && /58, 64, 72/.test(bas.bord) && /0, 0, 0, 0|transparent/.test(bas.fond) && /139, 148, 159/.test(bas.couleur), `44 px, gris, en pointillés, sans fond (${Math.round(bas.h)} px, ${bas.style}, ${bas.bord})`);
         check(bas.w < 120 && mot.apres === '"Partie"' && /Ajouter une partie/.test(mot.nom), `libellé court « + Partie » (${Math.round(bas.w)} px de large, ${mot.apres}), le nom complet dans l'aria-label (« ${mot.nom} »)`);
         const avant = await p.evaluate(() => loadProgressionSections().length);
         await toucher(p, '#add-section', 500);
@@ -110,15 +110,16 @@ const defiler = async (p, haut) => { await p.evaluate((h) => window.scrollTo(0, 
         const guitare = await boite(p, '#toggle-viz-guitar');
         const fichier = await boite(p, '.viz-export-actions');
         exiger(!!bande && bande.vis && !!fichier && fichier.vis && !!barre, 'la bande est à l\'écran : bascule et Fichier');
-        check(bande.pos === 'fixed' && fichier.pos === 'fixed' && Math.abs(bande.x - 12) <= 1 && Math.abs(fichier.rt - 378) <= 1, `fixes, Clavier / Guitare à 12 px de la marge gauche, Fichier à 12 px de la marge droite (${Math.round(bande.x)} / ${Math.round(fichier.rt)})`);
-        check(Math.abs((barre.y - bande.b) - 8) <= 1.5 && Math.abs((barre.y - fichier.b) - 8) <= 1.5, `juste au-dessus de la barre de lecture, 8 px d'écart (${Math.round(barre.y - bande.b)} / ${Math.round(barre.y - fichier.b)})`);
-        check(piano.rt <= guitare.x + 1 && bande.rt < fichier.x && await p.evaluate(() => document.getElementById('toggle-viz-piano').closest('#viz-bande') !== null), `à gauche le clavier puis la guitare, à droite Fichier : rien ne se recouvre`);
+        check(bande.pos === 'fixed' && fichier.pos === 'fixed' && bande.x === 0 && bande.rt === 390 && Math.abs(piano.x - 10) <= 1 && Math.abs(fichier.rt - 380) <= 1, `une bande fixe d'un bord à l'autre (lot G, 25/12), Clavier et Fichiers à 10 px des bords (${Math.round(bande.x)} / ${Math.round(fichier.rt)})`);
+        check(Math.abs(barre.y - bande.b) <= 1 && Math.abs((barre.y - fichier.b) - 6) <= 1.5, `posée sur la barre de lecture, ses boutons à 6 px (${Math.round(barre.y - bande.b)} / ${Math.round(barre.y - fichier.b)})`);
+        check(piano.rt <= guitare.x + 1 && guitare.rt < fichier.x && await p.evaluate(() => document.getElementById('toggle-viz-piano').closest('#viz-bande') !== null), `à gauche le clavier puis la guitare, à droite Fichier : rien ne se recouvre`);
         const avantDefile = await boite(p, '#viz-bande');
         await defiler(p, false);
         const apresDefile = await boite(p, '#viz-bande');
         check(Math.abs(avantDefile.y - apresDefile.y) <= 1, `la bande ne bouge pas quand la page défile (${Math.round(avantDefile.y)} → ${Math.round(apresDefile.y)})`);
-        const carte = await p.evaluate(() => { const c = document.querySelector('.viz-card'); const cs = getComputedStyle(c); const g = document.querySelector('#progression-sections').getBoundingClientRect(); return { pos: cs.position, sousGrille: c.getBoundingClientRect().top + scrollY >= g.bottom + scrollY - 2, affiche: cs.display !== 'none' }; });
-        check(carte.pos !== 'fixed' && carte.sousGrille && carte.affiche, `les diagrammes restent empilés sous la grille, comme avant (${carte.pos})`);
+        await toucher(p, '#toggle-viz-piano', 400);
+        const carte = await p.evaluate(() => { const c = document.querySelector('.viz-card'); const cs = getComputedStyle(c); const g = document.querySelector('#progression-sections').getBoundingClientRect(); return { pos: cs.position, dansLaBande: !!c.closest('#viz-bande'), aLEcran: c.getBoundingClientRect().height > 30 && c.getBoundingClientRect().bottom <= document.getElementById('toggle-viz-piano').getBoundingClientRect().top + 1 }; });
+        check(carte.dansLaBande && carte.aLEcran, `le piano s'ouvre dans la bande, à l'écran, au-dessus des boutons (lot G) ; avant, sous la grille (${carte.pos})`);
         await defiler(p, true);
         await toucher(p, '#toggle-viz-guitar', 500);
         const guit = await p.evaluate(() => ({ presse: document.getElementById('toggle-viz-guitar').getAttribute('aria-pressed'), vu: (document.getElementById('guitar-viz') || {}).getBoundingClientRect ? document.getElementById('guitar-viz').getBoundingClientRect().height > 20 : false }));
@@ -146,7 +147,7 @@ const defiler = async (p, haut) => { await p.evaluate((h) => window.scrollTo(0, 
         // ===== D. 320 PX, ET L'ORDINATEUR ============================================================================================
         console.log('\n=== D. 320 px et ordinateur ===');
         ({ p, ctx } = await ouvrir(nav, tel(320, 640), erreurs, '320 : '));
-        const etroit = await p.evaluate(() => { const g = (s) => document.querySelector(s).getBoundingClientRect(); const b = g('#viz-bande'), f = g('.viz-export-actions'), a = g('.prog-section-ajout'), m = g('.prog-section-menu'), n = g('.psh-nom'); return { separes: b.right <= f.left - 4, dedans: f.right <= 320 && b.left >= 0, tete: n.right <= m.left + 1 && m.right <= a.left + 1 && a.right <= 320, page: document.documentElement.scrollWidth }; });
+        const etroit = await p.evaluate(() => { const g = (s) => document.querySelector(s).getBoundingClientRect(); const b = g('#toggle-viz-guitar'), f = g('.viz-export-actions'), a = g('.prog-section-ajout'), m = g('.prog-section-menu'), n = g('.psh-nom'); return { separes: b.right <= f.left - 4, dedans: f.right <= 320 && b.left >= 0, tete: n.right <= m.left + 1 && m.right <= a.left + 1 && a.right <= 320, page: document.documentElement.scrollWidth }; });
         check(etroit.separes && etroit.dedans && etroit.tete && etroit.page <= 320, `à 320 px : bascule et Fichier séparés, en-tête de partie sans chevauchement, page sans défilement de côté (${JSON.stringify(etroit)})`);
         await ctx.close();
         ({ p, ctx } = await ouvrir(nav, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, erreurs, 'ordinateur : '));

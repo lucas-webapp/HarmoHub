@@ -91,7 +91,7 @@ const graine = () => {
     c = await nu(p, 1, 3);
     await p.mouse.dblclick(c.x, c.y); await p.waitForTimeout(700);
     exiger((await etat(p)).bulle, 'rouverte au double-clic');
-    await p.mouse.click(1300, 300); await p.waitForTimeout(1000);
+    await p.mouse.click(200, 300); await p.waitForTimeout(1000);   // à gauche de la grille : à droite, c'est la fenêtre elle-même (lot F, 25/12)
     e = await etat(p);
     check(!e.bulle && e.sel === 3, 'un clic à côté la referme, la sélection reste');
     await p.mouse.click(1300, 300); await p.waitForTimeout(500);

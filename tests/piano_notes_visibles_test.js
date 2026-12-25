@@ -71,14 +71,18 @@ plan(9);
         localStorage.setItem('myProgression', JSON.stringify({ sections: [{ title: 'Couplet', chords: [
             mk('C', 'maj', 4), mk('A', 'm6', 4), mk('G', '7', 4)] }] }));
         localStorage.setItem('harmohubShowGuitar', '1');
+        localStorage.setItem('harmohubShowPiano', '1');   // fermé par défaut au téléphone (lot G, 25/12)
     });
     await mpage.reload({ waitUntil: 'load' });
     await mpage.waitForTimeout(400);
     await mpage.evaluate(() => window.app.editChord(0, 1));
     await mpage.waitForTimeout(300);
+    // Le panneau d'accord cache la bande des diagrammes sur un téléphone : on le ferme, l'accord reste choisi.
+    await mpage.evaluate(() => { window.__midis = window.app.readChord().getMidiNotes(); });
+    await mpage.keyboard.press('Escape'); await mpage.waitForTimeout(400);
+    await mpage.tap('#progression-sections .grid-cell[data-index="1"]'); await mpage.waitForTimeout(400);
     const am6mobile = await mpage.evaluate(() => {
-        const chord = window.app.readChord();
-        const midis = chord.getMidiNotes();
+        const midis = window.__midis;
         const activeKeys = new Set([...document.querySelectorAll('.key.active')].map(k => +k.dataset.midi));
         const vw = window.innerWidth;
         const offscreen = [...document.querySelectorAll('.key.active')].filter(k => {

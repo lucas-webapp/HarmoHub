@@ -107,15 +107,16 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
     console.log('=== 4. Par défaut : octave + renversement, en notation compacte ===');
     r = await badges();
     console.log(JSON.stringify(r));
-    // Accord 0 : octave 4, renversement 1 (maj7 a 4 notes -> renversement valide), drop2 => « O4-R1-D2 »
+    // Accord 0 : octave 4, renversement 1 (maj7 a 4 notes -> renversement valide), drop2 => « O4-R1-D2 » en entier, « R1-D2 » depuis le lot E
     // Accord 1 : octave 5, ni renversement ni drop => « O5 »
-    check(r.c0 === 'O4-R1-D2' && r.c1 === 'O5', `notation compacte correcte — ${r.c0} / ${r.c1}`);
+    // Lot E (25/12) : l'octave ne s'écrit que si elle diffère du reste du morceau. À égalité (une fois 4, une fois 5), c'est celle du premier accord qui compte comme le reste.
+    check(r.c0 === 'R1-D2' && r.c1 === 'O5', `notation compacte correcte — ${r.c0} / ${r.c1}`);
 
     console.log('=== 5. « Octave seule » : le renversement disparaît, l\'octave reste ===');
     await reglerBadge('octave');
     r = await badges();
     console.log(JSON.stringify(r));
-    check(r.c0 === 'O4' && r.c1 === 'O5', `octave seule sur les deux accords — ${r.c0} / ${r.c1}`);
+    check(r.c0 === null && r.c1 === 'O5', `octave seule, sur l'accord qui s'en écarte — ${r.c0} / ${r.c1}`);
 
     console.log('=== 6. « Masquée » : plus aucun badge ===');
     await reglerBadge('aucune');
@@ -136,8 +137,8 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
         return v;
     });
     console.log(JSON.stringify({ ...r, valeurRelue }));
-    check(r.c0 === 'O4' && valeurRelue === 'octave',
-        `préférence persistée, et le menu se rouvre sur le bon choix — ${r.c0} / « ${valeurRelue} »`);
+    check(r.c0 === null && r.c1 === 'O5' && valeurRelue === 'octave',
+        `préférence persistée, et le menu se rouvre sur le bon choix — ${r.c1} / « ${valeurRelue} »`);
 
     console.log('Errors:', JSON.stringify(errors, null, 2));
     check(errors.length === 0, 'aucune erreur JavaScript');

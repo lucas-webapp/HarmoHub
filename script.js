@@ -10532,7 +10532,9 @@ class HarmoHubApp {
         // Le plafond : la barre-résumé, collée sous la barre du haut tant que le panneau est ouvert (style.css), sinon la barre du haut elle-même.
         const barre = document.querySelector('.top-bar'), resume = document.getElementById('song-card');
         const plafond = Math.max(barre ? barre.getBoundingClientRect().bottom : 0, resume && resume.getBoundingClientRect().height > 0 ? resume.getBoundingClientRect().bottom : 0);
-        const haut = plafond + 8, bas = p.getBoundingClientRect().top - 8;
+        // Sur une tablette, la bande des diagrammes est posée sur le panneau (lot G) : elle compte dans ce qui recouvre la grille.
+        const bande = document.getElementById('viz-bande');
+        const haut = plafond + 8, bas = p.getBoundingClientRect().top - (bande ? bande.offsetHeight : 0) - 8;
         let d = 0;
         if (r.bottom > bas) d = Math.min(r.bottom - bas, r.top - haut);
         else if (r.top < haut) d = r.top - haut;

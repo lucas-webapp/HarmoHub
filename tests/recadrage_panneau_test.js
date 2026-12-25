@@ -146,9 +146,9 @@ const graine = () => {
     check(m1.panneau != null && m1.y === m0.y && m1.haut === m0.haut, `case visible au-dessus du panneau : la page ne bouge pas (défilement ${m0.y} → ${m1.y})`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
     // Une case plus bas, qui finirait sous le panneau : la page défile juste assez pour la poser au-dessus de lui.
-    const basse = 26;
+    const basse = 22;
     m0 = await mesure(basse);
-    exiger(m0.haut > ref.panneau && m0.bas < 844 - 70, `une case visible, plus bas que le haut du panneau (${m0.haut}px)`);
+    exiger(m0.haut > ref.panneau && m0.bas < 844 - 126, `une case visible (au-dessus de la bande du téléphone, 57 px sur la barre de lecture : lot G), plus bas que le haut du panneau (${m0.haut}px)`);
     await ouvrirPanneau(basse);
     m1 = await mesure(basse);
     exiger(m1.panneau != null, 'le panneau s\'ouvre sur elle');

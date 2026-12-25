@@ -7050,3 +7050,43 @@ bouton Séquenceur neutre fermé (`grille_l5b`, `telephone_rangee_haut`), curseu
 
 **Résultats** : `avant-envoi` 455 verts. Sur Firefox, WebKit, iPhone et tablette : 623 verts, 9 rouges pendant que d'autres passages tournaient sur la même machine ; les huit tests concernés rejoués seuls sont verts (37 / 37).
 Sabotages tous vus. Balayage ciblé, 36 bancs : 28 verts, 7 rouges, 1 sans verdict ; trois rouges venaient du lot (réécrits, verts), les autres sont connus.
+
+## Session du 25/12 (suite) — lots D à H
+
+Codés l'un après l'autre sur une copie, puis assemblés en cinq commits et validés ENSEMBLE (un seul balayage complet et un seul envoi pour les cinq, au lieu de cinq fois 40 min).
+
+### Lot D : supprimer une partie, boutons des fenêtres (propositions 10 et 11)
+- Plus de fenêtre du navigateur : la partie part, le message dit combien de passages de la Structure sont barrés et propose « Annuler », qui rend la partie ET ses passages (SN-08). La proposition disparaît dès qu'une autre
+  action est faite (`retirerAnnulerPropose`) : elle n'annule jamais autre chose que cette suppression.
+- Toutes les fenêtres : boutons sur une rangée calée à droite, Annuler d'abord, l'action principale en dernier (modèle : l'export PDF). Phrases longues passées en infobulle.
+- **Défaut trouvé** : le bouton d'un message éteint restait cliquable, invisible, au bas de l'écran.
+
+### Lot E : grille vide, octave (propositions 4 et 12)
+- Morceau vide : champ large avec « ex. Am / F / C / G », quatre suites à cliquer qui suivent la tonalité, aussi au téléphone (décidé). Le « + » s'élargit pendant la saisie sans déplacer un accord (marges négatives).
+- L'octave ne s'écrit que si elle diffère de la plus fréquente du morceau ; à égalité, celle du premier accord. Le renversement et le drop s'écrivent comme avant.
+
+### Lot F : fenêtre d'accord (proposition 3)
+- À droite de la grille dès qu'il reste 380 px (1280 px d'écran avec quatre mesures par ligne), toujours au même endroit d'un accord à l'autre ; sinon sous la case, comme avant. Remplace la décision du 12/11.
+- **Défaut trouvé** : « Ouvrir le séquenceur » (onglet Rythme) ne faisait que 17 px de haut.
+
+### Lot G : bande du téléphone (proposition 5)
+- Un fond d'un bord à l'autre au-dessus de la lecture, la page réserve sa hauteur réelle (`--haut-bande`). Le nom de l'accord et les diagrammes s'y ouvrent, à l'écran. 44 px partout, « + Accord » et « + Partie » compris.
+- (décidé) Le piano est FERMÉ au premier usage au téléphone (il prendrait une rangée d'accords sans qu'on l'ait demandé) ; l'appareil retient ensuite le choix. Ordinateur inchangé.
+- (décidé) Téléphone couché : tout sur une ligne. Tablette debout : les diagrammes restent au-dessus du panneau d'accord. Sur un téléphone, le panneau prend leur place ; ils reviennent quand on le ferme.
+- Pendant la lecture, l'accord joué s'arrête au-dessus de la bande (`scroll-padding`) ; il pouvait finir sous la barre.
+- **Défaut trouvé par `guitar_override`** : avec un substitut à la guitare, son « × » passait sous le bouton ‹. Corrigé et testé.
+
+### Lot H : Paroles (proposition 6)
+- « Options », exports, « Réinitialiser », « − + » : 32 px à la souris, 44 au doigt, 7 px d'arrondi. Le mot PDF sur l'icône PDF. Téléphone : la barre d'outils tient sur une ligne au lieu de deux.
+- Une seule heure : le voyant du haut donne la dernière écriture, accords ou paroles. Dans la page ne reste que l'échec d'enregistrement.
+
+**Tests nouveaux** : `fichiers/boutons-fenetres`, `grille/grille-vide`, `accord/place-de-la-fenetre`, `paroles/boutons-et-heure`, onze ajouts dans `mobile/bande-du-bas`, quatre dans `grille/supprimer-annuler`. Sabotages sur copie : tous vus, sauf un
+(la tenue du journal dans `annulerGrille`, où le repli donne le même résultat). Un test ne voyait pas le sien (message d'heure des paroles) : durci.
+**CI** : `glisser-annuler` rougissait sur Chromium et Edge depuis le 09/12 à cause d'un seuil fixe de 150 px, pour une phrase dont la largeur dépend de la police de la machine (147 px là-bas) : seuil en part de la phrase. `gestes-pratiques` (tablette) et
+`persistance` attendaient la hauteur d'une case d'avant le lot B.
+**Aide de test** : `poserNote` attend le dessin du manche à l'écran (deux tests intermittents, déjà rouges avant ces lots).
+
+**Bancs réécrits** : `clic_ecouter`, `sequenceur_plein`, `bulle_accord` (fenêtre à droite), `recadrage_panneau`, `telephone_ajouts_bande`, `vues_tiroir`, `case_plus`, `piano_notes_visibles`, `guitar_override` (bande), `items2345`,
+`settings_improvements`, `affichage_grille` (octave), `entete_partie`, `historique_versions` (suppression sans question).
+
+**Résultats** : avant-envoi 469 tests, 468 verts et un rouge intermittent (`pdf-apercu`, course du test, corrigé : 40 passages sur 40) ; tests des lots D à H sur six autres appareils : 1 275 verts, cinq rouges traités (un vrai débordement de 1 px sur Firefox, une attente de 32 px sur tablette alors que 44 est voulu, trois délais dépassés sous charge, verts rejoués seuls) ; balayage complet : 262 verts, 22 rouges et 4 sans verdict, tous déjà connus.

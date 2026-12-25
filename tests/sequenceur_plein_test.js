@@ -64,10 +64,10 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
             allumees: document.querySelectorAll('#sq-grille .sq-case.on').length,
         };
     });
-    // Un VRAI glissé de souris sur la poignée du haut : par pas de 15 px toutes les 15 ms, comme une main. On la saisit à droite : une bulle d'accord ouverte peut couvrir le milieu.
+    // Un VRAI glissé de souris sur la poignée du haut : par pas de 15 px toutes les 15 ms, comme une main. On la saisit à gauche : la fenêtre d'accord ouverte est à droite de la grille (lot F, 25/12).
     const glisserPoignee = async (p, versY) => {
         const b = await p.locator('#sq-poignee').boundingBox();
-        const x = b.x + b.width - 80, y0 = b.y + 5;
+        const x = b.x + 80, y0 = b.y + 5;
         await p.mouse.move(x, y0); await p.mouse.down();
         const sens = versY < y0 ? -1 : 1;
         for (let y = y0; sens < 0 ? y > versY : y < versY; y += sens * 15) { await p.mouse.move(x, y + sens * 15); await p.waitForTimeout(15); }
