@@ -21915,9 +21915,12 @@ class HarmoHubApp {
         // visible, juste une case perdue dans l'historique.
         if (JSON.stringify(snap) === JSON.stringify(this.captureGlobalSnapshot())) return;
         this.undoStack.push(JSON.stringify(snap));
-        if (this.undoStack.length > this.undoLimit) this.undoStack.shift();
+        const deborde = this.undoStack.length > this.undoLimit;
+        if (deborde) this.undoStack.shift();
         this.redoStack = [];
-        this.retirerAnnulerPropose();
+        // Au journal comme toute autre action : sans cela, « supprimer un morceau, puis changer le tempo, puis Annuler » faisait revenir le morceau
+        // au lieu de rendre le tempo (26/12).
+        this.noterAction('grille', deborde);
         this.updateGlobalUndoRedoButtons();
     }
 
