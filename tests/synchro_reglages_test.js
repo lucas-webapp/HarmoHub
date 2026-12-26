@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const { check, exiger, plan, bilan } = require('./_harness')('synchro réglages et sauvegardes');
+const { ouvrirReglages: paramsOuvrir, ongletReglages } = require('./_reglages');
 const estBruitReseau = require('./_harness').estBruitReseau;
 const { creerNuage, installer } = require('./_firebase_faux');
 
@@ -55,7 +56,7 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     };
     const reglagesNuage = (nuage) => { const doc = nuage.docs.get(CHEMIN); return doc ? Object.fromEntries((doc.reglages || []).map(r => [r.k, r])) : null; };
     const local = (d, cle) => d.p.evaluate((c) => localStorage.getItem(c), cle);
-    const ouvrirReglages = async (d) => { await d.p.click('#open-settings'); await pause(d.p, 350); };
+    const ouvrirReglages = async (d, onglet) => { await paramsOuvrir(d.p, onglet); await pause(d.p, 100); };
     const fermerReglages = async (d) => { await d.p.evaluate(() => window.app.closeSettings()); await pause(d.p, 200); };
     const bascule = (d, id) => d.p.getAttribute(id, 'aria-checked');
     const ecritures = (nuage, appareil) => nuage.ecritures.filter(e => e.chemin === CHEMIN && (!appareil || e.appareil === appareil)).length;
@@ -67,10 +68,12 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     const P = await ouvrir(nuage, 'P');
     await connecter(P);
     check(!!nuage.docs.get(CHEMIN), 'précondition : P est connecté, le document de la bibliothèque existe');
-    await ouvrirReglages(P);
+    await ouvrirReglages(P, 'son');
     const avantCompte = await bascule(P, '#toggle-metronome-countin');
     await P.p.click('#toggle-metronome-countin');                 // décompte : activé par défaut -> éteint
+    await ongletReglages(P.p, 'affichage');
     await P.p.click('#toggle-show-roman');                        // degrés
+    await ongletReglages(P.p, 'son');
     await P.p.locator('#general-volume').focus();
     for (let i = 0; i < 6; i++) await P.p.keyboard.press('ArrowLeft');   // volume général : plus bas
     await pause(P.p, 3000);
@@ -108,7 +111,7 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     check(await Q.p.evaluate(() => window.__avantRecharge === undefined), 'la reprise recharge la page UNE fois, pour que les réglages prennent effet');
     check(await local(Q, 'harmohubMetronomeCountIn') === '0' && await local(Q, 'harmohubMetronomeVolume') === '37' && await local(Q, 'harmohubGeneralVolume') === vP.vol,
         'Q retrouve les réglages de P, sans rien refaire');
-    await ouvrirReglages(Q);
+    await ouvrirReglages(Q, 'son');
     check(await bascule(Q, '#toggle-metronome-countin') === 'false' && await bascule(Q, '#toggle-show-roman') === (vP.roman === '1' ? 'true' : 'false'),
         'et les Paramètres de Q les montrent (décompte éteint, degrés comme sur P)');
     await fermerReglages(Q);
@@ -123,7 +126,7 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     // D. EN DIRECT : P change un réglage, Q (page ouverte) le reçoit sans recharger
     // =========================================================================================
     await Q.p.evaluate(() => { window.__marque = 'ouverte'; });
-    await ouvrirReglages(P);
+    await ouvrirReglages(P, 'affichage');
     await P.p.click('#toggle-show-saved-date'); await pause(P.p, 3200);
     await fermerReglages(P);
     const dateP = await local(P, 'harmohubShowSavedDate');
@@ -136,13 +139,13 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     // =========================================================================================
     nuage.coupe.add('Q');
     await Q.p.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await ouvrirReglages(Q);
+    await ouvrirReglages(Q, 'son');
     await Q.p.locator('#metronome-volume').focus();
     for (let i = 0; i < 3; i++) await Q.p.keyboard.press('ArrowRight');   // Q hors ligne : le métronome
     await fermerReglages(Q);
     const volQ = await local(Q, 'harmohubMetronomeVolume');
     await pause(Q.p, 600);
-    await ouvrirReglages(P);
+    await ouvrirReglages(P, 'son');
     await P.p.click('#toggle-metronome-countin');                          // P, pendant ce temps : le décompte
     await fermerReglages(P);
     await pause(P.p, 3200);

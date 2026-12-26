@@ -18,6 +18,7 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 // jamais un problème chez l'utilisateur. Ces échecs réseau sont donc filtrés — sinon ils font
 // échouer « aucune erreur console » et masquent les vraies erreurs au milieu du bruit.
 const { check, exiger, plan, bilan } = require('./_harness')('zoom de la vue agrandie');
+const { ouvrirReglages } = require('./_reglages');
 const R = require('./_retrait_ancien');
 plan(8);
 
@@ -60,7 +61,7 @@ plan(8);
     const hauteur = () => page.evaluate(() => Math.round((document.querySelector('#sq-grille .sq-case[data-r]').getBoundingClientRect().height - 3) * 10) / 10);
     const h0 = await hauteur();
     // RÉÉCRIT À L1a (14/11) : la hauteur d'une barre se règle dans Paramètres › Affichage (« Barres du séquenceur », 22 à 48 px) ; la poignée règle le nombre de lignes visibles.
-    await page.click('#open-settings'); await page.waitForTimeout(500);
+    await ouvrirReglages(page, 'affichage');
     await page.focus('#sq-hauteur');
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(300);

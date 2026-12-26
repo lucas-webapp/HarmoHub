@@ -14,8 +14,8 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Rien de prévu.** Les lots c (« Mes morceaux ») et d (séquenceur) du 26/12 sont livrés. À lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`,
-`vignettes_guitare`, `zoom`, `structure_feuille`.
+**Rien de prévu.** Les lots c (« Mes morceaux »), d (séquenceur) et e (six bancs réécrits pour les Paramètres par onglets) du 26/12 sont livrés. À lui proposer : (f) réécrire les bancs encore rouges de la liste « rouges connus » plus bas,
+en commençant par les gestes de l'ancien séquenceur au doigt.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Mes morceaux, 26/12** : colonnes Nom · Tonalité · Modifié à la place de « Trier » ; fenêtre un peu plus large (900 px) ; Ctrl+A ne prend que les morceaux ; un nom de dossier déjà pris refuse tout le déplacement ; « Supprimer » des dossiers cochés garde leurs morceaux.
@@ -61,12 +61,13 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
 **Bancs historiques, rouges connus** (tout autre rouge est à examiner) :
-- `probe_regle_voisins`, `seq_tiroir_flottant`, `mobile_scroll`, `sequenceur` (« trois sons »), `grille_l5b`, `ajout_clic`, `barre_haut`, `bulle_accord`, `noms_notes_manche`, `paroles`, `probe_touches_piano`, et les six à réécrire cités plus haut ;
+- `probe_regle_voisins`, `seq_tiroir_flottant`, `mobile_scroll`, `sequenceur` (« trois sons »), `grille_l5b`, `ajout_clic`, `barre_haut`, `bulle_accord`, `noms_notes_manche`, `paroles`, `probe_touches_piano` ;
 - vus le 25/12, identiques sur la version d'avant (gestes de l'ancien séquenceur au doigt, à réécrire) : `apercu_barre_tracee`, `seq_dup_drag`, `seq_repere_glisse`, `three_fixes` ;
 - plantages au choix d'un dossier : `export_integral`, `garde_fous_ecrasement`, `mode_simple`, `rangement_fichiers`, `suppression_disque` ;
 - sans verdict : `detune`, `instrument_stress`, `probe_cache_perime`, `smoke` ;
 - intermittents : `historique_versions`, `sequenceur_pendant_lecture`, `verre` ;
-- redevenus verts le 24/12 : `sequenceur_toucher`, `editeur_notes_outils`, `seq_tiroir_barre_outils`.
+- redevenus verts le 24/12 : `sequenceur_toucher`, `editeur_notes_outils`, `seq_tiroir_barre_outils` ; le 26/12 : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+- un banc qui touche aux Paramètres passe par `tests/_reglages.js` (`ouvrirReglages(p, 'affichage')`), jamais par `#open-settings` seul.
 
 **Tests e2e intermittents** : `fichiers/pdf-options` « diagrammes » (38 à 48 s pour une limite de 45, sous charge), `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
 
@@ -92,8 +93,8 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à d du 26/12 (annulation, lecture, « Mes morceaux », séquenceur).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) verte ; celle du lot d se lit au
-  dernier commit. Dernier balayage complet : 25/12, 262 verts, 22 rouges et 4 sans verdict, tous connus.
+- **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
+  Lot e : les six bancs verts, appli inchangée. Dernier balayage complet : 25/12, 262 verts, 22 rouges (dont ces six) et 4 sans verdict, tous connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.

@@ -9,6 +9,7 @@
 // et que le TÉLÉPHONE n'a pas bougé (croche de 30 px au moins, pas de poignée de largeur, pas de barre de lecture, contour de lecture conservé).
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('séquenceur : tailles et poignées');
+const { ouvrirReglages } = require('./_reglages');
 const { estBruitReseau } = require('./_harness');
 const V = require('./_verre_commun');
 
@@ -153,7 +154,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     // ======================================================================================================
     console.log('\n=== D. Paramètres › Affichage › « Barres du séquenceur » ===');
     ({ p, ctx } = await ouvrir({ viewport: { width: 1440, height: 900 } }, OUVERT));
-    await p.click('#open-settings'); await p.waitForTimeout(500);
+    await ouvrirReglages(p, 'affichage');
     const reglage = await p.evaluate(() => { const i = document.getElementById('sq-hauteur'); return i ? { min: i.min, max: i.max, step: i.step, v: i.value, val: document.getElementById('sq-hauteur-val').textContent } : null; });
     exiger(!!reglage, 'le réglage existe dans Paramètres › Affichage');
     check(reglage.min === '22' && reglage.max === '48' && reglage.v === '26' && reglage.val === '26 px', `de 22 à 48 px, 26 par défaut (${JSON.stringify(reglage)})`);

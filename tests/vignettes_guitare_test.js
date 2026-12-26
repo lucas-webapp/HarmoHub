@@ -12,6 +12,7 @@
 // détaché et réduit, le tiroir garde boutons, nom et clavier visibles ; les touches du clavier ne sont plus rondes ; le téléphone n'a pas bougé.
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('doigtés de guitare');
+const { ouvrirReglages } = require('./_reglages');
 const { estBruitReseau } = require('./_harness');
 
 plan(64);
@@ -104,7 +105,7 @@ const graine = () => {
     const disques = await p.evaluate(() => [...document.querySelectorAll('#guitar-viz svg circle')].map(c => c.getAttribute('r')));
     check(disques.includes('8.5') && disques.includes('8'), `pastilles pleines et plus grandes (le texte passe) : 8,5 de rayon sur les cases, 8 sur les cordes à vide (${[...new Set(disques)].join(' ')})`);
     check(await p.evaluate(() => { const x = [...document.querySelectorAll('#guitar-viz svg text')].find(t => t.textContent === 'X'); return !!x && x.getAttribute('font-size') === '12'; }), 'les X des cordes étouffées sont agrandis (12)');
-    await p.click('#open-settings'); await p.waitForTimeout(400);
+    await ouvrirReglages(p, 'affichage');
     exiger(await p.locator('#guitar-label-mode button').count() === 3, 'Paramètres › Affichage a le choix « Pastilles de la guitare » : Rien | Notes | Degrés');
     await p.click('#guitar-label-mode [data-mode="notes"]'); await p.waitForTimeout(300);
     check(await p.getAttribute('#guitar-label-mode [data-mode="notes"]', 'aria-checked') === 'true' && await p.evaluate(() => localStorage.getItem('harmohubNomsNotesGuitare')) === 'notes', 'Notes : le choix se marque et se mémorise');
@@ -138,7 +139,7 @@ const graine = () => {
     await appui(p, '#vues-max-doigtes [data-max="4"]');
     await p.keyboard.press('Escape'); await p.waitForTimeout(250);
     check(await p.evaluate(() => document.getElementById('vues-reglages-pop').hidden), 'Échap referme les réglages');
-    await p.click('#open-settings'); await p.waitForTimeout(400);
+    await ouvrirReglages(p, 'affichage');
     check(await p.getAttribute('#guitar-label-mode [data-mode="degres"]', 'aria-checked') === 'true' && await p.getAttribute('#piano-label-mode [data-mode="degres"]', 'aria-checked') === 'true', 'Paramètres › Affichage montre les mêmes choix que la roue (touches du piano, pastilles de la guitare)');
     await p.click('#guitar-label-mode [data-mode="rien"]'); await p.click('#piano-label-mode [data-mode="rien"]'); await p.waitForTimeout(300);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -149,11 +150,19 @@ const graine = () => {
     check(await p.evaluate(() => { const bg = getComputedStyle(document.querySelector('.key.active.role-root')).backgroundImage; return bg.includes('rgba(44, 190, 138, 0.65)'); }), 'les touches actives sont à 65 % d\'opacité, aux couleurs ni flashy ni pâles');
 
     // ======================================================================================================
-    console.log('\n=== C. Le cadenas : orange libre, vert verrouillé, flèches bloquées ===');
+    console.log('\n=== C. Le cadenas : orange libre, vert « allumé » verrouillé, flèches bloquées ===');
     const couleur = () => p.evaluate(() => getComputedStyle(document.getElementById('guitar-lock-btn')).color);
     check(await couleur() === 'rgb(240, 180, 90)', `libre : cadenas orange (${await couleur()})`);
     await appui(p, '#guitar-lock-btn');
-    check(await couleur() === 'rgb(0, 230, 118)' && await p.getAttribute('#guitar-lock-btn', 'aria-pressed') === 'true', 'verrouillé : cadenas vert');
+    // RÉÉCRIT LE 26/12 : depuis le lot B du 25/12, tout ce qui est allumé porte LE MÊME vert (fond et liseré), et le symbole reste blanc ; le vert vif du cadenas a disparu.
+    const allume = () => p.evaluate(() => {
+        const t = document.createElement('i'); t.style.cssText = 'background:var(--allume-fond);border:1px solid var(--btn-green-border-hover);color:var(--btn-text)'; document.body.appendChild(t);
+        const lire = (e) => { const c = getComputedStyle(e); return [c.backgroundImage, c.borderTopColor, c.color].join(' | '); };
+        const r = { bouton: lire(document.getElementById('guitar-lock-btn')), modele: lire(t), sansFond: getComputedStyle(t).backgroundImage === 'none' }; t.remove(); return r;
+    });
+    await p.mouse.move(700, 5); await p.waitForTimeout(350);   // la souris quitte le bouton, la transition finit : c'est l'état au repos qu'on mesure
+    const vert = await allume();
+    check(vert.bouton === vert.modele && !vert.sansFond && await p.getAttribute('#guitar-lock-btn', 'aria-pressed') === 'true', `verrouillé : le cadenas prend le vert « allumé » commun (${vert.bouton})`);
     const iv = (await etat(p)).index;
     await appui(p, '#guitar-next');
     check((await etat(p)).index === iv && (await p.textContent('#toast')).includes('Doigté verrouillé'), 'verrouillé, « › » ne change rien et dit pourquoi');
@@ -162,7 +171,7 @@ const graine = () => {
     check(!(await etat(p)).ouverte, 'le compteur n\'ouvre pas la popover tant que le doigté est verrouillé');
     await appui(p, '#guitar-lock-btn');
     await appui(p, '#guitar-next');
-    check(await couleur() !== 'rgb(0, 230, 118)' && (await etat(p)).index !== iv, 'libéré : les flèches marchent de nouveau');
+    check(await couleur() === 'rgb(240, 180, 90)' && (await etat(p)).index !== iv, 'libéré : le cadenas redevient orange et les flèches marchent de nouveau');
 
     // ======================================================================================================
     console.log('\n=== D. Alignements du tiroir (1440 px) ===');

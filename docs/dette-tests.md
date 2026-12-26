@@ -7147,4 +7147,17 @@ reste (`.apercu-pied .apercu-etat`). Le test élargit la police exprès ; sabota
   choisir un accord le fait sonner, et la tête de lecture l'y amène aussi.
 - **Coût** (page ralentie par d'autres passages) : redessiner en vue Piano prend 26 ms pour une ligne de 4 mesures, 70 ms pour 12, 180 ms pour 32.
 - **Contrôles** : lot c, avant-envoi 487 verts, 58 bancs ciblés (rouges connus ; `verre` rouge une fois sous charge, 71/71 rejoué seul). Lot d, avant-envoi 493 verts et un délai dépassé (`pdf-options`, 38 à 48 s avec ou sans ce lot), 47 bancs ciblés, tous les
-  rouges connus ; `sequenceur_tailles`, `sequenceur_barre` et `probe_regle_voisins` donnent le même compte sur la version d'avant. Nouveaux tests et modules voisins sur les autres appareils : 201 verts (lot c), 141 verts (lot d).
+  rouges connus ; `sequenceur_tailles` et `probe_regle_voisins` donnent le même compte sur la version d'avant (`sequenceur_barre` non, contrairement à ce qui était écrit ici : voir le lot e). Nouveaux tests et modules voisins sur les autres appareils : 201 verts (lot c), 141 verts (lot d).
+
+## Session du 26/12 (suite) — lot e : six bancs réécrits pour les Paramètres par onglets
+
+L'appli n'a pas bougé (`?v=` inchangé). Les six bancs étaient rouges pour quatre raisons, pas une seule :
+
+- **Onglets** (`sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`) : ils réglaient quelque chose sans ouvrir l'onglet « Affichage », donc sur un élément caché. Nouvelle aide `tests/_reglages.js`
+  (`ouvrirReglages(p, onglet)`, `ongletReglages(p, onglet)`), par de vrais clics ; elle lève une erreur si l'onglet ne s'affiche pas, car `focus()` sur un champ caché ne dit rien et les flèches partaient dans le vide.
+- **La date** (`structure_feuille`) : `\w` ne connaît pas les accents. Le contrôle rougissait en février, août et décembre, et passait les neuf autres mois.
+- **« Toute la partie »** (`sequenceur_barre`) : le lot d a ajouté un troisième interrupteur, voulu, sans mettre ce banc à jour. Rejoué sur `34125ef` : 75 / 1, puis 74 / 2 avec le lot d. Le journal du lot d disait « même compte », c'était faux. Le banc cite
+  maintenant les trois libellés, dans l'ordre.
+- **Le cadenas** (`vignettes_guitare`, caché derrière l'arrêt du banc) : il attendait l'ancien vert vif, retiré au lot B du 25/12. Il compare le bouton au vert « allumé » commun, et « libéré » exige le retour à l'orange (« pas vert vif » était toujours vrai).
+
+**Résultat** : `sequenceur_tailles` 56, `sequenceur_barre` 80, `synchro_reglages` 42, `vignettes_guitare` 64, `zoom` 8, `structure_feuille` 61, aucun rouge. **Sabotages** : douze sur deux copies, deux par banc, tous vus.

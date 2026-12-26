@@ -176,7 +176,8 @@ plan(61);
     check(/Ballade du soir/.test(feuille.texte) && /140 BPM/.test(feuille.texte) && /×2/.test(feuille.texte), `titre du morceau, tempo et répétitions y figurent — ${feuille.texte.replace(/\s+/g, ' ').slice(0, 120)}`);
     // Informations ajoutées : repère de temps (mes. 3 à 140 BPM, 4/4 : 8 temps = 3,4 s -> 0:03) et date en pied.
     check(/à 0:00/.test(feuille.texte) && /à 0:03/.test(feuille.texte), 'repères de temps : la 2e partie arrive à 0:03');
-    check(/HarmoHub · \d+ \w+ 20\d\d/.test(feuille.texte), 'la date d\'impression figure en pied de page');
+    // `\w` ne connaît pas les accents : la ligne rougissait en février, août et décembre, et passait les neuf autres mois.
+    check(/HarmoHub · \d+(er)? [a-zà-ÿ]+ 20\d\d/.test(feuille.texte), 'la date d\'impression figure en pied de page');
 
     // ============ D. L'APERÇU AVANT IMPRESSION, puis le PDF réel ============
     await A.evaluate(() => {

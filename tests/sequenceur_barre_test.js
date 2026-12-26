@@ -9,6 +9,7 @@
 // CE QUE LE BANC TIENT : chaque geste lu dans le MODÈLE (formes enregistrées, rythmes des accords), la barre mesurée de 900 à 1920 px, et que le TÉLÉPHONE n'a pas bougé.
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('séquenceur : la barre d\'outils');
+const { ouvrirReglages } = require('./_reglages');
 const { estBruitReseau } = require('./_harness');
 const V = require('./_verre_commun');
 const R = require('./_retrait_ancien');
@@ -211,9 +212,9 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const pos = await p.evaluate(() => { const r = document.getElementById('sq-reglages').getBoundingClientRect(), f = document.getElementById('sq-fermer').getBoundingClientRect(); return { gauche: r.right <= f.left, h: r.height, svg: document.querySelector('#sq-reglages svg circle') !== null }; });
     check(pos.gauche && pos.h === 32 && pos.svg, 'les curseurs des réglages sont à gauche de la croix, bouton de 32 px');
     await cliquer(p, '#sq-reglages');
-    const comp = await p.evaluate(() => { const d = document.getElementById('sq-reglages-pop'); return d.hidden ? null : { titre: !!d.querySelector('h3.settings-group-title'), curseurs: d.querySelectorAll('.settings-slider-row').length, interrupteurs: d.querySelectorAll('.settings-toggle-row .switch').length, seg: [...d.querySelectorAll('[data-sq-contenu]')].map(b => b.textContent).join('|') }; });
+    const comp = await p.evaluate(() => { const d = document.getElementById('sq-reglages-pop'); return d.hidden ? null : { titre: !!d.querySelector('h3.settings-group-title'), curseurs: d.querySelectorAll('.settings-slider-row').length, interrupteurs: [...d.querySelectorAll('.settings-toggle-row')].map(l => l.querySelector('label').textContent.trim()).join('|'), seg: [...d.querySelectorAll('[data-sq-contenu]')].map(b => b.textContent).join('|') }; });
     exiger(!!comp, 'les curseurs ouvrent une popover');
-    check(comp.titre && comp.curseurs === 2 && comp.interrupteurs === 2 && comp.seg === 'Rien|Notes|Degrés', `aux composants de Paramètres : deux curseurs, deux interrupteurs, « Barres : Rien | Notes | Degrés » (${JSON.stringify(comp)})`);
+    check(comp.titre && comp.curseurs === 2 && comp.interrupteurs === 'Toute la partie|Auto|Règle' && comp.seg === 'Rien|Notes|Degrés', `aux composants de Paramètres : deux curseurs, trois interrupteurs (« Toute la partie », ajouté le 26/12, « Auto », « Règle »), « Barres : Rien | Notes | Degrés » (${JSON.stringify(comp)})`);
     await p.focus('#sq-r-hauteur');
     for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight');
     await p.waitForTimeout(200);
@@ -254,7 +255,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     // ======================================================================================================
     console.log('\n=== G. Paramètres › Affichage › Noms des rythmes ===');
     ({ p, ctx } = await ouvrir({ viewport: { width: 1440, height: 900 } }));
-    await p.click('#open-settings'); await p.waitForTimeout(400);
+    await ouvrirReglages(p, 'affichage');
     exiger(await p.evaluate(() => document.getElementById('toggle-noms-rythmes').getAttribute('aria-checked')) === 'true', 'l\'interrupteur existe, allumé à 1440 px (réglage par défaut : oui au-dessus de 1340 px)');
     await p.click('#toggle-noms-rythmes'); await p.waitForTimeout(250);
     await p.click('#settings-close'); await p.waitForTimeout(250);
