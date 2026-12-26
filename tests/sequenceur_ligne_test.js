@@ -51,7 +51,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
         const sq = window.app.sequenceur, g = document.getElementById('sq-grille');
         return {
             montres: [...new Set([...g.querySelectorAll('.sq-nom')].map(e => +e.dataset.c))], partie: sq._s, accord: sq._i, sel: window.app.selectedIndex, actif: window.app.activeSection,
-            txt: document.getElementById('sq-ligne-txt').textContent.trim(), nomVisible: getComputedStyle(document.querySelector('.sq-ligne-nom')).display !== 'none',
+            txt: document.getElementById('sq-partie').textContent.trim(),   // le bandeau, seul endroit qui dit la partie et la ligne depuis le 26/12
             prec: document.getElementById('sq-ligne-prec').disabled, suiv: document.getElementById('sq-ligne-suiv').disabled, val: document.getElementById('vue-mesures-val').textContent,
             traits: [...document.querySelectorAll('.sq-vu-trait')].map(t => t.parentElement.dataset.section),
         };
@@ -83,7 +83,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     let { p, ctx } = await ouvrir({ viewport: { width: 1440, height: 900 } });
     let e = await etat(p);
     check(JSON.stringify(e.montres) === '[0,1,2,3]' && e.sel === null, `sans accord choisi, il montre la première ligne : accords ${e.montres} (pas toute la partie)`);
-    check(e.txt === 'Couplet1/2' || e.txt === '1/2', `la barre d'outils dit la ligne : « ${e.txt} » (ligne 1 sur 2)`);
+    check(e.txt === 'Coupletligne 1 sur 2', `le bandeau dit la partie et la ligne : « ${e.txt} » (ligne 1 sur 2)`);
     check(e.prec && !e.suiv, 'la flèche ▲ est grisée sur la première ligne de la grille, ▼ ne l\'est pas');
     let t = await trait(p, 0, [0, 1, 2, 3]);
     check(t.n === 1 && JSON.stringify(e.traits) === '["0"]', 'un seul trait lumineux, dans la grille de la partie montrée');
@@ -113,7 +113,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const annulations = await p.evaluate(() => window.app.undoStack.length), morceau = await p.evaluate(() => JSON.stringify(loadProgressionSections()));
     await p.click('#sq-ligne-suiv'); await p.waitForTimeout(400);
     e = await etat(p);
-    check(e.sel === 5 && JSON.stringify(e.montres) === '[4,5,6,7]' && e.txt.endsWith('2/2'), `▼ avec un accord choisi : la sélection SUIT, même rang sur la ligne d'après (accord ${e.sel}, ${e.txt})`);
+    check(e.sel === 5 && JSON.stringify(e.montres) === '[4,5,6,7]' && e.txt.endsWith('ligne 2 sur 2'), `▼ avec un accord choisi : la sélection SUIT, même rang sur la ligne d'après (accord ${e.sel}, ${e.txt})`);
     await p.click('#sq-ligne-suiv'); await p.waitForTimeout(400);
     e = await etat(p);
     check(e.sel === 1 && e.actif === 1 && JSON.stringify(e.montres) === '[0,1,2]', `▼ au bout de la partie : on passe au Refrain, première ligne (partie ${e.actif}, accord ${e.sel}, accords ${e.montres})`);

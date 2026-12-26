@@ -7132,3 +7132,19 @@ reste (`.apercu-pied .apercu-etat`). Le test élargit la police exprès ; sabota
   replier / déplier » montent dans la barre d'outils (une rangée de moins). Le téléphone garde le groupe ; il gagne la case des dossiers, sans poignée.
 - **Replis** : renommer un dossier replié le rouvrait. Son état suit maintenant son chemin (`ecrireCheminsDossiers`), et revient avec « Annuler » (`remettreFichiers`).
 - **Tests** : `fichiers/dossiers-glisser.spec.ts` (14 cas), un cas dans `synchro/sous-dossiers`, `tri` et deux cas de `sous-dossiers` réécrits pour les en-têtes. Douze sabotages sur trois copies, tous vus.
+
+## Session du 26/12 (suite) — lot d : le séquenceur (nom de la partie, toute la partie, décompte)
+
+- **Nom de la partie (d1)** : le bandeau `#sq-partie` s'affiche à toutes les largeurs dès 900 px ; le nom et « 1/2 » quittent la barre d'outils (`#sq-ligne-txt` supprimé), les flèches ▲ ▼ restent.
+- **« Toute la partie » (d2)** : un interrupteur en tête des réglages du séquenceur, éteint au départ, retenu par appareil (`harmohubSequenceurPartieEntiere`), ordinateur seulement. `ligneMontree` rend alors tous les accords. Les croches se
+  resserrent jusqu'à 14 px pour en montrer le plus possible (12 mesures tiennent à 1440 px), puis la vue défile de côté : `montrerAccord` amène l'accord choisi et suit la lecture, comme on tourne une page. Rien ne bouge quand la main est sur les notes
+  (`mainOccupee`, la règle qui existait déjà). ▲ ▼ vont au début de la partie voisine. Rien ne change à ce qu'on règle : toujours l'accord choisi.
+- **Noms coupés** : à 14 px par croche, le nom d'une note était rogné à sa première croche (« E⁝ » pour E3), ce qui touchait déjà la vue de 8 mesures. Sur une note tenue il déborde maintenant sur les suivantes, sans prendre leur clic.
+- **Décompte (d3)** : le chiffre prend la place de l'icône sur le bouton de lecture (décidé : toujours à l'écran, au téléphone aussi, et rien ne se décale) et s'allume dans la règle du séquenceur, dans la mesure de l'accord de départ. Le compteur
+  reste sur la mesure de départ (EB-17). Premier accord, Stop, Pause ou saut l'effacent : un seul endroit, `highlightPlaying`. À gauche du clavier, le mot « Décompte » passe de 26-32 à 16 px : il débordait.
+- **Tests** : `lecture/decompte.spec.ts` (6 cas), `sequenceur/toute-la-partie.spec.ts` (5 cas) ; réécrits : `retours-23-12` n° 6, banc `sequenceur_ligne`.
+- **Sabotages** : onze, dix vus. Le test des noms ne voyait pas le sien (« ne prend pas le clic ») : le nom débordait SOUS la croche suivante, donc invisible. Vrai défaut corrigé (`z-index`), test durci. Non vu : l'accord choisi amené dans la vue, car
+  choisir un accord le fait sonner, et la tête de lecture l'y amène aussi.
+- **Coût** (page ralentie par d'autres passages) : redessiner en vue Piano prend 26 ms pour une ligne de 4 mesures, 70 ms pour 12, 180 ms pour 32.
+- **Contrôles** : lot c, avant-envoi 487 verts, 58 bancs ciblés (rouges connus ; `verre` rouge une fois sous charge, 71/71 rejoué seul). Lot d, avant-envoi 493 verts et un délai dépassé (`pdf-options`, 38 à 48 s avec ou sans ce lot), 47 bancs ciblés, tous les
+  rouges connus ; `sequenceur_tailles`, `sequenceur_barre` et `probe_regle_voisins` donnent le même compte sur la version d'avant. Nouveaux tests et modules voisins sur les autres appareils : 201 verts (lot c), 141 verts (lot d).

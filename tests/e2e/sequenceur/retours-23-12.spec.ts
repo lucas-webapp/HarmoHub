@@ -323,7 +323,7 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     await page.mouse.up();
   });
 
-  test('6. le nom de la partie est dit au-dessus des notes, aux largeurs où la barre d\'outils le masque ; le morceau garde ses lignes @critique', async ({ ouvrirAppli }) => {
+  test('6. le nom de la partie est dit au-dessus des notes, à toutes les largeurs, et une seule fois ; le morceau garde ses lignes @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({
       reglages: reglagesMorceau([
         { titre: 'Couplet', accords: [...C_AM_F_G, ...C_AM_F_G] },
@@ -340,9 +340,12 @@ test.describe('Séquenceur — retours du 23/12 @sequenceur @ordinateur', () => 
     await expect(bandeau).toContainText('ligne 2 sur 2');
     await page.locator('#sq-ligne-suiv').click();
     await expect(bandeau.locator('.sq-partie-nom')).toHaveText('Refrain');
-    // large : le nom est déjà dans la barre d'outils, le bandeau n'y ajoute pas un doublon
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await expect(bandeau).toBeHidden();
-    await expect(page.locator('.sq-ligne-nom')).toBeVisible();
+    // large aussi depuis le 26/12 : le nom n'était là qu'en petit, dans la barre d'outils ; il n'y est plus
+    for (const largeur of [1500, 1920]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      await expect(bandeau).toBeVisible();
+      await expect(bandeau.locator('.sq-partie-nom')).toHaveText('Refrain');
+    }
+    await expect(page.locator('.sq-outils')).not.toContainText('Refrain');
   });
 });

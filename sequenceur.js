@@ -79,6 +79,7 @@
     const CLE_OUVERT = 'harmohubSequenceurOuvert';
     const CLE_PORTEE = 'harmohubSequenceurPortee';
     const CLE_CONTENU = 'harmohubSequenceurContenu';   // ce qu'écrivent les barres : 'rien', 'notes' ou 'degres'
+    const CLE_PARTIE = 'harmohubSequenceurPartieEntiere';   // '1' : toute la partie d'un coup au lieu de la ligne de la grille (ordinateur)
     const CLE_REGLE = 'harmohubSequenceurRegle';       // '0' : règle des temps masquée
     const CLE_AUTO = 'harmohubSequenceurAuto';         // '1' : hauteur des barres adaptée au nombre de lignes
     const CLE_NOMS_RYTHMES = 'harmohubNomsRythmes';    // '1' / '0' : noms des rythmes dans la barre ; sans réglage, oui au-dessus de 1340 px
@@ -567,6 +568,7 @@
             this.octHaut = borner(isNaN(oh) ? 1 : oh, 0, 3);
             this.octBas = borner(isNaN(ob) ? 0 : ob, 0, 3);
             this.regle = lireLocal(CLE_REGLE) !== '0';
+            this.partieEntiere = lireLocal(CLE_PARTIE) === '1';
             this.auto = lireLocal(CLE_AUTO) === '1';
             this._ligneChoisie = this.ligne !== LIGNE_DEFAUT;   // une hauteur de barres réglée par l'utilisateur n'est jamais rabaissée par la vue Piano
             this._besoinPiano = VISIBLES_PIANO; this._cleBesoin = null;   // le nombre de lignes qu'il faut pour voir toutes les notes de la partie
@@ -808,7 +810,7 @@
                     const temps = tempsAvant + k / 2;
                     const mot = k % 2 === 0 ? String((Math.floor(temps) % bpb) + 1) : '';
                     const dans = boucle && c >= boucle[0] && c <= boucle[1];
-                    html.push(`<div class="sq-temps${dans ? ' dans-boucle' : ''}${k % 2 === 0 ? ' temps' : ''}${k === 0 ? ' mesure' : ''}" data-c="${c}" data-k="${k}" style="grid-row:2;grid-column:${col + k}">${mot}</div>`);
+                    html.push(`<div class="sq-temps${dans ? ' dans-boucle' : ''}${k % 2 === 0 ? ' temps' : ''}${k === 0 ? ' mesure' : ''}" data-c="${c}" data-k="${k}"${k % 2 === 0 ? ` data-temps="${temps}"` : ''} style="grid-row:2;grid-column:${col + k}">${mot}</div>`);
                 }
                 tempsAvant += e.info.croches / 2;
             });
@@ -877,7 +879,7 @@
                             // Les POIGNÉES aux deux bouts de la note (13/11) : à gauche sur son attaque, à droite sur sa dernière croche ; une note d'une croche porte les deux.
                             const poigneeG = g ? '' : '<i class="sq-bord g" title="Tirer pour étirer ou raccourcir la note" aria-hidden="true"></i>';
                             const poigneeD = dr ? '' : '<i class="sq-bord d" title="Tirer pour étirer ou raccourcir la note" aria-hidden="true"></i>';
-                            note = `<span class="sq-note" style="--sq-rgb:${rgb(x.role)}">${poigneeG}${g ? '' : escapeHtml(this.texteBarre(e, v, d, nomNote))}${poigneeD}</span>`;
+                            note = `<span class="sq-note" style="--sq-rgb:${rgb(x.role)}">${poigneeG}${g ? '' : `<span class="sq-note-nom">${escapeHtml(this.texteBarre(e, v, d, nomNote))}</span>`}${poigneeD}</span>`;
                             label += ` : ${niv}`;
                         } else label += ' : vide';
                         html.push(`<div class="${cls.join(' ')}" role="gridcell" aria-label="${escapeHtml(label)}" data-c="${c}" data-v="${v}" data-k="${k}" data-r="${ri}" style="grid-row:${row};grid-column:${col + k}">${note}</div>`);
@@ -887,8 +889,15 @@
             if (poigneeLargeur) html.push(`<div class="sq-poignee-largeur" role="separator" aria-orientation="vertical" aria-label="Largeur des croches du séquenceur" title="Tirer pour élargir ou resserrer les croches — double-clic : largeur d'origine (${CROCHE_DEFAUT} px)" style="grid-row:3 / span ${lignes.length};grid-column:${piste}"></div>`);
             const defile = this.grille.scrollLeft; // le défilement de côté survit aux rendus (poser une croche redessine toute la grille)
             const defileV = this.grille.scrollTop; // idem pour le défilement vertical de la vue Piano
+            const racineX = this.racine.scrollLeft;
             this.poserCases(html);
             this._colDebut = colDebut;
+            if (this.toutePartie()) {
+                this.grille.scrollLeft = defile; this.racine.scrollLeft = racineX;
+                // L'accord qu'on vient de choisir (dans la grille, avec ▲ ▼) entre dans la vue ; un simple redessin ne déplace rien.
+                const vu = `${s}/${i}`;
+                if (vu !== this._vuPartie) { this._vuPartie = vu; if (i != null) this.montrerAccord(i); }
+            } else this._vuPartie = null;
             if (this.modeTel()) {
                 // Au téléphone, l'accord du panneau vient sous le doigt dès qu'il change (‹ ›, un autre accord touché) ; sinon on garde la place où l'on était.
                 const el = i != null ? this.grille.querySelector(`.sq-nom[data-c="${i}"]`) : null;
@@ -994,8 +1003,12 @@
 
         // La ligne de la grille où se trouve l'accord `i` de la partie `s` : ses index d'accords (ceux qui y ont une case), dans l'ordre. Tous les accords de la partie si la grille
         // n'a pas (encore) de lignes, au téléphone, ou sans accord choisi.
+        // « TOUTE LA PARTIE » (26/12, réglage du séquenceur, éteint au départ, ordinateur seulement) : on MONTRE tous les accords, la grille défile de côté s'il le faut. Rien d'autre
+        // ne change : on règle toujours l'accord choisi (le choix de portée, retiré le 14/11, ne revient pas).
+        toutePartie() { return this.partieEntiere && this.estOrdinateur(); }
         ligneMontree(s, i, accords) {
             const tous = accords.map((_, c) => c);
+            if (this.toutePartie()) return tous;
             if (i == null || !this.app.lignesDePartie) return tous;
             const ligne = this.app.lignesDePartie(s).find(l => l.includes(i));
             let g = ligne && ligne.length ? ligne : tous;
@@ -1011,6 +1024,10 @@
             if (this.modeTel()) return null;
             const c = this.cible();
             if (c.i == null) return null;
+            if (this.toutePartie()) {   // la partie entière est à l'écran : ▲ ▼ vont au début de la partie voisine (une partie vide se saute)
+                for (let k = c.s + delta; k >= 0 && k < c.sections.length; k += delta) if (c.sections[k].chords.length) return { s: k, i: 0 };
+                return null;
+            }
             const L = this.app.lignesDePartie(c.s), n = L.findIndex(l => l.includes(c.i));
             if (n < 0) return null;
             const rang = L[n].indexOf(c.i), m = n + delta;
@@ -1037,31 +1054,25 @@
                 this.app.loadProgression();   // redessine la grille, puis le séquenceur (fin de loadProgression)
             } else this.rafraichir();
         }
-        // Dans la barre d'outils : le nom de la partie, « n/total » s'il y a plusieurs lignes, et les deux flèches (grisées, mais visibles, à chaque bout).
+        // Les deux flèches (grisées, mais visibles, à chaque bout) et le bandeau « où suis-je » au-dessus des notes (23/12, « je ne sais pas dans quelle partie je me situe ») : le
+        // nom de la partie et sa ligne, à toute largeur. Au-delà de 1500 px il n'était qu'en petit dans la barre d'outils : le bandeau est maintenant le seul à le dire (26/12).
         majLigne() {
-            const prec = document.getElementById('sq-ligne-prec'), suiv = document.getElementById('sq-ligne-suiv'), txt = document.getElementById('sq-ligne-txt');
-            if (!prec || !suiv || !txt) return;
-            const ok = !this.modeTel() && this._i != null;
+            const prec = document.getElementById('sq-ligne-prec'), suiv = document.getElementById('sq-ligne-suiv'), ban = document.getElementById('sq-partie');
+            if (!prec || !suiv || !ban) return;
+            const ok = !this.modeTel() && this._i != null, toute = this.toutePartie();
             prec.disabled = !ok || !this.voisine(-1);
             suiv.disabled = !ok || !this.voisine(1);
-            const nom = txt.querySelector('.sq-ligne-nom'), n = txt.querySelector('.sq-ligne-n');
+            const dire = (b, texte) => { if (b.title !== texte) { b.title = texte; b.setAttribute('aria-label', texte); } };
+            dire(prec, toute ? 'Partie précédente' : 'Ligne précédente de la grille');
+            dire(suiv, toute ? 'Partie suivante' : 'Ligne suivante de la grille');
             const sec = loadProgressionSections()[this._s];
             const L = ok ? this.app.lignesDePartie(this._s) : [], rang = ok ? L.findIndex(l => l.includes(this._i)) : -1;
             const titre = sec ? ((sec.title && sec.title.trim()) || 'Partie ' + (this._s + 1)) : '';
-            const num = rang >= 0 && L.length > 1 ? (rang + 1) + '/' + L.length : '';
-            if (nom.textContent !== titre) nom.textContent = titre;
-            if (n.textContent !== num) n.textContent = num;
-            const tip = rang >= 0 ? `${titre} : ligne ${rang + 1} sur ${L.length} — les flèches changent de ligne dans la grille` : 'Ligne de la grille montrée par le séquenceur';
-            if (txt.title !== tip) txt.title = tip;
-            // Le bandeau « où suis-je » au-dessus des notes (23/12, « je ne sais pas dans quelle partie je me situe ») : le nom de la partie et sa ligne, à toute largeur.
-            const ban = document.getElementById('sq-partie');
-            if (ban) {
-                ban.hidden = !ok || !titre;
-                const bn = ban.querySelector('.sq-partie-nom'), bl = ban.querySelector('.sq-partie-n');
-                const ligne = rang >= 0 && L.length > 1 ? `ligne ${rang + 1} sur ${L.length}` : '';
-                if (bn.textContent !== titre) bn.textContent = titre;
-                if (bl.textContent !== ligne) bl.textContent = ligne;
-            }
+            ban.hidden = !ok || !titre;
+            const bn = ban.querySelector('.sq-partie-nom'), bl = ban.querySelector('.sq-partie-n');
+            const ligne = toute ? 'toute la partie' : rang >= 0 && L.length > 1 ? `ligne ${rang + 1} sur ${L.length}` : '';
+            if (bn.textContent !== titre) bn.textContent = titre;
+            if (bl.textContent !== ligne) bl.textContent = ligne;
         }
         // LE TRAIT sous la ligne montrée, dans la grille (« un trait continu avec une lumière un petit peu diffuse », S1) : un seul élément, posé dans le .chord-grid de la partie, de
         // la première à la dernière case de la ligne ; il glisse d'une ligne à l'autre quand c'est la même grille (▲ ▼). Retiré si le séquenceur est fermé ou au téléphone.
@@ -2096,6 +2107,8 @@
             const h = this.hauteurLigne();
             const seg = [['rien', 'Rien'], ['notes', 'Notes'], ['degres', 'Degrés']].map(([m, t]) => `<button type="button" role="radio" data-sq-contenu="${m}" aria-checked="${this.contenu === m}">${t}</button>`).join('');
             pop.innerHTML = `<h3 class="settings-group-title">Séquenceur</h3>
+                ${this.estOrdinateur() ? `<div class="settings-toggle-row"><label for="sq-r-partie" title="Montrer tous les accords de la partie, au lieu de la ligne de la grille">Toute la partie</label><button type="button" id="sq-r-partie" class="switch" role="switch" aria-checked="${this.partieEntiere}" aria-label="Montrer toute la partie"><span class="switch-thumb"></span></button></div>
+                <div class="settings-slider-sep"></div>` : ''}
                 <div class="settings-slider-row"><div class="settings-slider-head"><label for="sq-r-hauteur">Hauteur des barres</label><span class="val" id="sq-r-hauteur-val">${h} px</span></div><input type="range" id="sq-r-hauteur" min="${LIGNE_MIN}" max="${LIGNE_MAX}" step="2" value="${h}"${this.auto ? ' disabled' : ''}></div>
                 <div class="settings-toggle-row"><label for="sq-r-auto" title="Adapte la hauteur des barres au nombre de lignes : hautes en vue Accord, basses en vue Piano">Auto</label><button type="button" id="sq-r-auto" class="switch" role="switch" aria-checked="${this.auto}" aria-label="Hauteur des barres automatique"><span class="switch-thumb"></span></button></div>
                 <div class="settings-slider-sep"></div>
@@ -2126,6 +2139,7 @@
                 const t = (e.composedPath ? e.composedPath() : [e.target]).find(x => x.matches && x.matches('button'));
                 if (!t) return;
                 if (t.id === 'sq-r-auto') { this.auto = !this.auto; ecrireLocal(CLE_AUTO, this.auto ? '1' : '0'); this.poserLigne(); this.limiterHauteur(); this.dessinerReglages(); }
+                else if (t.id === 'sq-r-partie') { this.partieEntiere = !this.partieEntiere; ecrireLocal(CLE_PARTIE, this.partieEntiere ? '1' : '0'); this.rafraichir(); this.dessinerReglages(); }
                 else if (t.id === 'sq-r-regle') { this.regle = !this.regle; ecrireLocal(CLE_REGLE, this.regle ? '1' : '0'); this.rafraichir(); this.dessinerReglages(); }
                 else if (t.dataset.sqOct) {
                     const n = +t.dataset.valeur;
@@ -2134,8 +2148,8 @@
                 }
                 else if (t.dataset.sqContenu) { this.contenu = t.dataset.sqContenu; ecrireLocal(CLE_CONTENU, this.contenu); this.rafraichir(); this.dessinerReglages(); }
                 else if (t.id === 'sq-r-retablir') {
-                    this.ligne = LIGNE_DEFAUT; this._ligneChoisie = false; this.croche = CROCHE_DEFAUT; this.contenu = 'notes'; this.regle = true; this.auto = false; this.octHaut = 1; this.octBas = 0; ecrireLocal(CLE_OCT_HAUT, '1'); ecrireLocal(CLE_OCT_BAS, '0');
-                    ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_CROCHE, String(this.croche)); ecrireLocal(CLE_CONTENU, 'notes'); ecrireLocal(CLE_REGLE, '1'); ecrireLocal(CLE_AUTO, '0');
+                    this.ligne = LIGNE_DEFAUT; this._ligneChoisie = false; this.croche = CROCHE_DEFAUT; this.contenu = 'notes'; this.regle = true; this.partieEntiere = false; this.auto = false; this.octHaut = 1; this.octBas = 0; ecrireLocal(CLE_OCT_HAUT, '1'); ecrireLocal(CLE_OCT_BAS, '0');
+                    ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_CROCHE, String(this.croche)); ecrireLocal(CLE_CONTENU, 'notes'); ecrireLocal(CLE_REGLE, '1'); ecrireLocal(CLE_PARTIE, '0'); ecrireLocal(CLE_AUTO, '0');
                     this.rafraichir(); this.dessinerReglages();
                 }
             });
@@ -3704,22 +3718,51 @@
             this.racine.classList.toggle('lignes-moyennes', h >= 18 && h < 24);
         }
 
+        // Amène un accord dans la vue quand la partie entière dépasse de côté : il se pose à gauche, juste après les noms de notes (la suite est à droite, comme on tourne une page).
+        // En vue Piano c'est la grille qui défile (elle a son propre défilement vertical), sinon le séquenceur entier.
+        montrerAccord(i) {
+            const el = this.grille.querySelector(`.sq-nom[data-c="${i}"]`), etiq = this.grille.querySelector('.sq-etiq');
+            const d = this.grille.style.overflowY === 'auto' ? this.grille : this.racine;
+            if (!el || !etiq || d.scrollWidth <= d.clientWidth + 1) return;
+            const b = el.getBoundingClientRect(), gauche = etiq.getBoundingClientRect().right + 10;
+            if (b.left >= gauche - 2 && b.right <= d.getBoundingClientRect().left + d.clientWidth + 1) return;
+            d.scrollLeft += b.left - gauche;
+        }
+        // La main est-elle sur les notes ? Alors rien ne bouge sous elle, même si la lecture est ailleurs.
+        mainOccupee() { return !!this._geste || !!this._survol || performance.now() - (this._dernierAppui || 0) <= 4000; }
+
+        // ---- Décompte (26/12) -----------------------------------------------------------------------------------------------------
+        // Les chiffres 1 2 3 4 de la règle s'allument l'un après l'autre, sur la mesure de l'accord d'où la lecture va partir. `n` nul : tout s'éteint.
+        decompte(n, section, index) {
+            this.grille.querySelectorAll('.sq-temps.decompte').forEach(el => el.classList.remove('decompte'));
+            if (n == null || !this.estOuvert()) return;
+            this.suivre(section, index);
+            const premier = section === this._s ? this.grille.querySelector(`.sq-temps[data-c="${index}"][data-temps]`) : null;
+            if (!premier) return;
+            const bpb = this.app.beatsPerBar(), debut = Math.floor(+premier.dataset.temps / bpb) * bpb;   // l'accord peut commencer au milieu de sa mesure
+            const el = this.grille.querySelector(`.sq-temps[data-temps="${debut + n - 1}"]`);
+            if (el) el.classList.add('decompte');
+        }
+
         // ---- Tête de lecture ----------------------------------------------------------------------------------------------------
+        suivre(section, index) {
+            // Pendant la lecture, sans accord choisi, le séquenceur SUIT la ligne qui sonne (L1c) ; avec un accord choisi il reste sur le sien, pour ne pas faire sauter la
+            // grille sous les doigts pendant qu'on la modifie.
+            // L9b (15/11, « pendant que la lecture est en cours, je n'arrive pas à créer des barres ») : il ne la suit pas non plus tant que la SOURIS est au-dessus de ses cases — sinon la ligne
+            // saute sous la main qui vise (mesuré : un glissé de trois secondes dessinait la barre, puis la vue passait à la ligne suivante : la barre « disparaissait »).
+            if (!this.modeTel() && !this.mainOccupee() && this.app.selectedIndex == null && this.app.editingIndex == null && (section !== this._s || !this._montres.includes(index))) {
+                this._vise = { s: section, i: index };
+                this._viseActive = this.app.activeSection || 0;
+                this.rafraichir();
+            }
+        }
         // Appelée à chaque case de double-croche par la lecture (schedulePlayback) : la colonne de la croche qui sonne reçoit la classe `tete`.
         // À l'ORDINATEUR (14/11, « plus de contour vert qui saute de croche en croche ») la classe n'a plus d'aspect : une fine barre verticale verte (#sq-tete) glisse en
         // continu, de la gauche à la droite de la croche pendant sa durée. Cette durée est MESURÉE (le temps écoulé entre deux changements de croche) : elle suit le tempo, la
         // vitesse et un changement de tempo en cours de route, sans rien lire de plus. Au téléphone rien ne change : la case reste entourée.
         tete(section, index, step) {
             if (!this.estOuvert()) return;
-            // Pendant la lecture, sans accord choisi, le séquenceur SUIT la ligne qui sonne (L1c) ; avec un accord choisi il reste sur le sien, pour ne pas faire sauter la
-            // grille sous les doigts pendant qu'on la modifie.
-            // L9b (15/11, « pendant que la lecture est en cours, je n'arrive pas à créer des barres ») : il ne la suit pas non plus tant que la SOURIS est au-dessus de ses cases — sinon la ligne
-            // saute sous la main qui vise (mesuré : un glissé de trois secondes dessinait la barre, puis la vue passait à la ligne suivante : la barre « disparaissait »).
-            if (!this.modeTel() && !this._geste && !this._survol && performance.now() - (this._dernierAppui || 0) > 4000 && this.app.selectedIndex == null && this.app.editingIndex == null && (section !== this._s || !this._montres.includes(index))) {
-                this._vise = { s: section, i: index };
-                this._viseActive = this.app.activeSection || 0;
-                this.rafraichir();
-            }
+            this.suivre(section, index);
             if (section !== this._s) return;
             const k = Math.floor(step / 2);
             const id = index + '/' + k;
@@ -3727,6 +3770,7 @@
             const maintenant = performance.now();
             const avant = this._teteT0;
             this._tete = id;
+            if (this.toutePartie() && !this.mainOccupee()) this.montrerAccord(index);
             this.grille.querySelectorAll('.tete').forEach(el => el.classList.remove('tete'));
             this.grille.querySelectorAll(`[data-c="${index}"][data-k="${k}"]`).forEach(el => el.classList.add('tete'));
             if (this.modeTel() || !this.repere) return;

@@ -14,28 +14,12 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Un lot à faire, sans rien redemander** : l'utilisateur a dit « Tu peux faire les deux après clear et reprise » (26/12) ; le lot c (« Mes morceaux ») est livré, reste le lot d.
-Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles ont bougé.
-
-**Les lots**
-
-- [x] **Lot c — « Mes morceaux »** : glisser un dossier, cocher plusieurs dossiers, colonnes triables (journal, « lot c »).
-- [ ] **Lot d — séquenceur** (`sequenceur.js`). Mesuré le 26/12 à 1440, 1600 et 1920 px.
-  - **d1. Nom de la partie sur grand écran.** Au-delà de 1500 px, il n'est qu'en petit (12 px, gris) dans la barre d'outils : « Couplet 1/2 ». Le bandeau `#sq-partie` (« Couplet · ligne 1 sur 2 », 25 px de haut) existe déjà mais s'arrête à 1499 px
-    (`style.css` l. ~8201) : l'étendre à toutes les largeurs dès 900 px, et retirer alors le nom de la barre d'outils (`.sq-ligne-nom`, `.sq-ligne-n`) pour ne pas le dire deux fois ; les flèches ▲ ▼ restent.
-  - **d2. Voir toute la partie d'un coup.** Le séquenceur montre la LIGNE de la grille (sa décision du 14/11, `docs/decisions-13-14-11.md` point 3) : cela reste le réglage de départ. Ajouter un interrupteur « Toute la partie » dans les réglages du
-    séquenceur (`dessinerReglages`, ids `sq-r-…`), retenu par appareil, ordinateur seulement ; allumé, `ligneMontree` (l. 997) rend tous les accords et la grille défile de côté, en suivant la lecture. Avec lui, ▲ ▼ passent d'une partie à l'autre.
-    **Ne PAS remettre le choix de portée** « Toute la partie | Cet accord » : retiré le 14/11 (« ces boutons compliquent un peu l'application ») ; tout agit toujours sur l'accord choisi. Appliquer un rythme partout existe déjà : clic droit, « Ce rythme pour
-    toute la partie », ou plusieurs accords sélectionnés.
-  - **d3. Décompte visible.** Il ne s'écrit que dans `#current-chord-display`, à gauche du clavier (« Décompte 2 / 4 », et le mot déborde de sa colonne à 1600 px) : clavier et guitare fermés, on ne voit rien. Le montrer aussi dans la barre de lecture,
-    toujours à l'écran, et allumer les chiffres 1 2 3 4 de la règle du séquenceur sur l'accord de départ (`.sq-temps`). Code : boucle `countInBeats` de `playProgression` (l. ~7588). Garder le compteur sur la mesure de DÉPART pendant le décompte (EB-17, testé).
-    Le réglage pour le couper existe (`metronomeCountIn`). Pause, Stop et saut pendant le décompte doivent l'effacer.
-  - Tests : `tests/e2e/sequenceur/` (`ouverture`, `vues`, `plein-ecran`, `retours-23-12`), `lecture/` (`lecture-stop`, `vitesse-metronome`, `pause-et-depart`) ; bancs `sequenceur_ligne`, `sequenceur_plein`, `sequenceur_pendant_lecture`.
-
-**Après ce lot**, à lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+**Rien de prévu.** Les lots c (« Mes morceaux ») et d (séquenceur) du 26/12 sont livrés. À lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`,
+`vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Mes morceaux, 26/12** : colonnes Nom · Tonalité · Modifié à la place de « Trier » ; fenêtre un peu plus large (900 px) ; Ctrl+A ne prend que les morceaux ; un nom de dossier déjà pris refuse tout le déplacement ; « Supprimer » des dossiers cochés garde leurs morceaux.
+- **Séquenceur, 26/12** : « Toute la partie » dans ses réglages (éteint au départ) ; nom de la partie au-dessus des notes à toutes les largeurs ; le décompte s'écrit en chiffres SUR le bouton de lecture et s'allume dans la règle.
 - **Lecture, 26/12** : « Lecture » devient « Pause » (Espace aussi), Stop revient au départ ; reprise au début de l'accord ; un clic sur un numéro de mesure place le départ au lieu de tracer une plage (tirer la trace
   toujours) ; la frise du bas se clique et se glisse ; changer le tempo en jouant ne repart plus du début.
 - **Lots C à H, 25/12** : menu du clic droit en quatre groupes ; import et export seulement dans « Fichiers » ; suppression d'une partie sans question, avec « Annuler » ; quatre suites proposées sur une grille vide ; octave écrite seulement
@@ -69,10 +53,11 @@ Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles o
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270300`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270400`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
+- **Un seul gros passage à la fois** : le 26/12, trois passages en même temps (charge 16 à 23 pour 4 cœurs) ont fait rougir une dizaine de tests de lecture pour rien. Pour coder pendant un passage : une copie figée du dépôt, `PORT_APPLI` à part.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
 **Bancs historiques, rouges connus** (tout autre rouge est à examiner) :
@@ -83,7 +68,7 @@ Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles o
 - intermittents : `historique_versions`, `sequenceur_pendant_lecture`, `verre` ;
 - redevenus verts le 24/12 : `sequenceur_toucher`, `editeur_notes_outils`, `seq_tiroir_barre_outils`.
 
-**Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
+**Tests e2e intermittents** : `fichiers/pdf-options` « diagrammes » (38 à 48 s pour une limite de 45, sous charge), `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
 
 **Pièges** :
 - téléphone : ce qui se pose en bas de l'écran compte `--haut-barre-lecture` ET `--haut-bande` (mesurées) ; `.viz-card` et `.chord-header-row` vivent dans `#viz-bande-corps` sous 900 px ;
@@ -105,9 +90,10 @@ Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles o
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a et b du 26/12 (annulation, lecture).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à d du 26/12 (annulation, lecture, « Mes morceaux », séquenceur).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **Derniers contrôles (26/12, lots a et b)** : avant-envoi 478 verts ; 87 bancs ciblés sans régression ; lecture et séquenceur verts sur sept appareils. CI de `ca4ff4f` verte sur les sept appareils. Dernier balayage complet : 25/12, 262 verts, 22 rouges et 4 sans verdict, tous connus.
+- **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) verte ; celle du lot d se lit au
+  dernier commit. Dernier balayage complet : 25/12, 262 verts, 22 rouges et 4 sans verdict, tous connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.

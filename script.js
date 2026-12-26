@@ -7600,7 +7600,8 @@ class HarmoHubApp {
                     this.playMetronomeClick(accent, t);
                 } catch (e) { console.warn('Clic de décompte ignoré :', e.message); }
                 Tone.Draw.schedule(() => {
-                    disp.innerHTML = `<span class="chord-chip"><span class="chord-title">Décompte</span><span class="chord-notes">${label} / ${countInBeats}</span></span>`;
+                    disp.innerHTML = `<span class="chord-chip decompte"><span class="chord-title">Décompte</span><span class="chord-notes">${label} / ${countInBeats}</span></span>`;
+                    this.montrerDecompte(label, flat[startPos]);
                 }, t);
             }, clickTime);
             // Clic faible sur le contretemps (croche entre ce temps et le suivant), voir metronomeSubdivision
@@ -7694,8 +7695,18 @@ class HarmoHubApp {
         Tone.Transport.start();
     }
 
+    // LE DÉCOMPTE VISIBLE (26/12) : il ne s'écrivait qu'à gauche du clavier ; clavier et guitare fermés, on entendait quatre clics sans rien voir. Le temps compté prend la place
+    // de l'icône sur le bouton de lecture (toujours à l'écran, et c'est là qu'on vient de cliquer), et s'allume dans la règle du séquenceur. Le compteur de mesures reste sur la
+    // mesure de départ (EB-17). `n` nul : on efface partout.
+    montrerDecompte(n, depart) {
+        const b = document.getElementById('play-prog');
+        if (b) { if (n == null) delete b.dataset.decompte; else b.dataset.decompte = n; }
+        if (this.sequenceur && this.sequenceur.grille) this.sequenceur.decompte(n, depart && depart.section, depart && depart.index);
+    }
+
     // Surbrillance de l'accord en cours de lecture (sans re-render de la grille)
     highlightPlaying(section, index) {
+        this.montrerDecompte(null);   // le premier accord part, ou tout s'arrête (stopAll passe ici) : le décompte est fini
         document.querySelectorAll('.grid-cell.playing').forEach(c => c.classList.remove('playing'));
         if (index == null) return;
         if (this._playMode === 'progression') this._posLecture = { section, index };   // où reprendre après une pause ou un réglage
