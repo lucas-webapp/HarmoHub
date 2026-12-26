@@ -170,10 +170,11 @@ test.describe('États vides : le dernier accord, une partie vide au milieu @robu
   });
 
   test('une partie vide entre deux parties pleines : la lecture la traverse sans s\'arrêter et le morceau s\'enregistre @critique', async ({ ouvrirAppli }) => {
+    // Deux temps par accord (1 s) : à un seul, un gel d'une demi-seconde de la page suffisait à ce qu'une case ne s'allume pas (CI WebKit du 26/12).
     const page = await ouvrirAppli({ reglages: reglagesMorceau([
-      { titre: 'Couplet', accords: [{ root: 'C', quality: '', beats: 1 }, { root: 'G', quality: '', beats: 1 }] },
+      { titre: 'Couplet', accords: [{ root: 'C', quality: '', beats: 2 }, { root: 'G', quality: '', beats: 2 }] },
       { titre: 'Vide', accords: [] },
-      { titre: 'Refrain', accords: [{ root: 'F', quality: '', beats: 1 }, { root: 'A', quality: 'min', beats: 1 }] },
+      { titre: 'Refrain', accords: [{ root: 'F', quality: '', beats: 2 }, { root: 'A', quality: 'min', beats: 2 }] },
     ]) });
     const erreurs = collecterErreurs(page);
     await expect(page.locator('#progression-sections .prog-title')).toHaveCount(3);

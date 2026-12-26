@@ -7165,3 +7165,16 @@ L'appli n'a pas bougé (`?v=` inchangé). Les six bancs étaient rouges pour qua
 **CI du lot e (`968b7d7`) rouge sur WebKit**, sans lien avec les bancs : `fichiers/pdf-options` « diagrammes » a dépassé 45 s trois fois de suite. Il en prenait 40 à 45 aux trois envois d'avant ; cette machine-là était un tiers plus lente. Mesuré ici au calme :
 14 s de réglages, puis 10 à 13 s par vrai PDF. Test coupé en deux (réglages grisés / nombre de pages), aucun contrôle retiré, et 90 s pour tout le groupe : à deux WebKit en même temps, quatre de ses tests dépassent 45 s. 14 / 14 sur WebKit, deux sabotages vus.
 Deux autres tests y ont échoué une fois puis passé : `lecture/pause-et-depart` « la frise », `robustesse/etats-vides` « une partie vide entre deux parties pleines ».
+
+## Session du 26/12 (suite) — lot f : une page qui se fige ne perd plus l'affichage de la lecture
+
+Parti de tests instables sur WebKit en CI (`pause-et-depart` « la frise », `etats-vides` « une partie vide », `persistance` « les vingt réglages »).
+
+- **Défaut réel de l'appli** : `Tone.Draw` jette tout affichage en retard de plus de 0,25 s. Page figée (ou onglet caché, où le navigateur ne dessine plus) à l'instant où un accord commence : sa case ne s'allumait pas, et une pause reprenait à l'accord d'avant. À la
+  fin du morceau : `isPlaying` restait vrai, le bouton restait sur « Pause » et la dernière case allumée, sans fin. Reproduit sur Chromium avec un vrai gel de 0,9 s.
+- **Correction** : `dessinerA(t, afficher, valable)`, seul passage vers `Tone.Draw` (six appels). La durée de validité dépend de ce qu'on affiche : 0,25 s pour une croche et le décompte (comme avant), la durée de l'accord pour sa case, sans limite pour une fin de lecture.
+- **Tests** : `lecture/page-qui-gele.spec.ts` (3 cas ; la page est vraiment bloquée). Deux sabotages vus : version d'avant (3 rouges sur 3), et accord déjà fini qui s'allumerait quand même (1 rouge).
+- **Tests instables** : « la frise » jouait à 200 % (contraire à notre règle) et visait le dernier accord, elle passe à vitesse normale ; « une partie vide » a deux temps par accord au lieu d'un ; `persistance` prend 34 à 39 s sur WebKit, 46 à 47 sur une machine lente :
+  90 s pour ce groupe, comme `pdf-options`.
+- **WebKit plantait dans la VM** (« Page crashed » dès `setContent`, `dmesg` : `llvmpipe … invalid opcode`) : la machine avait changé de processeur en cours de session. `export GALLIUM_OVERRIDE_CPU_CAPS=sse4.1` avant la commande suffit.
+- **Contrôles** : avant-envoi 497 verts ; 39 bancs ciblés : 36 verts, 2 rouges connus (`mobile_scroll`, `seq_tiroir_flottant`), 1 sans verdict (`smoke`) ; nouveaux tests, frise, pause, décompte et réglages sur Firefox, WebKit, iPhone, iPad et Edge : 87 verts.

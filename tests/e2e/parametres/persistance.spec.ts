@@ -67,6 +67,9 @@ async function toutVerifier(page: import('@playwright/test').Page, nomsRythmes: 
 }
 
 test.describe('Persistance des réglages @parametres', () => {
+  // Vingt réglages changés un par un, puis relus deux fois : 34 à 39 s sur WebKit, 46 à 47 quand la machine de la CI est lente, pour une limite commune de 45 (26/12).
+  test.describe.configure({ timeout: 90_000 });
+
   test('les vingt réglages sont retrouvés tels quels après un rechargement, dans la fenêtre ET sur la page @critique', async ({ ouvrirAppli, garde }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     const nomsRythmes = await toutChanger(page);

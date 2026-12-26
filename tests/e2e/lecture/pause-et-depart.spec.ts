@@ -154,8 +154,7 @@ test.describe('Placer le départ @lecture', () => {
   });
 
   test('la frise : un clic place le départ ; pendant la lecture, il y saute @critique', async ({ ouvrirAppli }) => {
-    const page = await ouvrirAppli({ accords: C_AM_F_G });
-    await vitesseMax(page);
+    const page = await ouvrirAppli({ accords: C_AM_F_G });   // vitesse normale : à 200 %, l'accord visé (le dernier) ne dure qu'une seconde, moins qu'un gel de la CI
     await toucherFrise(page, 3, 4);
     await choisie(page, 2);
     expect(await mesureAffichee(page)).toBe(3);

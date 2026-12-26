@@ -7165,6 +7165,15 @@ class HarmoHubApp {
     // du début du morceau (LE-06, LE-13).
     relancerIci() { return this.playProgression({ depart: this._posLecture, sansDecompte: true }); }
 
+    // AFFICHER À L'HEURE D'UNE NOTE. `Tone.Draw` jette tout affichage en retard de plus de 0,25 s, quel qu'il soit : page figée un instant, ou onglet caché (le navigateur
+    // n'y dessine plus). Un accord ne s'allumait alors pas du tout et la pause reprenait au précédent ; la FIN du morceau perdue, le bouton restait sur « Pause » et la
+    // dernière case allumée, sans fin (26/12, trouvé par un test instable sur WebKit). On ne laisse donc plus Tone décider : `valable` dit combien de secondes l'affichage
+    // garde un sens. 0,25 s pour une croche ou un temps de décompte, la durée de l'accord pour sa case, `Infinity` pour une fin de lecture.
+    dessinerA(t, afficher, valable = 0.25) {
+        Tone.Draw.expiration = Infinity;
+        Tone.Draw.schedule(() => { if (Tone.context.currentTime - t <= valable) afficher(); }, t);
+    }
+
     stopAll() {
         this._pause = null;
         this._playGen++;
@@ -7292,7 +7301,7 @@ class HarmoHubApp {
         for (let s = 0; s < steps; s++) {
             const activeMidis = seqPattern[s].map(v => midis[v]);
             eventIds.push(Tone.Transport.schedule((t) => {
-                Tone.Draw.schedule(() => {
+                this.dessinerA(t, () => {
                     if (genLecture !== this._playGen) return;
                     // Ce bloc tourne à CHAQUE croche de CHAQUE accord pendant la lecture de toute la
                     // grille : une exception ici importe silencieusement TOUT le traitement des
@@ -7331,7 +7340,7 @@ class HarmoHubApp {
                     } catch (e) {
                         console.warn('Mise à jour visuelle ignorée (croche', s, ') :', e.message);
                     }
-                }, t);
+                });
             }, stepTime(s)));
         }
 
@@ -7420,14 +7429,14 @@ class HarmoHubApp {
         } else {
             Tone.Transport.loop = false;
             Tone.Transport.schedule((t) => {
-                Tone.Draw.schedule(() => {
+                this.dessinerA(t, () => {
                     try {
                         this.isPlaying = false;
                     } catch (e) {
                         console.warn('Fin de lecture ignorée :', e.message);
                         this.isPlaying = false;
                     }
-                }, t);
+                }, Infinity);
             }, start + duration);
         }
 
@@ -7483,14 +7492,14 @@ class HarmoHubApp {
         const chordUseFlats = this.useFlatsForRoot(chord.root);
         const labelHTML = `<span class="chord-chip"><span class="chord-title">${flatTight(chord.getLabel(chordUseFlats))}</span><span class="chord-notes">${chordNotesHtml(chord, chordUseFlats)}</span></span>`;
         eventIds.push(Tone.Transport.schedule((t) => {
-            Tone.Draw.schedule(() => {
+            this.dessinerA(t, () => {
                 try {
                     disp.innerHTML = labelHTML;
                     this.highlightPlaying(section, index);
                 } catch (e) {
                     console.warn('Surbrillance ignorée pour', section, index, ':', e.message);
                 }
-            }, t);
+            }, beats * secPerBeat);
         }, timeOffset));
 
         return { beats, eventIds };
@@ -7599,10 +7608,10 @@ class HarmoHubApp {
                 try {
                     this.playMetronomeClick(accent, t);
                 } catch (e) { console.warn('Clic de décompte ignoré :', e.message); }
-                Tone.Draw.schedule(() => {
+                this.dessinerA(t, () => {
                     disp.innerHTML = `<span class="chord-chip decompte"><span class="chord-title">Décompte</span><span class="chord-notes">${label} / ${countInBeats}</span></span>`;
                     this.montrerDecompte(label, flat[startPos]);
-                }, t);
+                });
             }, clickTime);
             // Clic faible sur le contretemps (croche entre ce temps et le suivant), voir metronomeSubdivision
             if (this.metronomeSubdivision) {
@@ -7669,7 +7678,7 @@ class HarmoHubApp {
         } else {
             Tone.Transport.loop = false;
             Tone.Transport.schedule((t) => {
-                Tone.Draw.schedule(() => {
+                this.dessinerA(t, () => {
                     try {
                         this.clearViz();
                         this.highlightPlaying(null, null);
@@ -7679,7 +7688,7 @@ class HarmoHubApp {
                         console.warn('Fin de progression ignorée :', e.message);
                         this.isPlaying = false;
                     }
-                }, t);
+                }, Infinity);
             }, timeOffset);
         }
 
@@ -22084,7 +22093,7 @@ class HarmoHubApp {
 
         // En fin de lecture, on GARDE l'accord affiché sur le clavier (au lieu de l'effacer)
         Tone.Transport.schedule((t) => {
-            Tone.Draw.schedule(() => {
+            this.dessinerA(t, () => {
                 try {
                     // `chord`/`guitarChord` sont figés au lancement de cette lecture : relit le verrou ET
                     // le substitut depuis les données à cet instant, au cas où ils auraient changé
@@ -22100,7 +22109,7 @@ class HarmoHubApp {
                     console.warn('Affichage de fin ignoré :', e.message);
                 }
                 this.isPlaying = false;
-            }, t);
+            }, Infinity);
         }, 0.1 + (chord.beats * secPerBeat));
 
         Tone.Transport.start();

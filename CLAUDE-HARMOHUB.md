@@ -14,7 +14,7 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Rien de prévu.** Les lots c (« Mes morceaux »), d (séquenceur) et e (six bancs réécrits pour les Paramètres par onglets) du 26/12 sont livrés. À lui proposer : (f) réécrire les bancs encore rouges de la liste « rouges connus » plus bas,
+**Rien de prévu.** Les lots c (« Mes morceaux »), d (séquenceur), e (six bancs réécrits pour les Paramètres par onglets) et f (une page figée ne perd plus l'affichage de la lecture) du 26/12 sont livrés. À lui proposer : (g) réécrire les bancs encore rouges de la liste « rouges connus » plus bas,
 en commençant par les gestes de l'ancien séquenceur au doigt.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
@@ -53,7 +53,7 @@ en commençant par les gestes de l'ancien séquenceur au doigt.
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270400`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270500`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
@@ -69,7 +69,7 @@ en commençant par les gestes de l'ancien séquenceur au doigt.
 - redevenus verts le 24/12 : `sequenceur_toucher`, `editeur_notes_outils`, `seq_tiroir_barre_outils` ; le 26/12 : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 - un banc qui touche aux Paramètres passe par `tests/_reglages.js` (`ouvrirReglages(p, 'affichage')`), jamais par `#open-settings` seul.
 
-**Tests e2e intermittents** : `lecture/pause-et-depart` « la frise » et `robustesse/etats-vides` « une partie vide entre deux parties pleines » (WebKit, CI du 26/12), `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
+**Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
 
 **Pièges** :
 - téléphone : ce qui se pose en bas de l'écran compte `--haut-barre-lecture` ET `--haut-bande` (mesurées) ; `.viz-card` et `.chord-header-row` vivent dans `#viz-bande-corps` sous 900 px ;
@@ -81,6 +81,8 @@ en commençant par les gestes de l'ancien séquenceur au doigt.
 - un clic sur un `.context-menu` doit avoir commencé sur ce menu (`garderMenusAppuiLong`) ;
 - `paroles.js` : préfixer les `const` par `PAROLES_` ; ne jamais remplacer `window.localStorage`, patcher `Storage.prototype` ;
 - `toContainText` lit aussi le texte caché ; attendre `toBeFocused()` avant `fill()` dans une fenêtre de saisie ;
+- tout affichage calé sur une note passe par `dessinerA(t, afficher, valable)`, jamais par `Tone.Draw.schedule` seul (il perdait ce qui arrivait en retard) ;
+- WebKit « Page crashed » partout dans la VM : `export GALLIUM_OVERRIDE_CPU_CAPS=sse4.1` (processeur changé en cours de session) ;
 - Playwright ne fabrique pas de vrais touchers sur WebKit : le dire à l'utilisateur au lieu d'annoncer « vérifié sur iPhone ».
 
 ## Commandes et méthode
@@ -91,10 +93,10 @@ en commençant par les gestes de l'ancien séquenceur au doigt.
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à d du 26/12 (annulation, lecture, « Mes morceaux », séquenceur).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
 - **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
-  Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Dernier balayage complet : 25/12, 262 verts, 22 rouges (dont ces six) et 4 sans verdict, tous connus.
+  Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI à lire au dernier commit. Dernier balayage complet : 25/12, 262 verts, 22 rouges (dont ces six) et 4 sans verdict, tous connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.
