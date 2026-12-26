@@ -7161,3 +7161,7 @@ L'appli n'a pas bougé (`?v=` inchangé). Les six bancs étaient rouges pour qua
 - **Le cadenas** (`vignettes_guitare`, caché derrière l'arrêt du banc) : il attendait l'ancien vert vif, retiré au lot B du 25/12. Il compare le bouton au vert « allumé » commun, et « libéré » exige le retour à l'orange (« pas vert vif » était toujours vrai).
 
 **Résultat** : `sequenceur_tailles` 56, `sequenceur_barre` 80, `synchro_reglages` 42, `vignettes_guitare` 64, `zoom` 8, `structure_feuille` 61, aucun rouge. **Sabotages** : douze sur deux copies, deux par banc, tous vus.
+
+**CI du lot e (`968b7d7`) rouge sur WebKit**, sans lien avec les bancs : `fichiers/pdf-options` « diagrammes » a dépassé 45 s trois fois de suite. Il en prenait 40 à 45 aux trois envois d'avant ; cette machine-là était un tiers plus lente. Mesuré ici au calme :
+14 s de réglages, puis 10 à 13 s par vrai PDF. Test coupé en deux (réglages grisés / nombre de pages), aucun contrôle retiré, et 90 s pour tout le groupe : à deux WebKit en même temps, quatre de ses tests dépassent 45 s. 14 / 14 sur WebKit, deux sabotages vus.
+Deux autres tests y ont échoué une fois puis passé : `lecture/pause-et-depart` « la frise », `robustesse/etats-vides` « une partie vide entre deux parties pleines ».

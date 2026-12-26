@@ -53,6 +53,8 @@ const parolesDe = (lignes: string[], placements: object[] = []) => ({
 const AVEC_ACCORDS = [{ type: 'char', charIndex: 0, chordIndex: 0 }, { type: 'char', charIndex: 8, chordIndex: 1 }];
 
 test.describe('Options du PDF de la grille @fichiers', () => {
+  // Presque chaque test fabrique un ou plusieurs vrais PDF : 10 à 13 s pièce sur WebKit au calme, le double machine chargée. Les 45 s communes n'y laissaient aucune marge (CI du 26/12).
+  test.describe.configure({ timeout: 90_000 });
   test('la boîte propose la largeur des cases, la taille et le nombre des diagrammes, une page par partie et les paroles @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: troisParties() });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
@@ -129,7 +131,9 @@ test.describe('Options du PDF de la grille @fichiers', () => {
     expect(pagesPdf(await exporter(page, { saut: true, mesures: '2' }))).toBeGreaterThanOrEqual(3);   // Court (1) + Long coupé (au moins 2)
   });
 
-  test('diagrammes : sans eux, taille et nombre par ligne sont grisés ; avec eux, plus grands et moins par ligne = plus de pages @critique @ordinateur', async ({ ouvrirAppli }) => {
+  // UN SEUL TEST JUSQU'AU 26/12, coupé en deux : sur WebKit il durait 40 à 45 s pour une limite de 45 (14 s de réglages, puis 10 à 13 s par vrai PDF), et la CI a fini par le voir
+  // rouge trois fois de suite. Moins d'accords n'aurait rien donné : à huit, « grands » tient aussi sur une page et la comparaison ne prouve plus rien.
+  test('diagrammes : sans eux, taille et nombre par ligne sont grisés ; rallumés, ils se règlent @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: accordsN(14) }], 'Diag') });
     await choisirDansMenuFichiers(page, /Exporter en PDF/);
     await interrupteur(page, 'Diagrammes des accords sur le PDF').click();   // éteint (il était allumé) : l'onglet disparaît et ses réglages sont grisés
@@ -141,6 +145,10 @@ test.describe('Options du PDF de la grille @fichiers', () => {
     await expect(liste(page, 'Taille des diagrammes')).toBeEnabled();
     await expect(liste(page, 'Diagrammes par ligne')).toBeEnabled();
     await fenetre(page).getByRole('button', { name: 'Annuler' }).click();
+  });
+
+  test('diagrammes : plus grands et moins par ligne = plus de pages @critique @ordinateur', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: reglagesMorceau([{ titre: 'Couplet', accords: accordsN(14) }], 'Diag') });
     const serre = await exporter(page, { diagrammes: true, diagTaille: 'petits', diagLigne: '6' });
     const large = await exporter(page, { diagrammes: true, diagTaille: 'grands', diagLigne: '2' });
     expect(pagesPdf(large)).toBeGreaterThan(pagesPdf(serre));
