@@ -1358,6 +1358,10 @@ function ordreArbreDossiers(folders, songs, tri) {
     visiter('');
     return sortie;
 }
+// Les dossiers cochés SANS ceux qui sont déjà contenus dans un autre dossier coché : « Rock » et « Rock/Années 80 » cochés ensemble ne font qu'un seul déplacement.
+const sommetsDossiers = (dossiers) => dossiers.filter(d => !dossiers.some(x => x !== d && dossierContient(x, d)));
+// « 2 dossiers, 3 morceaux » : ce que compte la sélection (barre du bas, étiquette du glissé, messages).
+const compteFichiers = (nbDossiers, nbMorceaux) => [nbDossiers ? `${nbDossiers} dossier${nbDossiers > 1 ? 's' : ''}` : '', nbMorceaux ? `${nbMorceaux} morceau${nbMorceaux > 1 ? 'x' : ''}` : ''].filter(Boolean).join(', ');
 // Ordre des dossiers (leurs noms) : `songs` sert à connaître la date du plus récent morceau de chacun.
 function trierDossiers(folders, songs, tri) {
     const signe = tri.sens === 'desc' ? -1 : 1;
@@ -13989,6 +13993,7 @@ class HarmoHubApp {
         this.lockBodyScroll();
         this._rechercheFichiers = '';
         this._selFichiers = new Set(); this._ancreFichier = null;
+        this._selDossiers = new Set(); this._ancreDossier = null;
         this.renderFilesPanel();
         // Clavier de la liste (une seule fois) : Ctrl / Cmd + A sélectionne tout ce qui est affiché, Suppr supprime la sélection (avec confirmation), Échap la défait.
         if (!this._clavierFichiers) {
@@ -13998,15 +14003,17 @@ class HarmoHubApp {
                 if (!this.filesOpen || !e.target || !e.target.closest || e.target.closest('input:not(.file-select), select, textarea')) return;
                 if (this._rechercheFichiers === undefined) return;
                 const sel = this._selFichiers || (this._selFichiers = new Set());
+                const selDossiers = this._selDossiers || (this._selDossiers = new Set());
+                // Ctrl+A ne prend que les MORCEAUX : avec les dossiers en plus, « Déplacer vers… » empilerait toute la bibliothèque dans un seul dossier.
                 if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
                     e.preventDefault(); e.stopPropagation();
                     document.querySelectorAll('#settings-panel-files .file-row').forEach(r => sel.add(r.dataset.id));
                     document.querySelectorAll('#settings-panel-files .file-row').forEach(r => { r.classList.add('selectionne'); const k = r.querySelector('.file-select'); if (k) k.checked = true; });
                     this.majBarreSelectionFichiers();
-                } else if ((e.key === 'Delete') && sel.size) {
+                } else if ((e.key === 'Delete') && (sel.size || selDossiers.size)) {
                     e.preventDefault(); e.stopPropagation(); this.supprimerSelectionFichiers();
-                } else if (e.key === 'Escape' && sel.size) {
-                    e.preventDefault(); e.stopPropagation(); sel.clear(); this.renderFilesPanel();
+                } else if (e.key === 'Escape' && (sel.size || selDossiers.size)) {
+                    e.preventDefault(); e.stopPropagation(); sel.clear(); selDossiers.clear(); this.renderFilesPanel();
                 }
             }, true);
         }
@@ -14804,6 +14811,10 @@ class HarmoHubApp {
         const selection = this._selFichiers;
         const idsExistants = new Set(songs.map(x => x.id));
         [...selection].forEach(id => { if (!idsExistants.has(id)) selection.delete(id); });
+        // Les DOSSIERS cochés (26/12) vivent à côté : un dossier n'a pas d'identifiant, il est son chemin.
+        if (!this._selDossiers) this._selDossiers = new Set();
+        const selDossiers = this._selDossiers;
+        [...selDossiers].forEach(nom => { if (!folders.includes(nom)) selDossiers.delete(nom); });
         const songsTries = trierMorceaux(songs.filter(correspond), tri);
         const replies = lireDossiersReplies();
         const groups = folders.map(name => ({
@@ -14833,8 +14844,11 @@ class HarmoHubApp {
         // Tonalité et tempo de chaque morceau sur sa ligne (« C majeur · 96 BPM · 12 accord(s) · … ») : de quoi choisir sans ouvrir. Absents d'un vieux morceau : omis.
         const metaMorceau = (song) => {
             const i = NOTES.indexOf(song.root);
-            const tonalite = i < 0 ? '' : `${noteNameForPc(i, useFlatsForKey(i, song.mode))} ${MODE_LABELS[song.mode] || 'majeur'} · `;
-            return tonalite + (song.bpm > 0 ? `${song.bpm} BPM · ` : '');
+            const tonalite = i < 0 ? '' : `${noteNameForPc(i, useFlatsForKey(i, song.mode))} ${MODE_LABELS[song.mode] || 'majeur'}`;
+            // Trois morceaux séparés : à l'ordinateur la feuille de style les range en COLONNES (tonalité, date) ; au téléphone ils se lisent à la suite, avec leurs « · ».
+            return (tonalite ? `<span class="fm-ton">${tonalite}<span class="fm-sep"> · </span></span>` : '')
+                + `<span class="fm-reste">${song.bpm > 0 ? `${song.bpm} BPM · ` : ''}${chordCount(song)} accord(s)</span>`
+                + (this.showSavedDate ? `<span class="fm-date"><span class="fm-sep"> · </span>${fmtDate(song.savedAt)}</span>` : '');
         };
 
         // Le tri : deux critères (un groupe segmenté, comme les autres choix de la fenêtre) et le sens, dont le libellé dit ce qu'il fait.
@@ -14853,16 +14867,29 @@ class HarmoHubApp {
                 <button type="button" id="files-replier" class="btn-sec" title="Replier tous les dossiers">Tout replier</button>
                 <button type="button" id="files-deplier" class="btn-sec" title="Déplier tous les dossiers">Tout déplier</button>`}
             </div>`;
+        // À L'ORDINATEUR, les en-têtes de colonne REMPLACENT le groupe « Trier » (la feuille de style montre l'un ou l'autre) : un clic trie, un second inverse, la flèche
+        // dit le sens. Ils sont dans le même bloc collant que la recherche, juste au-dessus de la liste.
+        const COLONNES = [['nom', 'Nom'], ['tonalite', 'Tonalité'], ['date', 'Modifié']];
+        const colonnesHtml = `
+                <div id="files-colonnes" class="files-colonnes" role="group" aria-label="Trier la liste">
+                    ${COLONNES.map(([cle, nom]) => {
+                        const actif = tri.critere === cle;
+                        const inverse = SENS[cle][tri.sens === 'asc' ? 'desc' : 'asc'];
+                        return `<button type="button" class="files-colonne" data-tri="${cle}" aria-pressed="${actif}"${actif ? ` data-sens="${tri.sens}"` : ''} aria-label="${nom}${actif ? ` : ${SENS[cle][tri.sens]}. Inverser` : ' : trier'}" title="${actif ? `${SENS[cle][tri.sens]} — cliquer pour ${inverse}` : `Trier : ${SENS[cle][cle === 'date' ? 'desc' : 'asc']}`}">${nom}${actif ? `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${tri.sens === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'}"/></svg>` : ''}</button>`;
+                    }).join('')}
+                </div>`;
         const rechercheHtml = `
             <div class="files-recherche">
-                <input type="search" id="files-recherche" placeholder="Rechercher un morceau ou un dossier…" aria-label="Rechercher un morceau ou un dossier" value="${escapeHtml(this._rechercheFichiers || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                <input type="search" id="files-recherche" placeholder="Rechercher un morceau ou un dossier…" aria-label="Rechercher un morceau ou un dossier" value="${escapeHtml(this._rechercheFichiers || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search">${colonnesHtml}
             </div>`;
         const nbRes = songsTries.length;
         const resultatsHtml = requete ? `<div class="files-resultats" role="status" aria-live="polite">${nbRes === 0 ? 'Aucun morceau ne correspond.' : `${nbRes} morceau${nbRes > 1 ? 'x' : ''} trouvé${nbRes > 1 ? 's' : ''}`}</div>` : '';
 
         host.innerHTML = `<div class="files-entete">${toolbar}${triHtml}</div>${rechercheHtml}` + resultatsHtml + groups.filter(g => requete ? g.songs.length > 0 : (g.name !== null ? !ancetreReplie(g.name) : g.songs.length > 0)).map(g => `
-            <details class="file-group"${requete || !replies.has(g.name || '') ? ' open' : ''} style="--niveau:${requete ? 0 : g.profondeur}">
+            <details class="file-group${g.name && selDossiers.has(g.name) ? ' selectionne' : ''}"${requete || !replies.has(g.name || '') ? ' open' : ''} style="--niveau:${requete ? 0 : g.profondeur}">
                 <summary>
+                    ${g.name ? `<input type="checkbox" class="file-select dossier-select" aria-label="Sélectionner le dossier « ${escapeHtml(libelleDossier(g.name))} »"${selDossiers.has(g.name) ? ' checked' : ''}>
+                    <span class="file-poignee dossier-poignee" title="Glisser dans un autre dossier" aria-hidden="true">⋮⋮</span>` : ''}
                     <svg class="icon chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     <span class="file-group-name" data-folder="${escapeHtml(g.name || '')}"${g.name && g.profondeur ? ` title="${escapeHtml(libelleDossier(g.name))}"` : ''}>${g.name ? escapeHtml(requete ? libelleDossier(g.name) : nomFeuilleDossier(g.name)) : 'Sans dossier'}</span>
                     <span class="count">(${g.total})</span>
@@ -14885,7 +14912,7 @@ class HarmoHubApp {
                         <span class="file-poignee" title="Glisser vers un dossier" aria-hidden="true">⋮⋮</span>
                         <div class="file-info">
                             <span class="file-name">${escapeHtml(s.name)}${s.id === currentId ? ' — <em>ouvert</em>' : ''}</span>
-                            <span class="file-meta">${metaMorceau(s)}${chordCount(s)} accord(s)${this.showSavedDate ? ' · ' + fmtDate(s.savedAt) : ''}</span>
+                            <span class="file-meta">${metaMorceau(s)}</span>
                         </div>
                         <div class="file-actions">
                             <select class="file-folder-select" title="Déplacer vers un dossier">${folderOptions(s.folder)}</select>
@@ -14903,7 +14930,7 @@ class HarmoHubApp {
                             </button>
                         </div>
                     </div>`).join('')}
-            </details>`).join('') + `<div class="files-selection" id="files-selection" role="region" aria-label="Sélection de morceaux" hidden></div>`;
+            </details>`).join('') + `<div class="files-selection" id="files-selection" role="region" aria-label="Sélection" hidden></div>`;
 
         // L'état replié / déplié de chaque dossier est retenu (FI-07) ; pendant une recherche tout est ouvert et rien n'est retenu.
         if (!requete) host.querySelectorAll('details.file-group').forEach(d => d.addEventListener('toggle', () => {
@@ -14940,7 +14967,7 @@ class HarmoHubApp {
             row.querySelector('.file-poignee').onpointerdown = (e) => {
                 if (e.button !== undefined && e.button !== 0) return;
                 e.preventDefault();
-                this.glisserMorceauxFichiers(e, e.currentTarget, id);
+                this.glisserFichiers(e, e.currentTarget, { id });
             };
             row.querySelector('[data-action="open"]').onclick = () => this.openSongFromFiles(id);
             row.querySelector('[data-action="rename"]').onclick = () => this.startInlineRenameSong(id);
@@ -14967,6 +14994,20 @@ class HarmoHubApp {
             const nameEl = group.querySelector('.file-group-name');
             const folderName = nameEl && nameEl.dataset.folder;
             if (folderName) {
+                const entete = group.querySelector('summary'), caseSel = entete.querySelector('.dossier-select'), poignee = entete.querySelector('.dossier-poignee');
+                // Ni la case ni la poignée ne replient le dossier ; Ctrl / Cmd / Maj + clic sur l'en-tête le coche, comme sur le nom d'un morceau.
+                caseSel.onclick = (e) => { e.stopPropagation(); this.basculerSelectionDossier(folderName, e.shiftKey, caseSel.checked); };
+                poignee.onclick = (e) => { e.preventDefault(); e.stopPropagation(); };
+                poignee.onpointerdown = (e) => {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    e.preventDefault();
+                    this.glisserFichiers(e, poignee, { dossier: folderName });
+                };
+                entete.addEventListener('click', (e) => {
+                    if (!(e.ctrlKey || e.metaKey || e.shiftKey) || e.target.closest('button, input')) return;
+                    e.preventDefault();
+                    this.basculerSelectionDossier(folderName, e.shiftKey);
+                });
                 this.attachContextMenuTrigger(group.querySelector('summary'), () => ({ type: 'folder', name: folderName }));
             }
         });
@@ -14983,6 +15024,14 @@ class HarmoHubApp {
                 ecrireTriFichiers({ critere: b.dataset.tri, sens: b.dataset.tri === 'date' ? 'desc' : 'asc' });   // récents d'abord ; sinon A → Z, do → si, lents d'abord
                 this.renderFilesPanel();
                 const actif = document.querySelector(`#files-tri [data-tri="${b.dataset.tri}"]`); if (actif) actif.focus();
+            };
+        });
+        document.querySelectorAll('#files-colonnes [data-tri]').forEach(b => {
+            b.onclick = () => {
+                const t = lireTriFichiers(), critere = b.dataset.tri;
+                ecrireTriFichiers({ critere, sens: t.critere === critere ? (t.sens === 'asc' ? 'desc' : 'asc') : (critere === 'date' ? 'desc' : 'asc') });
+                this.renderFilesPanel();
+                const actif = document.querySelector(`#files-colonnes [data-tri="${critere}"]`); if (actif) actif.focus();
             };
         });
         const sens = document.getElementById('files-tri-sens');
@@ -15016,78 +15065,145 @@ class HarmoHubApp {
         this.majBarreSelectionFichiers();
     }
 
+    // La même chose pour un dossier : cocher, et Maj = tous les dossiers affichés entre le dernier touché et celui-ci. Cocher un dossier ne coche pas ses morceaux : ils le suivent.
+    basculerSelectionDossier(nom, plage = false, valeur) {
+        const sel = this._selDossiers || (this._selDossiers = new Set());
+        const groupes = [...document.querySelectorAll('#settings-panel-files .file-group')].map(g => ({ g, nom: g.querySelector('.file-group-name').dataset.folder })).filter(x => x.nom);
+        const noms = groupes.map(x => x.nom);
+        if (plage && this._ancreDossier && noms.includes(this._ancreDossier)) {
+            const a = noms.indexOf(this._ancreDossier), b = noms.indexOf(nom);
+            noms.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => sel.add(x));
+        } else {
+            const veut = valeur === undefined ? !sel.has(nom) : valeur;
+            if (veut) sel.add(nom); else sel.delete(nom);
+            this._ancreDossier = nom;
+        }
+        groupes.forEach(x => {
+            x.g.classList.toggle('selectionne', sel.has(x.nom));
+            x.g.querySelector('.dossier-select').checked = sel.has(x.nom);
+        });
+        this.majBarreSelectionFichiers();
+    }
+
     majBarreSelectionFichiers() {
         const barre = document.getElementById('files-selection');
         if (!barre) return;
-        const sel = this._selFichiers || new Set();
-        if (sel.size === 0) { barre.hidden = true; barre.innerHTML = ''; return; }
-        const dossiers = loadFolders().slice().sort(comparerNoms);
-        const n = sel.size;
+        const sel = this._selFichiers || new Set(), selD = this._selDossiers || new Set();
+        const n = sel.size + selD.size;
+        if (n === 0) { barre.hidden = true; barre.innerHTML = ''; return; }
+        // On ne propose pas un dossier coché (ni ce qu'il contient) comme destination de lui-même.
+        const dossiers = loadFolders().filter(d => ![...selD].some(x => dossierContient(x, d))).sort(comparerNoms);
         barre.hidden = false;
         barre.innerHTML = `
-            <strong class="files-selection-n">${n} morceau${n > 1 ? 'x' : ''} sélectionné${n > 1 ? 's' : ''}</strong>
+            <strong class="files-selection-n">${compteFichiers(selD.size, sel.size)} sélectionné${n > 1 ? 's' : ''}</strong>
             <select id="files-sel-dossier" aria-label="Déplacer la sélection vers un dossier" title="Déplacer la sélection vers un dossier">
                 <option value="">Déplacer vers…</option>
-                <option value="__aucun__">Sans dossier</option>
-                ${dossiers.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
+                <option value="__aucun__">${sel.size ? 'Sans dossier' : 'Premier niveau'}</option>
+                ${dossiers.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(libelleDossier(d))}</option>`).join('')}
             </select>
             <button type="button" class="btn-sec" id="files-sel-export" title="Sauvegarde des morceaux choisis, dans un seul fichier">Sauvegarde</button>
-            <button type="button" class="btn-sec" id="files-sel-supprimer" title="Supprimer les morceaux choisis">Supprimer</button>
+            <button type="button" class="btn-sec" id="files-sel-supprimer" title="Supprimer la sélection">Supprimer</button>
             <button type="button" class="btn-sec" id="files-sel-aucun" title="Tout désélectionner">Désélectionner</button>`;
         document.getElementById('files-sel-dossier').onchange = (e) => {
             const v = e.target.value; if (!v) return;
-            this.moveSongsToFolder([...sel], v === '__aucun__' ? null : v);
+            // Refusé (nom déjà pris) : la liste revient à « Déplacer vers… », sinon rechoisir la même destination ne ferait plus rien.
+            if (!this.deplacerFichiers([...selD], [...sel], v === '__aucun__' ? null : v)) e.target.value = '';
         };
-        document.getElementById('files-sel-aucun').onclick = () => { sel.clear(); this.renderFilesPanel(); };
+        document.getElementById('files-sel-aucun').onclick = () => { sel.clear(); selD.clear(); this.renderFilesPanel(); };
         document.getElementById('files-sel-export').onclick = () => this.exporterSelectionFichiers();
         document.getElementById('files-sel-supprimer').onclick = () => this.supprimerSelectionFichiers();
     }
 
     async exporterSelectionFichiers() {
-        const ids = new Set(this._selFichiers || []);
-        const songs = loadSongs().filter(s => ids.has(s.id));
-        if (!songs.length) return;
+        const ids = new Set(this._selFichiers || []), dossiers = [...(this._selDossiers || [])];
+        const songs = loadSongs().filter(s => ids.has(s.id) || dossiers.some(d => dossierContient(d, s.folder)));   // un dossier coché apporte tous ses morceaux
+        if (!songs.length) { if (dossiers.length) this.flashHint('Aucun morceau dans cette sélection'); return; }
         const blob = new Blob([JSON.stringify(enveloppeSauvegarde(songs, null, false), null, 2)], { type: 'application/json' });
         const res = await enregistrerFichier(blob, { morceau: `${songs.length} morceaux`, type: 'Selection', extension: 'json', dossier: 'morceaux', racine: null });
         this.flashHint(messageEnregistrement(res, `${songs.length} morceau${songs.length > 1 ? 'x' : ''} sauvegardé${songs.length > 1 ? 's' : ''}`), 2800);
     }
 
+    // Un dossier coché se supprime comme avec sa corbeille : ses sous-dossiers partent avec lui, ses morceaux remontent dans le dossier parent — sauf ceux qui sont cochés eux-mêmes.
     async supprimerSelectionFichiers() {
         const ids = new Set(this._selFichiers || []);
+        const dossiers = sommetsDossiers([...(this._selDossiers || [])]);
         const songs = loadSongs();
         const aSupprimer = songs.filter(s => ids.has(s.id));
-        if (!aSupprimer.length) return;
+        if (!aSupprimer.length && !dossiers.length) return;
+        const dossierDe = (s) => dossiers.find(d => dossierContient(d, s.folder));
+        const remontent = songs.filter(s => !ids.has(s.id) && dossierDe(s)).length;
+        const nbDossiers = loadFolders().filter(f => dossiers.some(d => dossierContient(d, f))).length;   // sous-dossiers compris : c'est ce qui va disparaître
+        const quoi = compteFichiers(nbDossiers, aSupprimer.length);
         const ouvert = aSupprimer.some(s => s.id === getCurrentSongId());
-        if (!confirm(`Supprimer ${aSupprimer.length} morceau${aSupprimer.length > 1 ? 'x' : ''} ?${ouvert ? ' Le morceau ouvert sera fermé.' : ''} Ils restent dans l'historique des Paramètres, et Ctrl+Z les ramène juste après.`)) return;
+        const phrases = [`Supprimer ${quoi} ?`];
+        if (ouvert) phrases.push('Le morceau ouvert sera fermé.');
+        if (remontent) phrases.push(remontent > 1 ? `${remontent} morceaux de ces dossiers seront gardés : ils remontent d'un niveau.` : '1 morceau de ces dossiers sera gardé : il remonte d\'un niveau.');
+        phrases.push(aSupprimer.length ? 'Ils restent dans l\'historique des Paramètres, et Ctrl+Z les ramène juste après.' : 'Ctrl+Z pour annuler juste après.');
+        if (!confirm(phrases.join(' '))) return;
         aSupprimer.forEach(song => this.gardeVersion('avant-suppression-morceau', `Avant la suppression de « ${song.name} »`, song));
         this.pushFilesUndo();
-        saveSongs(songs.filter(s => !ids.has(s.id)));
+        if (dossiers.length) saveFolders(loadFolders().filter(f => !dossiers.some(d => dossierContient(d, f))));
+        const restent = songs.filter(s => !ids.has(s.id));
+        restent.forEach(s => { const d = dossierDe(s); if (d) s.folder = parentDossier(d) || null; });
+        saveSongs(restent);
         this._selFichiers.clear();
+        if (this._selDossiers) this._selDossiers.clear();
         if (ouvert) { setCurrentSongId(null); await this.newSong(true); }
         this.refreshSongList();
         if (this.filesOpen) this.renderFilesPanel();
-        this.flashHint(`${aSupprimer.length} morceau${aSupprimer.length > 1 ? 'x' : ''} supprimé${aSupprimer.length > 1 ? 's' : ''}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
+        this.flashHint(`${quoi} supprimé${nbDossiers + aSupprimer.length > 1 ? 's' : ''}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
     }
 
-    // Le glisser : on attrape la poignée d'une ligne, une étiquette suit le pointeur, le dossier survolé s'entoure ; on lâche, c'est déplacé. Échap annule.
-    glisserMorceauxFichiers(e, poignee, idDepart) {
-        const sel = this._selFichiers || (this._selFichiers = new Set());
-        const ids = sel.has(idDepart) ? [...sel] : [idDepart];
+    // Le glisser : on attrape la poignée d'une ligne ou d'un dossier (26/12), une étiquette suit le pointeur, le dossier survolé s'entoure ; on lâche, c'est déplacé. Échap
+    // annule. Attraper un élément de la sélection emporte toute la sélection, dossiers et morceaux ensemble. Un dossier ne s'entoure que si y lâcher change quelque chose :
+    // jamais le dossier qu'on tient, ni ce qu'il contient, ni l'endroit où l'on est déjà.
+    glisserFichiers(e, poignee, { id = null, dossier = null }) {
+        const sel = this._selFichiers || (this._selFichiers = new Set()), selD = this._selDossiers || (this._selDossiers = new Set());
+        const tout = id !== null ? sel.has(id) : selD.has(dossier);
+        const ids = tout ? [...sel] : (id !== null ? [id] : []);
+        const dossiers = tout ? [...selD] : (dossier ? [dossier] : []);
+        const panneau = document.getElementById('settings-panel-files');
         const defilable = document.querySelector('#files-overlay .settings-content');
+        const nomDuGroupe = (g) => g.querySelector('.file-group-name').dataset.folder || '';
         try { poignee.setPointerCapture(e.pointerId); } catch (err) { /* déjà relâché */ }
-        const lignes = ids.map(i => document.querySelector(`#settings-panel-files .file-row[data-id="${CSS.escape(i)}"]`)).filter(Boolean);
+        const lignes = ids.map(i => panneau.querySelector(`.file-row[data-id="${CSS.escape(i)}"]`)).filter(Boolean)
+            .concat([...panneau.querySelectorAll('details.file-group')].filter(g => dossiers.some(d => dossierContient(d, nomDuGroupe(g)))));
         lignes.forEach(l => l.classList.add('file-row-glisse'));
         document.body.classList.add('files-glisse');
         const fantome = document.createElement('div');
         fantome.className = 'files-fantome';
-        fantome.textContent = ids.length === 1 ? (loadSongs().find(s => s.id === ids[0]) || {}).name || '1 morceau' : `${ids.length} morceaux`;
+        fantome.textContent = ids.length + dossiers.length > 1 ? compteFichiers(dossiers.length, ids.length)
+            : dossiers.length ? nomFeuilleDossier(dossiers[0]) : (loadSongs().find(s => s.id === ids[0]) || {}).name || '1 morceau';
         document.body.appendChild(fantome);
+        // Quand aucun morceau n'est « Sans dossier », ce groupe n'est pas affiché : on le montre le temps du geste, sinon rien ne pourrait ressortir au premier niveau.
+        let provisoire = null;
+        if (![...panneau.querySelectorAll('details.file-group')].some(g => !nomDuGroupe(g)) && this.prevoirDeplacement(dossiers, ids, null).nombre) {
+            provisoire = document.createElement('details');
+            provisoire.className = 'file-group';
+            provisoire.innerHTML = '<summary><span class="file-group-name" data-folder="">Sans dossier</span></summary>';
+            document.getElementById('files-selection').before(provisoire);
+        }
         let cible = null, bouge = false;
-        const dossierSous = (x, y) => { const el = document.elementFromPoint(x, y); const g = el && el.closest('#settings-panel-files details.file-group'); return g || null; };
+        const accepte = new Map();   // dossier -> y lâcher change-t-il quelque chose ? (calculé une fois par dossier survolé)
+        const dossierSous = (x, y) => {
+            const el = document.elementFromPoint(x, y); const g = el && el.closest('#settings-panel-files details.file-group');
+            if (!g) return null;
+            const nom = nomDuGroupe(g);
+            if (!accepte.has(nom)) { const p = this.prevoirDeplacement(dossiers, ids, nom || null); accepte.set(nom, !p.dansLuiMeme && p.nombre > 0); }
+            return accepte.get(nom) ? g : null;
+        };
         const marquer = (g) => {
             document.querySelectorAll('#settings-panel-files .file-group-cible').forEach(x => x.classList.remove('file-group-cible'));
             if (g) g.classList.add('file-group-cible');
         };
+        // Le relâchement d'un glissé produit parfois un « clic » sur l'en-tête où il finit : sans ce garde-fou, il replierait le dossier.
+        const avalerClic = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+        const finDuClic = () => {
+            document.removeEventListener('pointerup', finDuClic, true); document.removeEventListener('pointercancel', finDuClic, true);
+            setTimeout(() => document.removeEventListener('click', avalerClic, true), 0);
+        };
+        document.addEventListener('click', avalerClic, true);
+        document.addEventListener('pointerup', finDuClic, true); document.addEventListener('pointercancel', finDuClic, true);
         const bouger = (ev) => {
             bouge = true;
             fantome.style.left = (ev.clientX + 14) + 'px'; fantome.style.top = (ev.clientY + 10) + 'px';
@@ -15104,9 +15220,10 @@ class HarmoHubApp {
             document.body.classList.remove('files-glisse');
             fantome.remove(); marquer(null);
             lignes.forEach(l => l.classList.remove('file-row-glisse'));
+            const nom = cible ? nomDuGroupe(cible) : '';
+            if (provisoire) provisoire.remove();
             if (annule || !bouge || !cible) return;
-            const nom = (cible.querySelector('.file-group-name') || {}).dataset ? (cible.querySelector('.file-group-name').dataset.folder || '') : '';
-            this.moveSongsToFolder(ids, nom || null);
+            this.deplacerFichiers(dossiers, ids, nom || null);
         };
         const relache = () => finir(false);
         const annuler = () => finir(true);
@@ -15359,24 +15476,61 @@ class HarmoHubApp {
 
     // Déplace plusieurs morceaux d'un coup (sélection, glisser-déposer) : UNE étape d'annulation, et un message qui dit où ils sont allés avec « Annuler »
     // (essai neutre FI-12 : « aucun retour après un déplacement : le morceau disparaît de la vue »). Rend le nombre de morceaux réellement déplacés.
-    moveSongsToFolder(ids, folder) {
-        folder = folder ? (nettoyerCheminDossier(folder) || null) : null;
-        const songs = loadSongs();
-        const voulus = new Set(ids);
-        const cibles = songs.filter(s => voulus.has(s.id) && (s.folder || null) !== (folder || null));
-        if (!cibles.length) return 0;
-        this.pushFilesUndo();
-        cibles.forEach(s => { s.folder = folder || null; });
-        saveSongs(songs);
-        if (folder) {
-            const folders = loadFolders();
-            if (!folders.includes(folder)) saveFolders(avecAncetres([...folders, folder]));
+    moveSongsToFolder(ids, folder) { return this.deplacerFichiers([], ids, folder); }
+
+    // Ce que ferait un déplacement, sans rien écrire : les dossiers qui changent de chemin (`changements`, ancien -> nouveau) et les morceaux qui changent de dossier.
+    // Un morceau coché DANS un dossier coché ne compte pas à part : il suit son dossier et y garde sa place.
+    prevoirDeplacement(dossiers, ids, folder) {
+        const sommets = sommetsDossiers(dossiers), voulus = new Set(ids);
+        const changements = new Map(sommets.filter(d => parentDossier(d) !== (folder || '')).map(d => [d, (folder ? folder + SEP_DOSSIER : '') + nomFeuilleDossier(d)]));
+        const morceaux = loadSongs().filter(s => voulus.has(s.id) && !sommets.some(d => dossierContient(d, s.folder)) && (s.folder || null) !== (folder || null));
+        return { changements, morceaux, nombre: changements.size + morceaux.length, dansLuiMeme: !!folder && sommets.some(d => dossierContient(d, folder)) };
+    }
+
+    // Pourquoi ces dossiers ne peuvent pas prendre ces chemins (« » s'ils le peuvent). Pas de fusion : un nom déjà pris à l'arrivée refuse tout le geste.
+    refusCheminsDossiers(changements) {
+        const folders = loadFolders(), pris = new Set();
+        for (const [ancien, nouveau] of changements) {
+            if (folders.includes(nouveau) || pris.has(nouveau)) return `Le dossier « ${libelleDossier(nouveau)} » existe déjà`;
+            if (dossierContient(ancien, nouveau)) return 'Un dossier ne peut pas entrer dans lui-même';
+            pris.add(nouveau);
         }
+        return '';
+    }
+
+    // Change le chemin de dossiers (renommer = changer la fin, déplacer = changer le début) : les sous-dossiers, les morceaux, l'état replié et la sélection suivent.
+    // `songs` est modifié sur place et enregistré ici ; l'étape d'annulation est à la charge de l'appelant, qui peut y joindre autre chose.
+    ecrireCheminsDossiers(changements, songs, folders) {
+        const ailleurs = (n) => { for (const [ancien, nouveau] of changements) if (dossierContient(ancien, n)) return nouveau + n.slice(ancien.length); return n; };
+        saveFolders(avecAncetres([...new Set([...folders, ...changements.keys()].map(ailleurs))]));
+        songs.forEach(s => { if (s.folder) s.folder = ailleurs(s.folder); });
+        saveSongs(songs);
+        ecrireDossiersReplies(new Set([...lireDossiersReplies()].map(ailleurs)));
+        if (this._selDossiers) this._selDossiers = new Set([...this._selDossiers].map(ailleurs));
+    }
+
+    // Déplace d'un coup des dossiers ET des morceaux (barre de sélection, glisser) : une étape d'annulation, un message. `folder` nul = premier niveau, « Sans dossier ».
+    // Rend le nombre d'éléments déplacés (0 = refusé, ou rien à faire).
+    deplacerFichiers(dossiers, ids, folder) {
+        folder = folder ? (nettoyerCheminDossier(folder) || null) : null;
+        const { changements, morceaux, nombre, dansLuiMeme } = this.prevoirDeplacement(dossiers, ids, folder);
+        const refus = dansLuiMeme ? 'Un dossier ne peut pas entrer dans lui-même' : this.refusCheminsDossiers(changements);
+        if (refus) { this.flashHint(refus); return 0; }
+        if (!nombre) return 0;
+        this.pushFilesUndo();
+        const songs = loadSongs(), aRanger = new Set(morceaux.map(s => s.id));
+        songs.forEach(s => { if (aRanger.has(s.id)) s.folder = folder; });
+        const folders = loadFolders();
+        if (folder && !folders.includes(folder)) folders.push(folder);
+        if (changements.size) this.ecrireCheminsDossiers(changements, songs, folders);
+        else { saveSongs(songs); if (folder) { const complets = avecAncetres(folders); if (complets.length !== loadFolders().length) saveFolders(complets); } }
         if (this._selFichiers) this._selFichiers.clear();
+        if (this._selDossiers) this._selDossiers.clear();
         this.renderFilesPanel();
-        const n = cibles.length;
-        this.flashHint(`${n === 1 ? '« ' + cibles[0].name + ' » déplacé' : n + ' morceaux déplacés'} vers ${folder ? '« ' + folder + ' »' : '« Sans dossier »'}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
-        return n;
+        const quoi = nombre > 1 ? compteFichiers(changements.size, morceaux.length) : `« ${morceaux.length ? morceaux[0].name : nomFeuilleDossier([...changements.keys()][0])} »`;
+        const ou = folder ? `vers « ${libelleDossier(folder)} »` : morceaux.length ? 'vers « Sans dossier »' : 'au premier niveau';
+        this.flashHint(`${quoi} déplacé${nombre > 1 ? 's' : ''} ${ou}`, 6000, { libelle: 'Annuler', fait: () => this.filesUndo() });
+        return nombre;
     }
 
     // Choix de « + Nouveau dossier… » dans le select d'un morceau : le select se change lui-même
@@ -15474,17 +15628,11 @@ class HarmoHubApp {
         const commit = () => {
             const trimmed = nettoyerCheminDossier(input.value);
             if (trimmed && trimmed !== oldName) {
-                const folders = loadFolders();
-                if (folders.includes(trimmed)) { this.flashHint(`Le dossier « ${trimmed} » existe déjà`); this.renderFilesPanel(); return; }
-                if (dossierContient(oldName, trimmed)) { this.flashHint('Un dossier ne peut pas entrer dans lui-même'); this.renderFilesPanel(); return; }
+                const changements = new Map([[oldName, trimmed]]);
+                const refus = this.refusCheminsDossiers(changements);
+                if (refus) { this.flashHint(refus); this.renderFilesPanel(); return; }
                 this.pushFilesUndo();
-                const ailleurs = (n) => dossierContient(oldName, n) ? trimmed + n.slice(oldName.length) : n;   // le dossier et tout ce qu'il contient
-                const liste = folders.map(ailleurs);
-                if (!folders.includes(oldName)) liste.push(trimmed);
-                saveFolders(avecAncetres([...new Set(liste)]));
-                const songs = loadSongs();
-                songs.forEach(s => { if (s.folder) s.folder = ailleurs(s.folder); });
-                saveSongs(songs);
+                this.ecrireCheminsDossiers(changements, loadSongs(), loadFolders());
             }
             this.renderFilesPanel();
         };
@@ -15984,8 +16132,19 @@ class HarmoHubApp {
     // ---------- Annuler / Rétablir dans la fenêtre Fichiers ----------
     // Historique dédié, séparé des deux autres : un instantané combiné {folders, songs} avant chaque
     // action (créer/renommer/supprimer un dossier, renommer/supprimer/déplacer un morceau).
+    instantaneFichiers() { return JSON.stringify({ folders: loadFolders(), songs: loadSongs(), replies: [...lireDossiersReplies()] }); }
+    // Un dossier qui réapparaît sous son ancien chemin (déplacement ou renommage annulé) retrouve son état replié ; les autres gardent celui d'aujourd'hui, car
+    // replier un dossier n'est pas une action qu'on annule.
+    remettreFichiers(etat) {
+        const avant = new Set(loadFolders()), alors = new Set(etat.replies || []), replies = lireDossiersReplies();
+        etat.folders.filter(f => !avant.has(f)).forEach(f => { if (alors.has(f)) replies.add(f); else replies.delete(f); });
+        ecrireDossiersReplies(replies);
+        saveFolders(etat.folders);
+        saveSongs(etat.songs);
+    }
+
     pushFilesUndo() {
-        this.filesUndoStack.push(JSON.stringify({ folders: loadFolders(), songs: loadSongs() }));
+        this.filesUndoStack.push(this.instantaneFichiers());
         const deborde = this.filesUndoStack.length > this.undoLimit;
         if (deborde) this.filesUndoStack.shift();
         this.filesRedoStack = [];
@@ -15995,10 +16154,9 @@ class HarmoHubApp {
 
     filesUndo() {
         if (this.filesUndoStack.length === 0) { this.flashHint('Rien à annuler dans les fichiers'); return; }
-        this.filesRedoStack.push(JSON.stringify({ folders: loadFolders(), songs: loadSongs() }));
+        this.filesRedoStack.push(this.instantaneFichiers());
         const prev = JSON.parse(this.filesUndoStack.pop());
-        saveFolders(prev.folders);
-        saveSongs(prev.songs);
+        this.remettreFichiers(prev);
         this.refreshSongList();
         if (this.filesOpen) this.renderFilesPanel();
         this.updateGlobalUndoRedoButtons();
@@ -16007,10 +16165,9 @@ class HarmoHubApp {
 
     filesRedo() {
         if (this.filesRedoStack.length === 0) { this.flashHint('Rien à rétablir dans les fichiers'); return; }
-        this.filesUndoStack.push(JSON.stringify({ folders: loadFolders(), songs: loadSongs() }));
+        this.filesUndoStack.push(this.instantaneFichiers());
         const next = JSON.parse(this.filesRedoStack.pop());
-        saveFolders(next.folders);
-        saveSongs(next.songs);
+        this.remettreFichiers(next);
         this.refreshSongList();
         if (this.filesOpen) this.renderFilesPanel();
         this.updateGlobalUndoRedoButtons();

@@ -8544,3 +8544,46 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     #progression-sections .prog-section > .chord-grid { padding-bottom: 10px; }
     #progression-sections .prog-section:has(> .chord-grid):not(:last-child) { margin-bottom: 0; }   /* la dernière garde ses 10 px : la poignée du cadre s'y pose */
 }
+
+/* =====================================================================================================
+   « MES MORCEAUX » (26/12) — DOSSIERS QU'ON COCHE ET QU'ON GLISSE, COLONNES TRIABLES À L'ORDINATEUR.
+   ===================================================================================================== */
+.file-group.selectionne:not(.file-group-cible) > summary { background-image: linear-gradient(rgba(255, 255, 255, .07), rgba(255, 255, 255, .07)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.file-group > summary:hover .file-poignee, .file-group.selectionne > summary .file-poignee { opacity: 1; }
+.file-group.file-row-glisse { opacity: .4; }
+.files-colonnes { display: none; }
+@media (max-width: 899px) {
+    .dossier-poignee { display: none; }   /* au téléphone la source et le dossier ne tiennent pas à l'écran : on coche, puis « Déplacer vers… » */
+}
+@media (min-width: 900px) {
+    .files-modal { max-width: 900px; }
+    /* Les en-têtes de colonne remplacent le groupe « Trier » ; « Tout replier / déplier » remontent à côté de la barre d'outils, une rangée de moins. */
+    .files-tri-label, #files-tri, #files-tri-sens, .files-tri-espace { display: none; }
+    .files-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+    .files-entete .files-toolbar { flex: 1 1 auto; margin-bottom: 0; }
+    .files-entete .files-tri { margin: 0; }
+    .files-recherche { padding-bottom: 0; }
+
+    /* Mêmes largeurs dans les en-têtes et dans les lignes. Tout est calé à DROITE : le retrait d'un sous-dossier ne décale que le nom. */
+    #settings-panel-files { --col-tonalite: 104px; --col-date: 128px; --col-actions: 270px; }
+    .files-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) var(--col-tonalite) var(--col-date) var(--col-actions); gap: 10px; margin-top: 4px; padding: 0 6px; border-bottom: 1px solid var(--border); }
+    .files-colonne {
+        display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-width: 0; height: var(--bouton-h, 32px); margin-left: -8px; padding: 0 8px;
+        border: 0; border-radius: var(--rayon-bouton, 7px); background: transparent; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; cursor: pointer;
+    }
+    .files-colonne:first-child { margin-left: 50px; }   /* au-dessus des noms, passé la case et la poignée */
+    .file-poignee { width: 20px; }                      /* à 14 px, les points touchaient le nom */
+    .files-colonne:hover, .files-colonne[aria-pressed="true"] { color: var(--text-main); }
+    .files-colonne:hover { background: var(--fond-bouton-sombre-survol); }
+    .files-colonne .icon { width: 13px; height: 13px; flex: none; }
+
+    .file-info { display: grid; grid-template-columns: minmax(0, 1fr) var(--col-tonalite) var(--col-date); column-gap: 10px; }
+    .file-info .file-name { grid-column: 1; grid-row: 1; }
+    .file-meta { display: contents; }
+    .file-meta > span { font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fm-sep { display: none; }
+    .fm-reste { grid-column: 1; grid-row: 2; }
+    .fm-ton { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+    .fm-date { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+    .file-actions { width: var(--col-actions); justify-content: flex-end; }
+}

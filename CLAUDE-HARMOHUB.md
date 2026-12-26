@@ -14,21 +14,12 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Deux lots à faire, l'un après l'autre, sans rien redemander** : l'utilisateur a dit « Tu peux faire les deux après clear et reprise » (26/12). Un commit, un envoi et une CI verte par lot. Aucun code n'est écrit.
+**Un lot à faire, sans rien redemander** : l'utilisateur a dit « Tu peux faire les deux après clear et reprise » (26/12) ; le lot c (« Mes morceaux ») est livré, reste le lot d.
 Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles ont bougé.
 
 **Les lots**
 
-- [ ] **Lot c — « Mes morceaux »** (`script.js`, tout est dans `renderFilesPanel`, l. ~14800 à 15120). Ce qui existe : sous-dossiers (un dossier = un NOM en chemin « Rock/Années 80 », `SEP_DOSSIER`), cocher et glisser des MORCEAUX, tri Nom / Modifié / Tonalité.
-  - **c1. Glisser un dossier dans un autre.** Même geste que les morceaux (`glisserMorceauxFichiers`, l. 15073 : poignée, étiquette, cible entourée, Échap annule). Le déplacement existe déjà dans `startInlineRenameFolder` (l. 15465, fonction
-    `ailleurs` : le dossier, ses sous-dossiers et les morceaux suivent) : l'extraire en une fonction commune. Lâcher sur « Sans dossier » = remonter au premier niveau. Refuser soi-même et ses propres sous-dossiers, pendant le geste (cible non entourée).
-    Nom déjà pris à l'arrivée : refuser avec le message existant (décidé, pas de fusion). Les dossiers repliés (`harmohub_dossiers_replies`) doivent suivre le nouveau chemin : aujourd'hui, renommer les oublie.
-  - **c2. Plusieurs dossiers à la fois.** Case à cocher sur l'en-tête du dossier, `_selFichiers` ne connaît que des id de morceaux : prévoir une sélection de dossiers à côté. La barre du bas compte les deux (« 2 dossiers, 3 morceaux »).
-    « Déplacer vers… » et le glisser emportent tout ; un dossier et son sous-dossier cochés = un seul déplacement. UNE étape d'annulation (`pushFilesUndo`) et le message avec « Annuler », comme `moveSongsToFolder` (l. 15362).
-  - **c3. Colonnes triables.** À l'ordinateur, des en-têtes Nom · Tonalité · Modifié au-dessus de la liste (clic = trier, second clic = inverser, flèche) REMPLACENT le groupe « Trier » (décidé : pas deux commandes pour la même chose) ; le téléphone garde le groupe.
-    **Pas de tri par tempo** (refusé le 09/12). Même réglage retenu et synchronisé (`lireTriFichiers`, `trierMorceaux`, l. 1303-1335).
-  - Pièges : `saveFolders` note la synchro (un dossier = un nom), donc tester renommage et déplacement dans `synchro/sous-dossiers.spec.ts` ; cliquer la case ou la poignée d'un `<summary>` ne doit pas replier le dossier.
-  - Tests : `tests/e2e/fichiers/` (`sous-dossiers`, `selection-glisser`, `tri`, `telephone`, `recherche-fenetre`), `synchro/sous-dossiers`. `tri.spec.ts` clique le groupe « Trier » : à réécrire pour les en-têtes à l'ordinateur.
+- [x] **Lot c — « Mes morceaux »** : glisser un dossier, cocher plusieurs dossiers, colonnes triables (journal, « lot c »).
 - [ ] **Lot d — séquenceur** (`sequenceur.js`). Mesuré le 26/12 à 1440, 1600 et 1920 px.
   - **d1. Nom de la partie sur grand écran.** Au-delà de 1500 px, il n'est qu'en petit (12 px, gris) dans la barre d'outils : « Couplet 1/2 ». Le bandeau `#sq-partie` (« Couplet · ligne 1 sur 2 », 25 px de haut) existe déjà mais s'arrête à 1499 px
     (`style.css` l. ~8201) : l'étendre à toutes les largeurs dès 900 px, et retirer alors le nom de la barre d'outils (`.sq-ligne-nom`, `.sq-ligne-n`) pour ne pas le dire deux fois ; les flèches ▲ ▼ restent.
@@ -41,9 +32,10 @@ Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles o
     Le réglage pour le couper existe (`metronomeCountIn`). Pause, Stop et saut pendant le décompte doivent l'effacer.
   - Tests : `tests/e2e/sequenceur/` (`ouverture`, `vues`, `plein-ecran`, `retours-23-12`), `lecture/` (`lecture-stop`, `vitesse-metronome`, `pause-et-depart`) ; bancs `sequenceur_ligne`, `sequenceur_plein`, `sequenceur_pendant_lecture`.
 
-**Après ces deux lots**, à lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+**Après ce lot**, à lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Mes morceaux, 26/12** : colonnes Nom · Tonalité · Modifié à la place de « Trier » ; fenêtre un peu plus large (900 px) ; Ctrl+A ne prend que les morceaux ; un nom de dossier déjà pris refuse tout le déplacement ; « Supprimer » des dossiers cochés garde leurs morceaux.
 - **Lecture, 26/12** : « Lecture » devient « Pause » (Espace aussi), Stop revient au départ ; reprise au début de l'accord ; un clic sur un numéro de mesure place le départ au lieu de tracer une plage (tirer la trace
   toujours) ; la frise du bas se clique et se glisse ; changer le tempo en jouant ne repart plus du début.
 - **Lots C à H, 25/12** : menu du clic droit en quatre groupes ; import et export seulement dans « Fichiers » ; suppression d'une partie sans question, avec « Annuler » ; quatre suites proposées sur une grille vide ; octave écrite seulement
@@ -77,7 +69,7 @@ Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles o
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270200`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270300`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.

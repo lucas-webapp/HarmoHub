@@ -51,6 +51,29 @@ test.describe('Les sous-dossiers dans le cloud @synchro', () => {
     expect(await dossiersLocaux(b)).toEqual(['Metal', 'Metal/Années 80']);
   });
 
+  test('DÉPLACER le dossier sur A (case cochée, « Premier niveau ») le déplace sur B avec son morceau, et « Annuler » le ramène des deux côtés @critique @ordinateur', async ({ ouvrirAppli, nouvelAppareilOuvert }, testInfo) => {
+    const a = await ouvrirAppli({ reglages: BIBLIO });
+    const email = emailDe(testInfo);
+    const uid = await connecter(a, email);
+    await attendreSynchronise(a);
+    const b = await nouvelAppareilOuvert();
+    await connecter(b, email);
+    await attendreNomsLocaux(b, ['Rouge']);
+    await attendreSynchronise(b);
+
+    await ouvrirMesMorceaux(a);
+    await groupe(a, 'Années 80').locator('.dossier-select').check();
+    await fenetreMorceaux(a).getByRole('combobox', { name: 'Déplacer la sélection vers un dossier' }).selectOption({ label: 'Premier niveau' });
+    await expect.poll(() => dossiersCloud(uid), { timeout: 20_000 }).toEqual(['Années 80', 'Rock']);
+    await expect.poll(() => dossierDuMorceau(b), { timeout: 30_000 }).toBe('Années 80');
+    await expect.poll(() => dossiersLocaux(b), { timeout: 20_000 }).toEqual(['Années 80', 'Rock']);
+
+    await a.keyboard.press('Control+z');
+    await expect.poll(() => dossiersCloud(uid), { timeout: 20_000 }).toEqual(['Rock', 'Rock/Années 80']);
+    await expect.poll(() => dossierDuMorceau(b), { timeout: 30_000 }).toBe('Rock/Années 80');
+    await expect.poll(() => dossiersLocaux(b), { timeout: 20_000 }).toEqual(['Rock', 'Rock/Années 80']);
+  });
+
   test('supprimer le parent sur A supprime le sous-dossier sur B ; le morceau reste, « Sans dossier » @ordinateur', async ({ ouvrirAppli, nouvelAppareilOuvert }, testInfo) => {
     const a = await ouvrirAppli({ reglages: BIBLIO });
     repondreAuxBoitesNatives(a, true);

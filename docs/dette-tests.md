@@ -7119,3 +7119,16 @@ reste (`.apercu-pied .apercu-etat`). Le test élargit la police exprès ; sabota
   au lieu de 9,5 ; `filet_sequenceur_et_sortie` : son « vide » était la règle). Lecture et séquenceur sur six autres appareils : 584 verts, 6 rouges, tous dus aux tests.
 - **Leçons des rouges** : une page qui gèle plus de 0,25 s après l'heure d'un accord n'allume pas sa case (file `Tone.Draw`, identique sur la version publiée) ; les tests de reprise jouent donc à vitesse normale. « Métronome
   coupé » lisait « lecture finie » avant qu'elle ait commencé (2 fois sur 10 sur WebKit, version publiée aussi) : il attend maintenant le premier décompte, 12 sur 12.
+
+## Session du 26/12 (suite) — lot c : « Mes morceaux », dossiers et colonnes
+
+- **Glisser un dossier (c1)** : une poignée sur l'en-tête, même geste que les morceaux (`glisserFichiers`, qui remplace `glisserMorceauxFichiers`). Le dossier, ses sous-dossiers et leurs morceaux suivent. Une cible ne s'entoure que si y
+  lâcher change quelque chose : ni le dossier tenu, ni ce qu'il contient, ni l'endroit où l'on est déjà (vaut aussi pour les morceaux). Nom déjà pris : tout le geste est refusé, avec le message. « Sans dossier » n'est pas affiché quand
+  aucun morceau n'y est : il apparaît le temps du geste, sinon rien ne pouvait ressortir au premier niveau (défaut qui existait aussi pour les morceaux).
+- **Plusieurs dossiers (c2)** : case sur l'en-tête, Ctrl et Maj + clic, `_selDossiers` à côté de `_selFichiers`. Un seul chemin pour la barre et le glisser : `deplacerFichiers`. Un dossier, son sous-dossier et un morceau dedans, tous cochés =
+  un déplacement. « Supprimer » suit la règle de la corbeille d'un dossier (ses morceaux remontent d'un niveau, sauf ceux qui sont cochés eux-mêmes) ; « Sauvegarde » prend les morceaux des dossiers cochés. Décidé : Ctrl+A ne prend que
+  les morceaux (« Déplacer vers… » aurait empilé toute la bibliothèque dans un dossier).
+- **Colonnes (c3)**, à l'ordinateur : Nom · Tonalité · Modifié remplacent le groupe « Trier », et les lignes ont vraiment ces colonnes, calées à droite (le retrait d'un sous-dossier ne décale que le nom). La fenêtre passe de 820 à 900 px ; « Tout
+  replier / déplier » montent dans la barre d'outils (une rangée de moins). Le téléphone garde le groupe ; il gagne la case des dossiers, sans poignée.
+- **Replis** : renommer un dossier replié le rouvrait. Son état suit maintenant son chemin (`ecrireCheminsDossiers`), et revient avec « Annuler » (`remettreFichiers`).
+- **Tests** : `fichiers/dossiers-glisser.spec.ts` (14 cas), un cas dans `synchro/sous-dossiers`, `tri` et deux cas de `sous-dossiers` réécrits pour les en-têtes. Douze sabotages sur trois copies, tous vus.

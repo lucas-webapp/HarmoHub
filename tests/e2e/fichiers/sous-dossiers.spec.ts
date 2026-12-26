@@ -182,24 +182,25 @@ test.describe('Tri de « Mes morceaux » par tonalité et par tempo @fichiers', 
     { id: 'e', nom: 'Écho', accords: UN, root: 'A#', mode: 'maj', bpm: 100, savedAt: Date.UTC(2026, 10, 1) },
   ], []);
   const ordre = async (page: Page) => (await fenetreMorceaux(page).locator('.file-name').allTextContents()).map(t => t.replace(/\s+—\s*ouvert/, '').trim());
-  const segment = (page: Page, nom: string) => fenetreMorceaux(page).getByRole('radio', { name: nom, exact: true });
+  const segment = (page: Page, nom: string) => fenetreMorceaux(page).getByRole('radio', { name: nom, exact: true });   // téléphone
+  const colonne = (page: Page, nom: string) => fenetreMorceaux(page).locator('#files-colonnes').getByRole('button', { name: new RegExp('^' + nom) });   // ordinateur
 
   test('Tonalité : do majeur, do mineur, ré… ; le sens s\'inverse ; sans tonalité en dernier dans les deux sens @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: MORCEAUX });
     await ouvrirMesMorceaux(page);
-    await segment(page, 'Tonalité').click();
+    await colonne(page, 'Tonalité').click();
     expect(await ordre(page)).toEqual(['Cime', 'Brume', 'Aube', 'Écho', 'Dune']);
-    await expect(fenetreMorceaux(page).locator('#files-tri-sens')).toHaveText('C → B');
-    await fenetreMorceaux(page).locator('#files-tri-sens').click();
+    await expect(colonne(page, 'Tonalité')).toHaveAccessibleName('Tonalité : C → B. Inverser');
+    await colonne(page, 'Tonalité').click();
     expect(await ordre(page)).toEqual(['Écho', 'Aube', 'Brume', 'Cime', 'Dune']);
   });
 
   test('plus de tri par tempo (retour du 09/12) ; un tri « tempo » retenu avant retombe sur Modifié, récents d\'abord @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: { ...MORCEAUX, harmohub_tri_fichiers: JSON.stringify({ critere: 'tempo', sens: 'asc' }) } });
     await ouvrirMesMorceaux(page);
-    await expect(segment(page, 'Tempo')).toHaveCount(0);
-    await expect(segment(page, 'Modifié')).toHaveAttribute('aria-checked', 'true');
-    await expect(fenetreMorceaux(page).locator('#files-tri-sens')).toHaveText('Récents d\'abord');
+    await expect(fenetreMorceaux(page).locator('[data-tri="tempo"]')).toHaveCount(0);
+    await expect(colonne(page, 'Modifié')).toHaveAttribute('aria-pressed', 'true');
+    await expect(colonne(page, 'Modifié')).toHaveAccessibleName('Modifié : Récents d\'abord. Inverser');
   });
 
   test('téléphone : les trois critères de tri sont atteignables au doigt @mobile', async ({ ouvrirAppli }) => {
