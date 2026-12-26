@@ -14,12 +14,34 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Rien de prévu.** L'essai du 24/12 (lots A à H, 25/12) puis l'ordre des annulations et la lecture (lots a et b, 26/12) sont livrés ; journal, « Session du 25/12 » et « du 26/12 ». À la reprise : relire « À lui faire valider » avec lui, puis lui proposer les pistes ci-dessous.
+**Deux lots à faire, l'un après l'autre, sans rien redemander** : l'utilisateur a dit « Tu peux faire les deux après clear et reprise » (26/12). Un commit, un envoi et une CI verte par lot. Aucun code n'est écrit.
+Références de lignes au commit `ca4ff4f` ; les retrouver par le nom si elles ont bougé.
 
-**Autres pistes, à lui proposer ensuite** (en lettres, pour ne pas les confondre avec ses numéros) :
-- (c) « Mes morceaux » : glisser un dossier dans un autre, déplacer plusieurs dossiers, colonnes triables.
-- (d) Séquenceur : bandeau de la partie aussi au-delà de 1500 px ; « toute la partie » sur ordinateur ; décompte visible.
-- (e) Bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+**Les lots**
+
+- [ ] **Lot c — « Mes morceaux »** (`script.js`, tout est dans `renderFilesPanel`, l. ~14800 à 15120). Ce qui existe : sous-dossiers (un dossier = un NOM en chemin « Rock/Années 80 », `SEP_DOSSIER`), cocher et glisser des MORCEAUX, tri Nom / Modifié / Tonalité.
+  - **c1. Glisser un dossier dans un autre.** Même geste que les morceaux (`glisserMorceauxFichiers`, l. 15073 : poignée, étiquette, cible entourée, Échap annule). Le déplacement existe déjà dans `startInlineRenameFolder` (l. 15465, fonction
+    `ailleurs` : le dossier, ses sous-dossiers et les morceaux suivent) : l'extraire en une fonction commune. Lâcher sur « Sans dossier » = remonter au premier niveau. Refuser soi-même et ses propres sous-dossiers, pendant le geste (cible non entourée).
+    Nom déjà pris à l'arrivée : refuser avec le message existant (décidé, pas de fusion). Les dossiers repliés (`harmohub_dossiers_replies`) doivent suivre le nouveau chemin : aujourd'hui, renommer les oublie.
+  - **c2. Plusieurs dossiers à la fois.** Case à cocher sur l'en-tête du dossier, `_selFichiers` ne connaît que des id de morceaux : prévoir une sélection de dossiers à côté. La barre du bas compte les deux (« 2 dossiers, 3 morceaux »).
+    « Déplacer vers… » et le glisser emportent tout ; un dossier et son sous-dossier cochés = un seul déplacement. UNE étape d'annulation (`pushFilesUndo`) et le message avec « Annuler », comme `moveSongsToFolder` (l. 15362).
+  - **c3. Colonnes triables.** À l'ordinateur, des en-têtes Nom · Tonalité · Modifié au-dessus de la liste (clic = trier, second clic = inverser, flèche) REMPLACENT le groupe « Trier » (décidé : pas deux commandes pour la même chose) ; le téléphone garde le groupe.
+    **Pas de tri par tempo** (refusé le 09/12). Même réglage retenu et synchronisé (`lireTriFichiers`, `trierMorceaux`, l. 1303-1335).
+  - Pièges : `saveFolders` note la synchro (un dossier = un nom), donc tester renommage et déplacement dans `synchro/sous-dossiers.spec.ts` ; cliquer la case ou la poignée d'un `<summary>` ne doit pas replier le dossier.
+  - Tests : `tests/e2e/fichiers/` (`sous-dossiers`, `selection-glisser`, `tri`, `telephone`, `recherche-fenetre`), `synchro/sous-dossiers`. `tri.spec.ts` clique le groupe « Trier » : à réécrire pour les en-têtes à l'ordinateur.
+- [ ] **Lot d — séquenceur** (`sequenceur.js`). Mesuré le 26/12 à 1440, 1600 et 1920 px.
+  - **d1. Nom de la partie sur grand écran.** Au-delà de 1500 px, il n'est qu'en petit (12 px, gris) dans la barre d'outils : « Couplet 1/2 ». Le bandeau `#sq-partie` (« Couplet · ligne 1 sur 2 », 25 px de haut) existe déjà mais s'arrête à 1499 px
+    (`style.css` l. ~8201) : l'étendre à toutes les largeurs dès 900 px, et retirer alors le nom de la barre d'outils (`.sq-ligne-nom`, `.sq-ligne-n`) pour ne pas le dire deux fois ; les flèches ▲ ▼ restent.
+  - **d2. Voir toute la partie d'un coup.** Le séquenceur montre la LIGNE de la grille (sa décision du 14/11, `docs/decisions-13-14-11.md` point 3) : cela reste le réglage de départ. Ajouter un interrupteur « Toute la partie » dans les réglages du
+    séquenceur (`dessinerReglages`, ids `sq-r-…`), retenu par appareil, ordinateur seulement ; allumé, `ligneMontree` (l. 997) rend tous les accords et la grille défile de côté, en suivant la lecture. Avec lui, ▲ ▼ passent d'une partie à l'autre.
+    **Ne PAS remettre le choix de portée** « Toute la partie | Cet accord » : retiré le 14/11 (« ces boutons compliquent un peu l'application ») ; tout agit toujours sur l'accord choisi. Appliquer un rythme partout existe déjà : clic droit, « Ce rythme pour
+    toute la partie », ou plusieurs accords sélectionnés.
+  - **d3. Décompte visible.** Il ne s'écrit que dans `#current-chord-display`, à gauche du clavier (« Décompte 2 / 4 », et le mot déborde de sa colonne à 1600 px) : clavier et guitare fermés, on ne voit rien. Le montrer aussi dans la barre de lecture,
+    toujours à l'écran, et allumer les chiffres 1 2 3 4 de la règle du séquenceur sur l'accord de départ (`.sq-temps`). Code : boucle `countInBeats` de `playProgression` (l. ~7588). Garder le compteur sur la mesure de DÉPART pendant le décompte (EB-17, testé).
+    Le réglage pour le couper existe (`metronomeCountIn`). Pause, Stop et saut pendant le décompte doivent l'effacer.
+  - Tests : `tests/e2e/sequenceur/` (`ouverture`, `vues`, `plein-ecran`, `retours-23-12`), `lecture/` (`lecture-stop`, `vitesse-metronome`, `pause-et-depart`) ; bancs `sequenceur_ligne`, `sequenceur_plein`, `sequenceur_pendant_lecture`.
+
+**Après ces deux lots**, à lui proposer : (e) bancs historiques à réécrire pour les Paramètres par onglets : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Lecture, 26/12** : « Lecture » devient « Pause » (Espace aussi), Stop revient au départ ; reprise au début de l'accord ; un clic sur un numéro de mesure place le départ au lieu de tracer une plage (tirer la trace
@@ -58,6 +80,7 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270200`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
+- **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
 **Bancs historiques, rouges connus** (tout autre rouge est à examiner) :
@@ -92,7 +115,7 @@ Mis à jour le 26/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a et b du 26/12 (annulation, lecture).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **Derniers contrôles (26/12, lots a et b)** : avant-envoi 478 verts ; 87 bancs ciblés sans régression ; lecture et séquenceur verts sur sept appareils. Dernier balayage complet : 25/12, 262 verts, 22 rouges et 4 sans verdict, tous connus.
+- **Derniers contrôles (26/12, lots a et b)** : avant-envoi 478 verts ; 87 bancs ciblés sans régression ; lecture et séquenceur verts sur sept appareils. CI de `ca4ff4f` verte sur les sept appareils. Dernier balayage complet : 25/12, 262 verts, 22 rouges et 4 sans verdict, tous connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.
