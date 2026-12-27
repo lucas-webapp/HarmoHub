@@ -229,7 +229,7 @@ test.describe('Séquenceur — gestes pratiques @sequenceur @ordinateur', () => 
     expect(v.jouees).toBeGreaterThan(6);
     if (doigt) { expect(v.ligne).toBe(29); return; }                    // tablette : des lignes resserrées seraient trop fines pour le doigt (26 px, et la case en déborde de 3 depuis le lot B)
     expect(v.visibles).toBe(v.jouees);                                 // C3, E3 et F3 étaient sous la douzième ligne
-    expect(v.ligne).toBeGreaterThanOrEqual(18);                        // les noms des notes restent lisibles
+    expect(v.ligne).toBeGreaterThanOrEqual(17);                        // 14 px + 3 d'écart (18 + 3 avant le 27/12) : les noms y restent lisibles, voir lignes-fines.spec.ts
     await expect(grille(page).locator('.sq-nom').first()).toBeVisible();
     // Une fenêtre plus haute donne des lignes plus hautes ; une note posée AU-DESSUS de tout le reste ne les resserre pas sous la souris.
     await page.setViewportSize({ width: 1440, height: 1080 });

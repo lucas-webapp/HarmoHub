@@ -7178,3 +7178,17 @@ Parti de tests instables sur WebKit en CI (`pause-et-depart` « la frise », `et
   90 s pour ce groupe, comme `pdf-options`.
 - **WebKit plantait dans la VM** (« Page crashed » dès `setContent`, `dmesg` : `llvmpipe … invalid opcode`) : la machine avait changé de processeur en cours de session. `export GALLIUM_OVERRIDE_CPU_CAPS=sse4.1` avant la commande suffit.
 - **Contrôles** : avant-envoi 497 verts ; 39 bancs ciblés : 36 verts, 2 rouges connus (`mobile_scroll`, `seq_tiroir_flottant`), 1 sans verdict (`smoke`) ; nouveaux tests, frise, pause, décompte et réglages sur Firefox, WebKit, iPhone, iPad et Edge : 87 verts.
+
+## Session du 27/12 — lot g : des lignes plus fines dans la vue Piano
+
+« Sur Garageband, les lignes sont plus petites » (l'utilisateur). Ordinateur à la souris seulement ; vue Accord, téléphone et tablette gardent leurs tailles.
+
+- **Hauteur** : 14 à 20 px au lieu de 18 à 26 (`LIGNE_PIANO_MIN`, `LIGNE_PIANO_MAX`), et la part de fenêtre visée passe de 0,4 à 0,324. `lignesFines()` dit quand elles s'appliquent. Le plafond de 47 % ne bouge pas : il ne sert qu'aux parties très étendues.
+- **Mesuré** (Cmaj7 Am7 Dm7 G7) : 1440 × 900, 18 → 14 px, panneau 552 → 489 px, 21 → 22 lignes ; les cases d'accords, coupées en deux avant, sont entières. 1366 × 768 : panneau 489 px comme avant, mais les 12 notes jouées sont visibles au lieu de 10. C Am F G : 510 → 438 px.
+- **Noms** : ils disparaissaient sous 18 px, ils restent en 9 px. La barre remplit mieux sa ligne (12 px sur 17). Seuls son haut et son bas sont réglés : un premier essai avec `inset` écrasait `soude-g` / `soude-d` et hachait les notes tenues, vu à l'image et pas dans les mesures.
+- **Main qui dérive** : pour un geste surtout horizontal, la note tient sa ligne jusqu'à 15 px au moins (les sept dixièmes d'une ligne de 17 px n'en faisaient plus que 12).
+- **Hauteur choisie** : une hauteur réglée à la main l'emporte toujours. Remettre le curseur à 26 px, la valeur par défaut, ne se retenait pas après un rechargement ; c'est sans effet visible avant, plus maintenant : clé `harmohubSequenceurLigneChoisie`.
+- **Tests** : `sequenceur/lignes-fines.spec.ts` (4 cas), seuil de `gestes-pratiques` EF-13 porté de 18 à 17 (14 + 3 d'écart). **Sabotages** : sept, tous vus.
+- **Contrôles** : module `sequenceur` 189 verts ; avant-envoi 498 verts et un rouge sans lien (ci-dessous) ; 157 verts sur Firefox, WebKit, Edge, tablette, Android et iPhone (séquenceur) ; 63 bancs ciblés : 58 verts, 4 rouges connus (`seq_dup_drag`, `seq_repere_glisse`,
+  `seq_tiroir_flottant`, `sequenceur` « trois sons »), 1 sans verdict (`smoke`).
+- **Test instable corrigé** : `fichiers/dossiers-glisser` « un dossier replié le reste » saisissait la poignée entre la fermeture du dossier et le redessin de la liste. Rejoué en série : 7 rouges sur 8 sur la version d'avant ce lot. Il attend maintenant le redessin : 15 verts sur 15.

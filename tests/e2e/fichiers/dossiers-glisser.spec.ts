@@ -117,6 +117,9 @@ test.describe('Glisser un dossier dans un autre @fichiers @ordinateur', () => {
     await ouvrirMesMorceaux(page);
     await groupe(page, 'Rock/Années 80').locator('.file-group-name').click();
     await expect(groupe(page, 'Rock/Années 80')).toHaveJSProperty('open', false);
+    // Le navigateur ferme le dossier tout de suite, l'appli redessine la liste juste après (événement « toggle ») : on attend que le sous-dossier ait disparu, sinon la poignée
+    // saisie est celle d'une ligne remplacée (rouge 7 fois sur 8 rejoué en série, le 27/12).
+    await expect(groupe(page, 'Rock/Années 80/Live')).toHaveCount(0);
     await saisirPoignee(page, poigneeDe(page, 'Rock/Années 80'));
     await menerSur(page, 'Jazz');
     await page.mouse.up();

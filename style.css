@@ -6626,8 +6626,6 @@ body.avec-barre-selection .toast { bottom: 132px; }
     .sq-case.niv-doux .sq-note { background: linear-gradient(180deg, rgba(var(--sq-rgb), 0.32), rgba(var(--sq-rgb), 0.18)); border-color: rgba(var(--sq-rgb), 0.55); }
     .sq-case.niv-fort .sq-note { background: linear-gradient(180deg, rgba(var(--sq-rgb), 0.85), rgba(var(--sq-rgb), 0.6)); border-width: 2px; border-color: rgb(var(--sq-rgb)); }
     .sq-case.libre .sq-note { border-style: dashed; }
-    /* Les noms de notes disparaissent des cases sous ~24 px de haut (cahier 3 bis). */
-    .sequenceur.lignes-basses .sq-note { font-size: 0; }
 }
 
 /* ======================================================================================================
@@ -8598,3 +8596,13 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 #play-prog[data-decompte] .transport-icon { visibility: hidden; }
 #play-prog[data-decompte]::after { content: attr(data-decompte); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 #sq-grille .sq-temps.decompte { color: var(--accent); background-image: linear-gradient(rgba(0, 230, 118, .22), rgba(0, 230, 118, .22)); border-radius: 4px; font-size: 13px; font-weight: 800; }
+
+/* =====================================================================================================
+   SÉQUENCEUR, LIGNES FINES (27/12) — « sur Garageband, les lignes sont plus petites ». La vue Piano descend à 14 px de ligne ; les noms, qui disparaissaient sous 18 px, restent.
+   ===================================================================================================== */
+@media (min-width: 900px) {
+    /* La barre remplit mieux sa ligne (2 px et 3 px au lieu de 3 et 4) : c'est elle qu'on attrape, et c'est la place du nom. Seulement le haut et le bas : les côtés et les coins
+       disent la note TENUE (`soude-g`, `soude-d`), cette règle plus précise les écraserait. */
+    .sequenceur.lignes-basses .sq-note { top: 2px; bottom: 3px; font-size: 9px; line-height: 1; }
+    .sequenceur.lignes-basses .sq-etiq { font-size: 10px; line-height: 1; }
+}

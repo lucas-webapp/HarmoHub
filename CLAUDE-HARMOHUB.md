@@ -14,16 +14,12 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**PROCHAIN LOT (g), accepté par lui le 27/12 : « Ok tu peux faire cela après le clear et reprise. sur Garageband, les lignes sont plus petites ».** Réduire la hauteur des lignes de la vue Piano du séquenceur. Le commencer sans rien redemander.
-- **Aujourd'hui** (mesuré à 1440 × 900) : 18 à 26 px selon l'étendue du morceau (`hauteurLigne`, `LIGNE_PIANO_MIN = 18`, plafond `this.ligne` = 26, `sequenceur.js` vers 108-112 et 1244-1265), plus 3 px d'écart. Cmaj7 Am7 Dm7 G7 : 18 px, 22 lignes, panneau de 552 px.
-- **À faire** : je proposais 16 à 22 px ; il trouve celles de GarageBand plus petites, donc viser **14 à 20 px** (décidé) et vérifier à l'image. Garder les noms de notes DANS les barres, un peu plus petits (promis) : ils disparaissent sous 18 px (`.lignes-basses .sq-note { font-size: 0 }`, `style.css` vers 6630).
-  La place gagnée va à la grille d'accords, le nombre de notes visibles ne baisse pas. Vérifier que les barres s'attrapent encore bien à la souris (déplacer, étirer les bords) ; si 14 px gêne, remonter à 16 et le lui dire.
-- **Ne bougent pas** : vue Accord, téléphone, tablette (au doigt). Une hauteur choisie par lui (`_ligneChoisie`) reste prioritaire. `placePiano` se calcule sur `LIGNE_DEFAUT` : ne pas changer cette constante, la vue Accord s'en sert.
-- **Bancs et tests à rejouer** : mots `sequenceur`, `probe_seq_adaptatif`, `volet_hauteur_poignee`, `sentinelle` ; e2e module `sequenceur`.
+**Rien de prévu.** Le lot (g), des lignes plus fines dans la vue Piano, est livré le 27/12.
 
-**Ensuite, à lui proposer** : (h) réécrire les bancs encore rouges de la liste « rouges connus » plus bas, en commençant par les gestes de l'ancien séquenceur au doigt.
+**À lui proposer** : (h) réécrire les bancs encore rouges de la liste « rouges connus » plus bas, en commençant par les gestes de l'ancien séquenceur au doigt.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Vue Piano, 27/12** : lignes de 14 à 20 px (18 à 26 avant), noms en 9 px dans les barres ; si 14 px gêne à la souris, remonter à 16 (`LIGNE_PIANO_MIN`).
 - **Mes morceaux, 26/12** : colonnes Nom · Tonalité · Modifié à la place de « Trier » ; fenêtre un peu plus large (900 px) ; Ctrl+A ne prend que les morceaux ; un nom de dossier déjà pris refuse tout le déplacement ; « Supprimer » des dossiers cochés garde leurs morceaux.
 - **Séquenceur, 26/12** : « Toute la partie » dans ses réglages (éteint au départ) ; nom de la partie au-dessus des notes à toutes les largeurs ; le décompte s'écrit en chiffres SUR le bouton de lecture et s'allume dans la règle.
 - **Lecture, 26/12** : « Lecture » devient « Pause » (Espace aussi), Stop revient au départ ; reprise au début de l'accord ; un clic sur un numéro de mesure place le départ au lieu de tracer une plage (tirer la trace
@@ -59,7 +55,7 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612270500`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612271410`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
@@ -99,8 +95,9 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée) et le lot g du 27/12 (lignes fines de la vue Piano).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **Lot g (27/12)** : avant-envoi 498 verts et un test instable corrigé (`dossiers-glisser`), 157 verts sur les autres appareils, 63 bancs ciblés sans régression, sept sabotages vus.
 - **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
   Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI de `e2cc882` verte sur les sept appareils (un seul test repassé au 2e essai : `synchro/structure` « arrive EN DIRECT sur B », iPhone, vu une fois). Dernier balayage complet : 25/12, 262 verts, 22 rouges (dont ces six) et 4 sans verdict, tous connus.
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.

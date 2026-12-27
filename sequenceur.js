@@ -75,7 +75,7 @@
     const CROCHE_MIN = 14, CROCHE_MAX = 90, CROCHE_DEFAUT = 34;
     const LARGEUR_POIGNEE = 18;                                // la piste de la poignée de largeur, juste après la dernière croche
     const CLE_CROCHE = 'harmohubSequenceurCroche';
-    const CLE_LIGNE = 'harmohubSequenceurLigne';
+    const CLE_LIGNE = 'harmohubSequenceurLigne', CLE_LIGNE_CHOISIE = 'harmohubSequenceurLigneChoisie';   // la seconde : « c'est moi qui l'ai réglée », même à 26 px
     const CLE_OUVERT = 'harmohubSequenceurOuvert';
     const CLE_PORTEE = 'harmohubSequenceurPortee';
     const CLE_CONTENU = 'harmohubSequenceurContenu';   // ce qu'écrivent les barres : 'rien', 'notes' ou 'degres'
@@ -106,10 +106,11 @@
     // VUE PIANO (L6bis, 15/11) : de vraies lignes de demi-tons sur une fenêtre BORNÉE autour des notes de la partie — de 5 demi-tons sous la plus grave à une octave au-dessus de la plus aiguë, jamais
     // hors de C2-C7 — et douze lignes visibles au départ (le reste défile dans la grille). « Je ne peux pas tâtonner pour trouver une note aiguë qui n'est pas encore jouée ailleurs » (l'utilisateur).
     const PIANO_MIN = 24, PIANO_MAX = 108, PIANO_SOUS = 5, PIANO_AU_DESSUS = 12, VISIBLES_PIANO = 12;
-    // À l'ouverture, la vue Piano montre TOUTES les notes de la partie (essai du 23/12, EF-13 : les basses de F et de C étaient sous la douzième ligne, sans un signe) : des lignes un peu plus
-    // basses d'abord (jamais sous 18 px, en dessous les noms des notes ne se lisent plus), puis plus de lignes, jusqu'à 47 % de la
-    // fenêtre : C3 à G4, l'étendue d'accords de septième, tient à 900 px de haut. Une partie moins étendue garde la hauteur des douze lignes d'avant (40 %).
-    const LIGNE_PIANO_MIN = 18, PART_PIANO = 0.4, PART_PIANO_MAX = 0.47;
+    // À l'ouverture, la vue Piano montre TOUTES les notes de la partie (essai du 23/12, EF-13 : les basses de F et de C étaient sous la douzième ligne, sans un signe) : des lignes plus
+    // fines d'abord, puis plus de lignes, jusqu'à un plafond de la fenêtre : C3 à G4, l'étendue d'accords de septième, tient à 900 px de haut.
+    // 27/12 : « sur Garageband, les lignes sont plus petites ». De 14 à 20 px (elles faisaient 18 à 26), et la part de la fenêtre qu'on vise baisse d'autant (0,4 avant) : on voit autant de
+    // notes, la place gagnée va à la grille d'accords. Le plafond reste à 47 % : il ne sert qu'aux parties très étendues, dont on voit alors plus de notes qu'avant dans la même place.
+    const LIGNE_PIANO_MIN = 14, LIGNE_PIANO_MAX = 20, PART_PIANO = 0.324, PART_PIANO_MAX = 0.47;
     const CLE_OCT_HAUT = 'harmohubSequenceurOctavesHaut', CLE_OCT_BAS = 'harmohubSequenceurOctavesBas';   // octaves de marge de la vue Piano : au-dessus (1 au départ), en dessous (0 : cinq demi-tons)
     const GRILLE_AVEC_BANDE = 190; // idem quand l'éditeur de schéma est ouvert : une rangée d'accords et le cadre « Ajouter section » restent entiers
     const GRILLE_MIN = 40; // ce que la poignée laisse au moins à la grille au-dessus (l'en-tête de partie reste lisible)
@@ -570,7 +571,7 @@
             this.regle = lireLocal(CLE_REGLE) !== '0';
             this.partieEntiere = lireLocal(CLE_PARTIE) === '1';
             this.auto = lireLocal(CLE_AUTO) === '1';
-            this._ligneChoisie = this.ligne !== LIGNE_DEFAUT;   // une hauteur de barres réglée par l'utilisateur n'est jamais rabaissée par la vue Piano
+            this._ligneChoisie = this.ligne !== LIGNE_DEFAUT || lireLocal(CLE_LIGNE_CHOISIE) === '1';   // une hauteur de barres réglée par l'utilisateur n'est jamais rabaissée par la vue Piano
             this._besoinPiano = VISIBLES_PIANO; this._cleBesoin = null;   // le nombre de lignes qu'il faut pour voir toutes les notes de la partie
             this.longueur = 1;   // la longueur (en croches) que pose un simple clic : celle de la dernière note tracée ou étirée (EF-07). Vaut pour la session.
             // La ligne de la grille montrée (L1c) : { s, i } = la partie et l'accord où l'on était. Sans accord choisi, le séquenceur y reste (ou suit la lecture) au lieu de
@@ -1241,8 +1242,12 @@
         pianoLarge() { return this.vue === 'notes' && !this.modeTel(); }
         // Nombre de lignes visibles : le réglage de la poignée, sinon de quoi voir toutes les notes en vue Piano (douze au moins), sinon tout.
         visiblesEffectives(nb) { return this._visibles || (this.pianoLarge() ? Math.min(this.visiblesPiano(), nb) : nb); }
-        placePiano(part = PART_PIANO) { return Math.max(VISIBLES_PIANO * (LIGNE_DEFAUT + 3), window.innerHeight * part); }
-        visiblesPiano() { return Math.max(VISIBLES_PIANO, Math.min(this._besoinPiano, Math.floor(this.placePiano(PART_PIANO_MAX) / (this.hauteurLigne() + 3)))); }
+        // Des lignes fines : la vue Piano à la souris, tant qu'on n'a pas choisi soi-même une hauteur. Au doigt, elles seraient trop fines à toucher.
+        lignesFines() { return this.pianoLarge() && !this._ligneChoisie && !this.auto && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
+        visiblesPiano() {
+            const place = Math.max(VISIBLES_PIANO * (LIGNE_DEFAUT + 3), window.innerHeight * PART_PIANO_MAX);
+            return Math.max(VISIBLES_PIANO, Math.min(this._besoinPiano, Math.floor(place / (this.hauteurLigne() + 3))));
+        }
         // De la note la plus aiguë à la plus grave de la partie, et une ligne libre au-dessus. Recompté quand on change de ligne, de partie ou d'accords, PAS quand on pose une note : la
         // hauteur des lignes changerait sous la souris.
         mesurerBesoinPiano(etats, ou) {
@@ -1252,7 +1257,7 @@
             if (id === this._cleBesoin) return;
             this._cleBesoin = id;
             const midis = this._lignes.filter(L => L.utilisee).map(L => L.midi);
-            // Au doigt (tablette), douze lignes de 26 px comme avant : des lignes de 18 px seraient trop fines à toucher.
+            // Au doigt (tablette), douze lignes de 26 px comme avant : des lignes fines seraient impossibles à viser.
             const doigt = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
             this._besoinPiano = midis.length && !doigt ? Math.max(VISIBLES_PIANO, Math.max(...midis) - Math.min(...midis) + 2) : VISIBLES_PIANO;
         }
@@ -1260,8 +1265,9 @@
         hauteurLigne() {
             if (this.modeTel()) return window.innerHeight < 720 ? 36 : 40; // au téléphone, 40 px (elles étaient à 44) ; 36 sur un écran court, où deux lignes seulement tenaient (24/12)
             if (this.auto) return this.hauteurAuto();
-            if (!this.pianoLarge() || this._ligneChoisie) return this.ligne;
-            return borner(Math.floor(this.placePiano() / this._besoinPiano) - 3, LIGNE_PIANO_MIN, this.ligne);
+            if (!this.lignesFines()) return this.ligne;
+            const place = Math.max(VISIBLES_PIANO * (LIGNE_PIANO_MAX + 3), window.innerHeight * PART_PIANO);
+            return borner(Math.floor(place / this._besoinPiano) - 3, LIGNE_PIANO_MIN, LIGNE_PIANO_MAX);
         }
         limiterHauteur() {
             if (!this.estOuvert()) { this.poserPlein(false); return; }
@@ -1319,7 +1325,7 @@
         reglerHauteur(px) {
             this.ligne = borner(Math.round(px), LIGNE_MIN, LIGNE_MAX);
             this._ligneChoisie = true;
-            ecrireLocal(CLE_LIGNE, String(this.ligne));
+            ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_LIGNE_CHOISIE, '1');
             this.poserLigne();
             this.limiterHauteur();
         }
@@ -2149,7 +2155,7 @@
                 else if (t.dataset.sqContenu) { this.contenu = t.dataset.sqContenu; ecrireLocal(CLE_CONTENU, this.contenu); this.rafraichir(); this.dessinerReglages(); }
                 else if (t.id === 'sq-r-retablir') {
                     this.ligne = LIGNE_DEFAUT; this._ligneChoisie = false; this.croche = CROCHE_DEFAUT; this.contenu = 'notes'; this.regle = true; this.partieEntiere = false; this.auto = false; this.octHaut = 1; this.octBas = 0; ecrireLocal(CLE_OCT_HAUT, '1'); ecrireLocal(CLE_OCT_BAS, '0');
-                    ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_CROCHE, String(this.croche)); ecrireLocal(CLE_CONTENU, 'notes'); ecrireLocal(CLE_REGLE, '1'); ecrireLocal(CLE_PARTIE, '0'); ecrireLocal(CLE_AUTO, '0');
+                    ecrireLocal(CLE_LIGNE, String(this.ligne)); ecrireLocal(CLE_LIGNE_CHOISIE, '0'); ecrireLocal(CLE_CROCHE, String(this.croche)); ecrireLocal(CLE_CONTENU, 'notes'); ecrireLocal(CLE_REGLE, '1'); ecrireLocal(CLE_PARTIE, '0'); ecrireLocal(CLE_AUTO, '0');
                     this.rafraichir(); this.dessinerReglages();
                 }
             });
@@ -3381,8 +3387,9 @@
             const r = depart.getBoundingClientRect(), pasX = r.width || 34, pasY = this.pasLigne();
             const dx = px - r.left, dy = py - r.top;
             const brut = dx / pasX;
-            // LA LIGNE DE DÉPART TIENT (23/12, « souris très sensible ») : pour un geste surtout horizontal, la note ne quitte sa ligne qu'aux sept dixièmes d'une ligne.
-            let dr = Math.abs(e.clientX - g.x0) > Math.abs(e.clientY - g.y0) && Math.abs(dy) <= pasY * 0.7 ? 0 : Math.round(dy / pasY);
+            // LA LIGNE DE DÉPART TIENT (23/12, « souris très sensible ») : pour un geste surtout horizontal, la note ne quitte sa ligne qu'aux sept dixièmes d'une ligne,
+            // et jamais avant 15 px : sur des lignes fines (27/12), la même main qui tremble la ferait changer de hauteur.
+            let dr = Math.abs(e.clientX - g.x0) > Math.abs(e.clientY - g.y0) && Math.abs(dy) <= Math.max(pasY * 0.7, 15) ? 0 : Math.round(dy / pasY);
             const rangs = g.notes.map(n => n.r);
             dr = borner(dr, -Math.min(...rangs), this._lignes.length - 1 - Math.max(...rangs));
             const D = this.decalages(), dG = this.calerDansAccord(g.notes, brut, dr, D);
@@ -3708,12 +3715,11 @@
         // « Auto » (roue des réglages) : la zone des notes vaut environ 32 % de la hauteur de la fenêtre (moins 60 px) répartie sur les lignes, de LIGNE_MIN à LIGNE_MAX :
         // quatre lignes en vue Accord = barres hautes, douze en vue Piano = barres basses.
         hauteurAuto() { const nb = Math.max(1, Math.min((this._lignes || []).length || 4, this.pianoLarge() ? VISIBLES_PIANO : 1e9)); return borner(Math.round((window.innerHeight * 0.32 - 60) / nb), LIGNE_MIN, LIGNE_MAX); }
-        // Les noms de notes disparaissent des cases sous ~24 px de haut (cahier 3 bis) : ils n'y tiendraient plus.
         // Au téléphone, des lignes de 44 px, la jauge du doigt (maquette `Telephone.dc.html`) : pas de poignée.
         poserLigne() {
             const h = this.hauteurLigne();
             this.racine.style.setProperty('--sq-ligne', h + 'px');
-            // Les noms de notes rapetissent de 18 à 23 px et disparaissent sous 18 px (ils disparaissaient sous 24 : à 22-23 px on les lit encore, en 10 px).
+            // Les noms de notes rapetissent sous 24 px, et encore sous 18 px (27/12 : ils y disparaissaient ; la vue Piano descend maintenant à 14 px et on doit toujours les lire).
             this.racine.classList.toggle('lignes-basses', h < 18);
             this.racine.classList.toggle('lignes-moyennes', h >= 18 && h < 24);
         }
