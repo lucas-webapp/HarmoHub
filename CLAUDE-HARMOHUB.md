@@ -14,9 +14,13 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**Rien de prévu.** Le lot (g), des lignes plus fines dans la vue Piano, est livré le 27/12.
-
-**À lui proposer** : (h) réécrire les bancs encore rouges de `tests/rouges-connus.txt`, en commençant par les gestes de l'ancien séquenceur au doigt.
+**PROCHAIN LOT (h), accepté par lui le 27/12 : « Ok pour le lot H, après mon /clear et /reprise ».** Remettre en état les 19 bancs de `tests/rouges-connus.txt` (15 rouges, 4 sans verdict). Le commencer sans rien redemander.
+- **Pour chacun, d'abord** : le banc est-il dépassé, ou l'appli a-t-elle un défaut ? Les raisons du fichier sont des constats rapides, à vérifier (celle d'`export_integral` était fausse). Un vrai défaut se corrige à part, avec son test, et se dit à l'utilisateur.
+- **Ordre** : (1) séquenceur et téléphone : `apercu_barre_tracee`, `seq_dup_drag`, `three_fixes` (le même geste : un toucher posait une croche, il choisit depuis le 24/12), `seq_repere_glisse`, `seq_tiroir_flottant`, `mobile_scroll`, `probe_regle_voisins`, `probe_touches_piano`, `sequenceur` ;
+  (2) `ajout_clic`, `bulle_accord` (nombre de types d'accord), `barre_haut` (la fenêtre `#unsaved-modal` l'arrête), `grille_l5b`, `noms_notes_manche`, `paroles` ; (3) sans verdict : `detune`, `instrument_stress`, `probe_cache_perime`, `smoke`, à qui donner de vrais contrôles.
+- **Règles** : réécrire, jamais supprimer ni assouplir pour verdir ; vrais gestes ; un sabotage par banc réécrit, sur une copie ; jouer chaque banc aussi avec le Chromium d'origine (`CHROMIUM_HEADLESS_SHELL=playwright`) ; retirer sa ligne de `rouges-connus.txt` dès qu'il est vert.
+- **Fin** : balayage complet, envoi, puis la tâche CI « Bancs historiques » lancée à la main (`gh api -X POST repos/lucas-webapp/HarmoHub/actions/workflows/bancs.yml/dispatches -f ref=claude/harmohub-travail-Claude`), son RELEVÉ lu dans le journal du job.
+- **Au passage, si simple** : F-04 (`fichiers/rangement-disque`, ignoré sur Chromium) a sans doute la cause trouvée le 27/12, la relecture d'un dossier gardé en profil privé (journal du 27/12).
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Vue Piano, 27/12** : lignes de 14 à 20 px (18 à 26 avant), noms en 9 px dans les barres ; si 14 px gêne à la souris, remonter à 16 (`LIGNE_PIANO_MIN`).
