@@ -374,10 +374,93 @@ function decouperSymbolesAccords(str) {
             const mots = g.split(/\s+/).filter(Boolean);
             if (mots.length > 1 && mots.every(m => parseChordSymbol(m))) { mots.forEach(m => out.push(m)); continue; }
         }
-        if (/^[^/]+\/\s*[A-Ga-g](?:#|b|♭|♯)?$/.test(g)) { out.push(g); continue; } // accord sur basse : un seul accord
+        // Accord sur basse, COLLÉ comme sur une partition : « C/G ». Avec des espaces autour, « C / G », ce sont deux accords, comme « Am / F / C / G » (27/12 : la revue a relevé le piège).
+        if (!/\s\/\s/.test(g) && /^[^/]+\/\s*[A-Ga-g](?:#|b|♭|♯)?$/.test(g)) { out.push(g); continue; }
         g.split('/').map(x => x.trim()).filter(Boolean).forEach(x => out.push(x));
     }
     return out;
+}
+
+// SAISIE AVEC DES BARRES DE MESURE (27/12) : « | Dm7 G7 | Cmaj7 | ». Demande de l'utilisateur après la revue : « pour le moment je faisais // mais si tu as une meilleure idée vas y ».
+// C'est l'écriture d'une grille sur papier : les accords d'une mesure s'en partagent les temps (deux dans un 4/4 = deux temps chacun ; trois = 2 + 1 + 1). « % » ou une mesure vide
+// répètent la précédente ; « |: … :| » joue le passage deux fois ; un « / » seul compte un temps de plus pour l'accord d'avant quand la mesure est écrite temps par temps (« C / / G »).
+// « // » marche toujours, un accord par mesure. Rend { mesures: [[{ parsed, beats }, …], …] } ou { erreur } (tout ou rien, comme les autres saisies).
+function repartirTemps(total, n) {
+    const base = Math.floor(total / n), reste = total - base * n;
+    return Array.from({ length: n }, (_, i) => base + (i < reste ? 1 : 0));   // le temps en trop va aux premiers : 2 + 1 + 1, comme on le joue
+}
+const aDesBarres = (texte) => /[|‖]/.test(texte || '');
+function lireMesures(texte, tempsParMesure, precedente = null) {
+    const mesures = [];
+    let reprise = 0;   // où commence le passage « |: »
+    const morceaux = protegerSixNeuf(texte).replace(/‖/g, '|').split('|');
+    for (let m = 0; m < morceaux.length; m++) {
+        let brut = morceaux[m], repeter = false;
+        if (/^\s*:/.test(brut) && m > 0) { brut = brut.replace(/^\s*:/, ''); reprise = mesures.length; }
+        if (/:\s*$/.test(brut)) { brut = brut.replace(/:\s*$/, ''); repeter = true; }
+        const vide = !brut.trim();
+        // Avant la première barre, après la dernière, et entre les deux traits d'une double barre : rien n'est écrit, ce n'est pas une mesure.
+        if (!(vide && (m === 0 || m === morceaux.length - 1 || brut === '' || repeter))) {
+            const n = mesures.length + 1;
+            if (vide || /^[%𝄎]$/u.test(brut.trim())) {
+                const avant = mesures[mesures.length - 1] || precedente;
+                if (!avant) return { erreur: 'La première mesure ne peut pas répéter la précédente' };
+                mesures.push(avant.map(a => ({ ...a })));
+            } else {
+                const lue = lireUneMesure(brut.trim(), tempsParMesure, n);
+                if (lue.erreur) return lue;
+                mesures.push(lue.accords);
+            }
+        }
+        if (repeter) { mesures.slice(reprise).forEach(x => mesures.push(x.map(a => ({ ...a })))); reprise = mesures.length; }
+    }
+    return mesures.length ? { mesures } : { erreur: 'Aucun accord entre les barres' };
+}
+function lireUneMesure(brut, temps, n) {
+    const mots = brut.split(/\s+/).flatMap(mot => (mot === '/' || parseChordSymbol(mot)) ? [mot] : decouperSymbolesAccords(mot));
+    if (mots[0] === '/') return { erreur: `Mesure ${n} : pas d'accord avant « / »` };
+    // Un « / » seul : un temps de plus quand la mesure est écrite temps par temps (« C / / G » dans un 4/4) ; sinon une simple séparation (« C / G »).
+    const barres = mots.filter(x => x === '/').length, alterne = barres && mots.every((x, i) => (x === '/') === (i % 2 === 1)) && mots[mots.length - 1] !== '/';
+    let liste;
+    if (barres && temps % mots.length === 0) {
+        const part = temps / mots.length;
+        liste = [];
+        mots.forEach(x => { if (x === '/') liste[liste.length - 1].beats += part; else liste.push({ nom: x, beats: part }); });
+    } else if (barres && !alterne) return { erreur: `Mesure ${n} : ${mots.length} temps écrits, la mesure en a ${temps}` };
+    else {
+        const noms = mots.filter(x => x !== '/');
+        if (noms.length > temps) return { erreur: `Mesure ${n} : ${noms.length} accords pour ${temps} temps` };
+        const parts = repartirTemps(temps, noms.length);
+        liste = noms.map((nom, i) => ({ nom, beats: parts[i] }));
+    }
+    const accords = [];
+    for (const { nom, beats } of liste) {
+        const parsed = parseChordSymbol(nom);
+        if (!parsed) return { erreur: `Accord non reconnu : « ${nom} »` };
+        accords.push({ parsed, beats });
+    }
+    return { accords };
+}
+
+// LA PLACE LIBRE (27/12, « raccourcir sans décaler ») : quand un accord raccourcit, la suite ne bouge plus ; les temps rendus restent là, muets, prêts pour un autre accord. C'est une
+// case « N.C. » marquée `libre`, dessinée comme un « + » : on y écrit un accord, ou l'accord d'avant la reprend en s'allongeant. En fin de partie il n'y a rien à garder en place.
+const estPlaceLibre = (data) => !!(data && data.libre && data.quality === 'nc');
+// Change la durée de l'accord `i` ; rend le nombre de cases ajoutées (1) ou retirées (−1) juste APRÈS lui. Raccourcir une place libre, en revanche, rapproche la suite : c'est ainsi qu'on
+// la referme (ou en la supprimant).
+function changerDureeSurPlace(app, chords, i, voulus) {
+    const data = chords[i], avant = beatsFromData(data), suivant = chords[i + 1];
+    data.beats = Math.max(1, voulus);
+    const ecart = data.beats - avant;
+    if (!ecart || !suivant || estPlaceLibre(data)) return 0;
+    if (estPlaceLibre(suivant)) {
+        const reste = beatsFromData(suivant) - ecart;
+        if (reste > 0) { suivant.beats = reste; return 0; }
+        chords.splice(i + 1, 1);
+        return -1;
+    }
+    if (ecart > 0) return 0;   // plus long, sans place libre à reprendre : la suite avance, comme avant
+    chords.splice(i + 1, 0, app.creerPlaceLibre(-ecart, data));
+    return 1;
 }
 
 // Le « / » de « C6/9 » appartient au NOM de l'accord : il devient « C69 » avant toute découpe, sinon il se lisait comme une liste (« C6 », puis « 9 », refusé).
@@ -5336,7 +5419,10 @@ class HarmoHubApp {
             // Contrairement à Suppr au clavier (rapide, protégé par Ctrl+Z) : ce chemin est le SEUL
             // moyen de supprimer un accord sur tactile (plus de petit bouton dédié), une confirmation
             // évite qu'un appui long malheureux n'efface un accord sans qu'on s'en rende compte.
-            else if (t.type === 'chord') { if (confirm('Supprimer cet accord ?')) this.removeChord(t.section, t.index); }
+            else if (t.type === 'chord') {
+                const sec = loadProgressionSections()[t.section]; // une place libre ne contient rien : pas de question
+                if ((sec && estPlaceLibre(sec.chords[t.index])) || confirm('Supprimer cet accord ?')) this.removeChord(t.section, t.index);
+            }
         };
         // Tous les popups se referment de la même manière : un clic à côté, ou Échap. C'était écrit
         // six fois — six écouteurs 'pointerdown' quasi jumeaux ici, six lignes Échap quasi jumelles
@@ -8060,6 +8146,7 @@ class HarmoHubApp {
             this._editSessionUndoPushed = true;
         }
         const persoAvant = raisonVoicingPersonnalise(history[this.editingIndex]);
+        if (estPlaceLibre(history[this.editingIndex]) && neuf.quality === 'nc') neuf.libre = true; // regarder une place libre n'en fait pas un « N.C. »
         history[this.editingIndex] = neuf;
         saveProgressionSections(sections);
         // LA PASTILLE AMBRE SUIT EN DIRECT (lot 9d). Les gestes du séquenceur commitent sans redessiner la grille (refreshGrid faux, voir plus
@@ -8104,6 +8191,90 @@ class HarmoHubApp {
             intensity: DEFAULT_INTENSITY,
             intensityPerStep: {},
         };
+    }
+
+    // Une place libre de `beats` temps (voir changerDureeSurPlace) : muette, au style de l'accord qui l'a laissée, pour que celui qu'on y écrira joue comme ses voisins.
+    creerPlaceLibre(beats, modele = {}) {
+        const data = this.buildChordData({ root: modele.root || 'C', quality: 'nc' }, beats, modele.playStyle || document.getElementById('playStyle').value);
+        return { ...data, intensity: modele.intensity ?? data.intensity, libre: true };
+    }
+
+    // `n` cases viennent d'apparaître (n > 0) ou de disparaître (n < 0) à partir de l'index `aPartir` de la partie : tout ce qui désigne un accord par son rang suit, plage à boucler comprise
+    // (rien n'a bougé dans le temps, elle reste donc juste).
+    decalerIndices(section, aPartir, n) {
+        if (!n) return;
+        const d = (i) => (i == null || i < aPartir) ? i : Math.max(aPartir - 1, i + n);
+        if (section === this.activeSection) {
+            this.selectedIndex = d(this.selectedIndex);
+            this.editingIndex = d(this.editingIndex);
+            this.multiSelect = new Set([...this.multiSelect].map(d));
+        }
+        if (this.playheadSection === section) this.playheadIndex = d(this.playheadIndex);
+        if (this._posLecture && this._posLecture.section === section) this._posLecture.index = d(this._posLecture.index);
+        if (this._pause && this._pause.section === section) this._pause.index = d(this._pause.index);
+        const l = this.loopRange;
+        if (l && l.startSection === section) l.startIndex = d(l.startIndex);
+        if (l && l.endSection === section) l.endIndex = d(l.endIndex);
+        if (this._cibleAjout && this._cibleAjout.section === section) this._cibleAjout.index = d(this._cibleAjout.index);
+    }
+
+    // Un cran de durée par bouton ou par touche (« + », « − », Maj+flèches). Plusieurs crans de suite sur le même accord comptent comme UN geste, qui repart de l'état d'avant le
+    // premier, exactement comme la poignée : « + » puis « − » ne laisse donc rien derrière lui, au lieu d'un temps vide et d'une suite décalée.
+    // Rend la durée que l'accord avait dans cet état de départ (pour prolonger ses notes, voir extendChordPatternToHold).
+    changerDureeParCran(sections, section, index, voulus) {
+        const g = this._crans, sec = sections[section];
+        const suite = g && g.section === section && g.index === index && g.apres === JSON.stringify(sec.chords);
+        const depart = suite ? g.depart : JSON.stringify(sec.chords);
+        const dejaCases = suite ? g.cases : 0;
+        sec.chords = JSON.parse(depart);
+        const avant = beatsFromData(sec.chords[index]);
+        const cases = changerDureeSurPlace(this, sec.chords, index, voulus);
+        this.decalerIndices(section, index + 1, cases - dejaCases);
+        this._crans = { section, index, depart, cases, apres: null };
+        return avant;
+    }
+    // À la fin du cran, une fois tout écrit : l'état que le cran suivant doit retrouver pour être « la suite du même geste ».
+    finDeCran() {
+        const g = this._crans, sec = g && loadProgressionSections()[g.section];
+        if (sec) g.apres = JSON.stringify(sec.chords);
+    }
+
+    // Une durée qui change pendant que le morceau joue : tout ce qui suit était programmé aux anciens instants (et aux anciens rangs, la case s'allumait à côté).
+    // La lecture reprend au début de l'accord en cours, comme pour un changement de tempo.
+    lectureApresDuree() {
+        if (this.isPlaying && this._playMode === 'progression') this.relancerIci();
+    }
+
+    // Plusieurs accords tapés DANS une case (« C G », « C//G », « | C G | ») : ils s'en partagent les temps, et rien ne bouge autour. Rend null si ce n'est pas une liste d'accords.
+    lireAccordsDUneCase(texte) {
+        const noms = aDesBarres(texte) ? texte.replace(/[|‖:]/g, ' ').trim().split(/\s+/).filter(x => x && x !== '/') : decouperSymbolesAccords(texte);
+        if (noms.length < 2) return null;
+        const liste = noms.map(nom => parseChordSymbol(nom));
+        return liste.every(Boolean) ? liste : null;
+    }
+    partagerCase(section, index, liste) {
+        const sections = loadProgressionSections(), chords = sections[section] && sections[section].chords, data = chords && chords[index];
+        if (!data) { this.loadProgression(); return; }
+        const temps = beatsFromData(data);
+        if (liste.length > temps) { this.flashHint(`${liste.length} accords pour ${temps} temps : allonge d'abord l'accord`, 3000); this.loadProgression(); return; }
+        this.pushUndo(sections);
+        const parts = repartirTemps(temps, liste.length);
+        const neufs = liste.map((parsed, k) => {
+            // Le premier est souvent l'accord d'avant (« C » devient « C G ») : il garde alors son voicing et son rythme.
+            const meme = k === 0 && parsed.root === data.root && parsed.quality === data.quality && (parsed.bass || null) === (data.bass || null) && parsed.octave == null && parsed.inversion == null && parsed.drop == null;
+            if (meme) { const garde = { ...data, beats: parts[k] }; delete garde.libre; return garde; }
+            return { ...this.buildChordData(parsed, parts[k], data.playStyle || document.getElementById('playStyle').value), intensity: data.intensity ?? DEFAULT_INTENSITY };
+        });
+        chords.splice(index, 1, ...neufs);
+        saveProgressionSections(sections);
+        marquerModifie();
+        this.decalerIndices(section, index + 1, neufs.length - 1);
+        if (this.editingIndex === index && this.activeSection === section) this.editChord(section, index);
+        else {
+            this.loadProgression();
+            if (this.selectedIndex === index && this.activeSection === section && !this.isPlaying) this.playSavedChord(section, index, false);
+        }
+        this.lectureApresDuree();
     }
 
     // Saisie rapide (voir parseChordSymbol) : ajoute directement un accord à la fin de la partie
@@ -8189,6 +8360,11 @@ class HarmoHubApp {
     // à la durée réglée dans le panneau ; plusieurs séparés par "/" ajoutent un accord par mesure
     // d'un coup (voir addChordsFromSymbolList).
     addChordInputToSection(section, value) {
+        if (aDesBarres(value)) {
+            const items = this.parseBlockLines([value]);
+            if (items) this.commitBlockItems(section, items);
+            return !!items;
+        }
         return decouperSymbolesAccords(value).length > 1
             ? this.addChordsFromSymbolList(section, value)
             : this.addChordFromSymbol(section, value);
@@ -8215,8 +8391,14 @@ class HarmoHubApp {
     // rien : la première ligne invalide annule tout le bloc (déjà signalée via flashHint).
     parseBlockLines(blockLines) {
         const items = [];
+        let mesure = null; // la dernière mesure lue : « % » en tête d'une ligne répète la fin de la ligne d'avant
         for (const line of blockLines) {
-            if (decouperSymbolesAccords(line).length > 1) {
+            if (aDesBarres(line)) {
+                const lu = lireMesures(line, this.beatsPerBar(), mesure);
+                if (lu.erreur) { this.flashHint(lu.erreur, 3200); return null; }
+                lu.mesures.forEach(m => m.forEach(a => items.push({ parsed: a.parsed, isBatch: true, beats: a.beats })));
+                mesure = lu.mesures[lu.mesures.length - 1];
+            } else if (decouperSymbolesAccords(line).length > 1) {
                 const list = this.parseChordSymbolList(line);
                 if (!list) return null;
                 list.forEach(p => items.push({ parsed: p, isBatch: true }));
@@ -8240,13 +8422,22 @@ class HarmoHubApp {
         const barBeats = this.beatsPerBar();
         const singleBeats = parseInt(document.getElementById('duration').value) || 4;
         const playStyle = document.getElementById('playStyle').value;
-        items.forEach(({ parsed, isBatch }) => {
-            sections[section].chords.push(this.buildChordData(parsed, isBatch ? barBeats : singleBeats, playStyle));
+        this.completerDerniereMesure(sections[section].chords, items, barBeats);
+        items.forEach(({ parsed, isBatch, beats }) => {
+            sections[section].chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle));
         });
         saveProgressionSections(sections);
         this.activeSection = section;
         this.loadProgression();
-        this.flashHint(`${items.length} accord${items.length > 1 ? 's' : ''} ajoutés`);
+        const mesures = items.every(x => x.beats) ? items.reduce((n, x) => n + x.beats, 0) / barBeats : 0;
+        this.flashHint(mesures ? `${mesures} mesure${mesures > 1 ? 's ajoutées' : ' ajoutée'}` : `${items.length} accord${items.length > 1 ? 's' : ''} ajoutés`);
+    }
+
+    // Des mesures écrites avec leurs barres commencent sur une barre : si la partie s'arrête au milieu d'une mesure, le reste devient une place libre.
+    completerDerniereMesure(chords, items, barBeats) {
+        if (!items.length || !items[0].beats || !chords.length) return;
+        const reste = chords.reduce((n, c) => n + beatsFromData(c), 0) % barBeats;
+        if (reste) chords.push(this.creerPlaceLibre(barBeats - reste, chords[chords.length - 1]));
     }
 
     // Ajout rapide (barre au-dessus de la grille), un <textarea> multi-lignes (voir
@@ -8273,14 +8464,14 @@ class HarmoHubApp {
             if (!items) return;
             const barBeats = this.beatsPerBar();
             const seul = parseInt(document.getElementById('duration').value) || 4;
-            if (this.insererAccordsALaCible(items.map(({ parsed, isBatch }) => ({ parsed, beats: isBatch ? barBeats : seul })))) this.resetQuickAddInput();
+            if (this.insererAccordsALaCible(items.map(({ parsed, isBatch, beats }) => ({ parsed, beats: beats || (isBatch ? barBeats : seul), mesure: !!beats })))) this.resetQuickAddInput();
             return;
         }
 
         const block = blocks[0];
         const sections = loadProgressionSections();
 
-        if (block.length === 1) {
+        if (block.length === 1 && !aDesBarres(block[0])) {
             const value = block[0];
             if (decouperSymbolesAccords(value).length <= 1) {
                 if (!parseChordSymbol(value)) { this.flashHint('Accord non reconnu (ex. Cm7, F#dim, Bbadd9)'); return; }
@@ -8345,8 +8536,8 @@ class HarmoHubApp {
         let totalChords = 0;
         parsedBlocks.forEach(items => {
             const sec = { title: '', chords: [] };
-            items.forEach(({ parsed, isBatch }) => {
-                sec.chords.push(this.buildChordData(parsed, isBatch ? barBeats : singleBeats, playStyle));
+            items.forEach(({ parsed, isBatch, beats }) => {
+                sec.chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle));
             });
             sections.push(sec);
             totalChords += items.length;
@@ -8964,9 +9155,11 @@ class HarmoHubApp {
                 gridInner = cells.map(s => {
                     const h = history[s.index];
                     const chordUseFlats = useFlatsForChordRoot(NOTES.indexOf(h.root), NOTES.indexOf(gRoot), gMode, useFlats);
-                    const sym = chordSymbolForData(h, chordUseFlats);
+                    const libre = estPlaceLibre(h), tempsLibres = libre ? beatsFromData(h) : 0;
+                    const sym = libre ? '+' : chordSymbolForData(h, chordUseFlats);
 
                     let cls = 'grid-cell';
+                    if (libre) cls += ' cell-libre';
                     if (dragging && this.drag.section === si && s.index === this.drag.index) {
                         // Copie (Ctrl+glisser / appui long+glisser, voir onGridPointerDown) : l'original
                         // reste en place, seule la case survolée (là où la copie s'insérerait) est
@@ -9016,14 +9209,14 @@ class HarmoHubApp {
                     // 56px de haut (rangées sur téléphone), retour utilisateur « le voicing est mal
                     // positionné... l'écriture est coupée ».
                     if (hasMeta) cls += ' has-meta';
-                    const contFlag = (s.split && !s.isFirst) ? ' <span class="cell-cont">↩</span>' : '';
+                    const contFlag = (s.split && !s.isFirst && !libre) ? ' <span class="cell-cont">↩</span>' : '';
                     // VOICING PERSONNALISÉ (lot 5d) : « petite pastille ambre (infobulle), jamais le mot perso ». Une seule fois par accord (son
                     // premier morceau, s'il est coupé de ligne), à TOUS les affichages : c'est l'information « cet accord ne sonne pas comme son
                     // nom le laisse attendre », qui compte autant en Compact qu'en Détaillé.
                     const raisonPerso = s.isFirst ? raisonVoicingPersonnalise(h) : '';
                     // « + » entre deux cases au survol (lot 7a) : sur le bord gauche du PREMIER morceau de chaque accord = « ajouter avant lui ».
                     const notDraggingIns = !cls.includes('drag-placeholder');
-                    const insEl = (s.isFirst && notDraggingIns && this.bulleDisponible()) ? `<button type="button" class="cell-ins" data-section="${si}" data-index="${s.index}" tabindex="-1" title="Ajouter un accord ici" aria-label="Ajouter un accord avant celui-ci">+</button>` : '';
+                    const insEl = (s.isFirst && notDraggingIns && !libre && this.bulleDisponible()) ? `<button type="button" class="cell-ins" data-section="${si}" data-index="${s.index}" tabindex="-1" title="Ajouter un accord ici" aria-label="Ajouter un accord avant celui-ci">+</button>` : '';
                     const cibleIci = this._cibleAjout && this._cibleAjout.section === si && this._cibleAjout.index === s.index && s.isFirst;
                     if (cibleIci) cls += ' cible-ajout';
                     const persoEl = raisonPerso ? `<span class="cell-perso" title="Voicing personnalisé : ${raisonPerso}" aria-label="Voicing personnalisé : ${raisonPerso}"></span>` : '';
@@ -9065,7 +9258,7 @@ class HarmoHubApp {
                     const dataMuet = h && h.seqEdited && typeof h.arpPattern === 'string' && h.arpPattern.indexOf(';') >= 0 && parseSeqPattern(h.arpPattern).pattern.every(v => !v.length);
                     if (dataMuet) cls += ' grid-cell-muet';
                     return `
-                    <div class="${cls}" data-section="${si}" data-index="${s.index}" style="${style}" title="Toucher pour écouter · cliquer le nom pour le modifier · double-clic/double-tap pour l'édition complète · clic droit/appui long pour plus d'options · Cmd/Ctrl+clic pour sélection multiple (Cmd+clic sur Mac)">
+                    <div class="${cls}" data-section="${si}" data-index="${s.index}" style="${style}" title="${libre ? `Place libre : ${tempsLibres} temps. Cliquer pour y écrire un accord ; l'accord d'avant la reprend en s'allongeant` : `Toucher pour écouter · cliquer le nom pour le modifier · double-clic/double-tap pour l'édition complète · clic droit/appui long pour plus d'options · Cmd/Ctrl+clic pour sélection multiple (Cmd+clic sur Mac)`}">
                         <span class="cell-sym">${flatTight(sym)}${contFlag}</span>
                         ${persoEl}
                         ${insEl}
@@ -9833,6 +10026,7 @@ class HarmoHubApp {
         const playStyle = document.getElementById('playStyle').value;
         const datas = items.map(({ parsed, beats }) => this.buildChordData(parsed, beats, playStyle));
         const chords = sections[c.section].chords;
+        if (c.index == null && items[0].mesure) this.completerDerniereMesure(chords, items, this.beatsPerBar());
         const ou = c.index == null ? chords.length : c.index;
         chords.splice(ou, 0, ...datas);
         saveProgressionSections(sections);
@@ -9977,7 +10171,7 @@ class HarmoHubApp {
             + `<div class="ajout-ligne"><span class="rr-lbl">Accords de ${escapeHtml(nomTonalite)}</span>`
             + `<button type="button" class="ajout-7e" data-ajout="avec7" aria-pressed="${avec7}">avec 7e</button></div>`
             + `<div class="ajout-tuiles">${this.accordsDeLaTonalite(avec7).map(a => tuile(a)).join('')}</div>`
-            + `<p class="rr-aide">Ou tapez dans la saisie ci-dessus (Cm7, Bbadd9/C, C//Am//F//G…) — Entrée pour une nouvelle ligne, Ctrl+Entrée pour ajouter.</p>`;
+            + `<p class="rr-aide">Ou tapez dans la saisie ci-dessus (Cm7, Bbadd9/C, | Am F | C G |…) — Entrée pour une nouvelle ligne, Ctrl+Entrée pour ajouter.</p>`;
         if (this.ajoutTelephone()) { this.rangerSaisieAjout(true); this.placerPanneauAjout(); }
     }
 
@@ -10413,7 +10607,8 @@ class HarmoHubApp {
         if (data.quality === 'nc' && !('quality' in patch) && ('root' in patch || patch.bass)) patch = { ...patch, quality: 'maj' };
         const avant = beatsFromData(data);
         const change = ('root' in patch && patch.root !== data.root) || ('quality' in patch && patch.quality !== data.quality)
-            || ('bass' in patch && (patch.bass || null) !== (data.bass || null)) || ('beats' in patch && Math.max(1, patch.beats) !== avant);
+            || ('bass' in patch && (patch.bass || null) !== (data.bass || null)) || ('beats' in patch && Math.max(1, patch.beats) !== avant)
+            || ('quality' in patch && data.libre); // « N.C. » choisi exprès sur une place libre
         if (!change) return;
         // Panneau du téléphone agrandi (lot 10d) : ses réglages du son ont pu déposer l'instantané du panneau (commitLiveEdit) — « une annulation par
         // panneau », pas une de plus parce qu'on remonte toucher la fondamentale.
@@ -10426,19 +10621,21 @@ class HarmoHubApp {
             delete data.unnamed;
         }
         const avantVoix = JSON.parse(JSON.stringify(data)); // pour que le rythme suive les voix qui changent (resynchroniser)
+        if ('quality' in patch) delete data.libre;
         if ('root' in patch) data.root = patch.root;
         // Un autre TYPE : renversement et drop repartent de zéro (ceux de l'ancien accord ne veulent rien dire pour le nouveau — la maquette).
         if ('quality' in patch) { data.quality = patch.quality; data.inversion = 0; data.drop = 'none'; if (patch.quality === 'nc') data.bass = null; }
         if ('bass' in patch) data.bass = patch.bass || null;
-        if ('beats' in patch) data.beats = Math.max(1, patch.beats);
+        const avantCran = 'beats' in patch ? this.changerDureeParCran(sections, z.section, z.index, patch.beats) : 0;
         if (window.SequenceurHarmo && ('quality' in patch || 'bass' in patch)) window.SequenceurHarmo.resynchroniser(avantVoix, data, this);
         saveProgressionSections(sections);
         // Plus long : la partie ajoutée est TENUE, comme un étirement à la poignée (voir extendChordPatternToHold).
-        if ('beats' in patch && data.beats > avant) this.extendChordPatternToHold(z.section, z.index, avant);
+        if ('beats' in patch) { this.extendChordPatternToHold(z.section, z.index, avantCran); this.finDeCran(); }
         if (this.editingIndex === z.index && this.activeSection === z.section) this.editChord(z.section, z.index);
         else this.loadProgression();
         // On ENTEND le nouvel accord, comme à un clic sur sa case — pas pour un simple changement de durée.
         if (!('beats' in patch)) this.playSavedChord(z.section, z.index, this.autoplaySelect);
+        else this.lectureApresDuree();
     }
 
     remplirBulleAccord() {
@@ -19270,6 +19467,16 @@ class HarmoHubApp {
             // sur le TEXTE du nom à l'ordinateur (sans bulle ; le double-clic sur le reste de la case ouvre la bulle).
             // Un panneau DÉJÀ ouvert suit la case cliquée, comme il suit ← → et ‹ › (la sélection est suivie, décision du 05/11).
             const now = Date.now();
+            // Une place libre n'a rien à faire entendre : un clic y écrit un accord (ordinateur), un toucher ouvre le panneau pour le choisir (téléphone).
+            const surLibre = loadProgressionSections()[d.section];
+            if (surLibre && estPlaceLibre(surLibre.chords[d.index]) && (this.bulleDisponible() || this.panneauAccordDisponible())) {
+                this._lastTap = null;
+                this.fermerBulleAccord();
+                this.selectChord(d.section, d.index);
+                if (this.bulleDisponible()) this.startInlineChordSymbolEdit(d.section, d.index);
+                else { this._paGardeClic = performance.now(); this.ouvrirPanneauAccord(d.section, d.index); }
+                return;
+            }
             const isSecondTap = this._lastTap && this._lastTap.section === d.section && this._lastTap.index === d.index && (now - this._lastTap.time) < 420;
             const dejaChoisie = this.selectedIndex === d.index && this.activeSection === d.section;
             if (this.bulleDisponible()) {
@@ -19422,7 +19629,8 @@ class HarmoHubApp {
         const sections0 = loadProgressionSections();
         const data0 = sections0[section] && sections0[section].chords[index];
         const modParts = [];
-        if (data0) {
+        if (estPlaceLibre(data0)) displayText = '';
+        else if (data0) {
             if (data0.bass) modParts.push(data0.bass);
             if (data0.octave !== 3) modParts.push(`O${data0.octave}`);
             if (data0.inversion) modParts.push(`R${data0.inversion}`);
@@ -19451,6 +19659,9 @@ class HarmoHubApp {
         const commit = () => {
             if (done) return;
             done = true;
+            // Plusieurs accords dans une case (27/12) : « C G » sur une mesure = deux temps chacun, sans rien décaler autour.
+            const liste = this.lireAccordsDUneCase(input.value);
+            if (liste) { this.partagerCase(section, index, liste); return; }
             const parsed = parseChordSymbol(input.value);
             if (!parsed) {
                 if (input.value.trim()) this.flashHint('Accord non reconnu (ex. Cm7, F#dim, Bbadd9)');
@@ -19472,7 +19683,7 @@ class HarmoHubApp {
                 && octaveFromData(data) === (parsed.octave ?? 3)
                 && (data.inversion ?? 0) === (parsed.inversion ?? 0)
                 && (data.drop ?? 'none') === (parsed.drop ?? 'none')
-                && (data.bass || null) === (parsed.bass || null);
+                && (data.bass || null) === (parsed.bass || null) && !data.libre;
             if (unchanged) { this.loadProgression(); return; }
             this.pushUndo(sections);
             const avantVoix = JSON.parse(JSON.stringify(data));
@@ -19490,6 +19701,7 @@ class HarmoHubApp {
             // Une case importée « à nommer » vient d'être nommée : c'est exactement ce qu'on lui
             // demandait, le repère n'a plus lieu d'être (voir chordSymbolForData).
             delete data.unnamed;
+            delete data.libre; // la place est prise
             saveProgressionSections(sections);
             marquerModifie();
             // Si c'est l'accord actuellement en mode édition complète, resynchronise le panneau Accord
@@ -20071,7 +20283,7 @@ class HarmoHubApp {
     buildAddCellHtml(section, gridRow, col, span, seulSurSaLigne = false, large = false) {
         return `
                     <div class="grid-cell grid-cell-add${seulSurSaLigne ? ' grid-cell-add-seule' : ''}${large ? ' grid-cell-add-large' : ''}" style="grid-column: ${col + 1} / span ${span}; grid-row: ${gridRow};">
-                        <input type="text" class="cell-add-input" data-section="${section}" placeholder="${large ? 'ex. Am / F / C / G' : '+'}" aria-label="Ajouter un accord à la fin de cette partie" autocomplete="off" autocapitalize="off" spellcheck="false"${this.ajoutTelephone() ? ' readonly' : ''} title="Ajouter un accord à la fin de cette partie — un accord seul (ex. Cm7), avec une basse via « _ » (ex. C_E = do avec mi à la basse), ou plusieurs accords séparés par « / » : un par mesure, sans renversement ni drop">
+                        <input type="text" class="cell-add-input" data-section="${section}" placeholder="${large ? 'ex. | Am F | C G |' : '+'}" aria-label="Ajouter un accord à la fin de cette partie" autocomplete="off" autocapitalize="off" spellcheck="false"${this.ajoutTelephone() ? ' readonly' : ''} title="Ajouter un accord à la fin de cette partie — un accord seul (ex. Cm7), avec une basse via « _ » (ex. C_E = do avec mi à la basse), ou plusieurs accords séparés par « / » : un par mesure, sans renversement ni drop">
                     </div>`;
     }
 
@@ -20135,6 +20347,9 @@ class HarmoHubApp {
         const grid = e.target.closest('.chord-grid');
         const beatsPerRow = parseInt(grid.dataset.beatsPerRow) || 16;
         const colWidth = grid.getBoundingClientRect().width / beatsPerRow;
+        // Une place libre voisine peut disparaître pendant le geste : si c'est elle qu'on règle, on cesse de la régler (ses réglages s'écriraient sur l'accord qui la remplace).
+        const voisin = edge === 'left' ? index - 1 : index + 1;
+        if (section === this.activeSection && this.editingIndex === voisin && estPlaceLibre(history[voisin])) this.exitEditMode();
         // Grille pas encore mesurable (largeur nulle : masquée, en transition...) : pas de division
         // par zéro plus loin (onResizeMove), qui produirait un delta Infinity/NaN et corromprait
         // durablement la durée de l'accord (voir beatsFromData).
@@ -20146,6 +20361,7 @@ class HarmoHubApp {
             startX: e.clientX,
             startBeats: beatsFromData(data),
             startPrevBeats: prevData ? beatsFromData(prevData) : null,
+            depart: JSON.parse(JSON.stringify(history)), index0: index, cases: 0, // chaque cran repart de l'état du début : aller et revenir ne laisse rien derrière
             colWidth,
             lastDelta: 0,
         };
@@ -20167,8 +20383,8 @@ class HarmoHubApp {
                    // glisser à gauche = dx négatif doit AGRANDIR l'accord courant)
         if (r.edge === 'left') {
             delta = -dxBeats;
-            // bornes : l'accord courant et le précédent restent chacun à 1 temps minimum
-            delta = Math.max(1 - r.startBeats, Math.min(r.startPrevBeats - 1, delta));
+            // bornes : l'accord courant et le précédent restent chacun à 1 temps minimum ; une place libre, elle, se reprend en entier
+            delta = Math.max(1 - r.startBeats, Math.min(r.startPrevBeats - (estPlaceLibre(r.depart[r.index0 - 1]) ? 0 : 1), delta));
         } else {
             delta = Math.max(1 - r.startBeats, dxBeats);
         }
@@ -20177,14 +20393,21 @@ class HarmoHubApp {
 
         if (!r.pushedUndo) { this.pushUndo(loadProgressionSections()); r.pushedUndo = true; }
         const sections = loadProgressionSections();
-        const history = sections[r.section] && sections[r.section].chords;
-        const data = history && history[r.index];
-        if (!data) return;
-        data.beats = r.startBeats + delta;
+        if (!sections[r.section]) return;
+        const history = sections[r.section].chords = JSON.parse(JSON.stringify(r.depart));
+        const data = history[r.index0];
+        let cases = 0;
         if (r.edge === 'left') {
-            const prevData = history[r.index - 1];
-            if (prevData) prevData.beats = r.startPrevBeats - delta;
-        }
+            data.beats = r.startBeats + delta;
+            const prevData = history[r.index0 - 1];
+            if (delta < r.startPrevBeats) prevData.beats = r.startPrevBeats - delta;
+            else { history.splice(r.index0 - 1, 1); cases = -1; }
+        } else cases = changerDureeSurPlace(this, history, r.index0, r.startBeats + delta);
+        // Une case de plus ou de moins qu'au cran d'avant : les rangs suivent. À gauche, c'est la case d'avant l'accord qui part ou revient.
+        const n = cases - r.cases;
+        this.decalerIndices(r.section, r.edge === 'left' ? (n < 0 ? r.index0 : r.index0 - 1) : r.index0 + 1, n);
+        r.cases = cases;
+        r.index = r.edge === 'left' ? r.index0 + cases : r.index0;
         saveProgressionSections(sections);
         // Si l'accord actuellement en ÉDITION (panneau Accord, toujours ouvert dessus tant qu'on ne
         // valide pas) est concerné par ce redimensionnement — lui-même, ou le PRÉCÉDENT si on étire
@@ -20196,7 +20419,7 @@ class HarmoHubApp {
         // sauvegardées à chaque rendu, jamais depuis un champ du panneau).
         if (r.section === this.activeSection) {
             const editedData = this.editingIndex === r.index ? data
-                : (r.edge === 'left' && this.editingIndex === r.index - 1) ? history[r.index - 1]
+                : (r.edge === 'left' && !r.cases && this.editingIndex === r.index - 1) ? history[r.index - 1]
                 : null;
             if (editedData) {
                 this.setDurationField(beatsFromData(editedData));
@@ -20229,6 +20452,7 @@ class HarmoHubApp {
         // affichés indéfiniment : ni extendChordPatternToHold ni rien d'autre ici ne redessine la
         // grille (seul onResizeMove le faisait, systématiquement, jusqu'ici PENDANT le geste).
         if (r) this.loadProgression();
+        if (r && r.pushedUndo) this.lectureApresDuree();
     }
 
     // Prolonge le motif d'un accord dont la durée vient de GRANDIR (jamais appelé pour un
@@ -20292,7 +20516,7 @@ class HarmoHubApp {
         const next = Math.max(1, beats + delta);
         if (next === beats) return;
         this.pushUndo(sections);
-        data.beats = next;
+        const avantCran = this.changerDureeParCran(sections, this.activeSection, index, next);
         saveProgressionSections(sections);
         // Si l'accord redimensionné est celui actuellement en édition, le champ Durée du panneau doit
         // suivre AVANT tout rendu du séquenceur (voir onResizeMove pour le même besoin au glisser
@@ -20303,9 +20527,11 @@ class HarmoHubApp {
             this.setDurationField(next);
             this.syncDurationPicker();
         }
-        this.extendChordPatternToHold(this.activeSection, index, beats);
+        this.extendChordPatternToHold(this.activeSection, index, avantCran);
+        this.finDeCran();
         this._dureeApres = { section: this.activeSection, index, jusqua: Date.now() + 1200 }; // la bulle de durée, une seconde (voir afficherDureeAccord)
         this.loadProgression();
+        this.lectureApresDuree();
     }
 
     // Crée un clone flottant de la case en cours de déplacement. `count` > 1 (copie d'un groupe

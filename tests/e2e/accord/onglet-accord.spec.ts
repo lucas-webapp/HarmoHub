@@ -99,7 +99,7 @@ test.describe('Onglet Accord @accord @ordinateur', () => {
     await attendreAccord(page, 0, 1, { beats: 1 });
     await expect(moins).toBeDisabled();           // pas de durée nulle
     expect(await largeur()).toBeLessThan(l4);
-    expect(await noms(page)).toEqual(['C', 'Am', 'F', 'G']);
+    expect(await noms(page)).toEqual(['C', 'Am', '+', 'F', 'G']);   // les trois temps rendus : une place libre, la suite n'a pas bougé (27/12)
   });
 
   test('une durée de plusieurs mesures s\'écrit en toutes lettres', async ({ ouvrirAppli }) => {

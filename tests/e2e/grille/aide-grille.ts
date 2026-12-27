@@ -110,3 +110,18 @@ export async function ajouterAuGroupe(page: Page, partie: number, n: number, tou
   await caseN(page, partie, n).click({ modifiers: [touche] });
   await expect(caseN(page, partie, n)).toHaveClass(/multi-selected/);
 }
+
+// « C:2 G:2 +:4 » : ce que le morceau contient vraiment, durées comprises (« + » = place libre).
+export const contenu = (page: Page, partie = 0) => page.evaluate((s) => JSON.parse(localStorage.getItem('myProgression')!).sections[s].chords
+  .map((c: any) => (c.libre ? '+' : c.root + ({ maj: '', '': '', min: 'm', min7: 'm7', dom7: '7', maj7: 'maj7', nc: '(nc)' } as any)[c.quality || 'maj'] + (c.bass ? '/' + c.bass : '')) + ':' + c.beats).join(' '), partie);
+// Tire un bord de l'accord n de `temps` temps (négatif : vers la gauche) ; `detour` : passe d'abord par là, dans le même geste (aller et revenir : temps = 0, detour = -2).
+export async function tirerBord(page: Page, n: number, bord: 'droit' | 'gauche', temps: number, detour = 0) {
+  const poignee = caseN(page, 0, n).locator(bord === 'droit' ? '.cell-resize-right' : '.cell-resize-left').last();
+  const b = (await poignee.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const colonne = await page.evaluate(() => { const g = document.querySelector('#progression-sections .chord-grid') as HTMLElement; return g.getBoundingClientRect().width / Number(g.dataset.beatsPerRow); });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  if (detour) await page.mouse.move(x + detour * colonne, y, { steps: 6 });
+  await page.mouse.move(x + temps * colonne, y, { steps: 6 });
+  await page.mouse.up();
+}

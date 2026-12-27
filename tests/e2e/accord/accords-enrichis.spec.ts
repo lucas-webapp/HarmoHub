@@ -4,7 +4,7 @@ import { test, expect } from '../support/fixtures';
 import type { Page, Locator } from '@playwright/test';
 import { C_AM_F_G, caseN, noms, ouvrirFenetre, fondamentale, attendreAccord } from './aide-accord';
 import { choisirDansMenuFichiers, telecharger, lireMidi, classesDeLaMesure, preparerImport, fabriquerMidi, fichierMidi } from '../fichiers/aide-fichiers';
-import { ouvrirSurAccord, vueAccord, grille, glisser } from '../sequenceur/aide-sequenceur';
+import { ouvrirSurAccord, vueAccord, grille, glisser, boutonLibre } from '../sequenceur/aide-sequenceur';
 import { boutonAccord } from '../mobile/aide-mobile';
 import { boutonGuitare, guitare, notesAccord, nomAccord, touchesJouees } from '../diagrammes/aide-diagrammes';
 
@@ -134,6 +134,20 @@ test.describe('Accords enrichis @accord @ordinateur', () => {
 });
 
 test.describe('N.C. : une case sans accord @accord @ordinateur', () => {
+  test('un « N.C. » passé en rythme libre au séquenceur, puis remplacé par un accord : l\'accord sonne', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: [{ root: 'C', quality: 'nc' }, { root: 'F', quality: '' }] });
+    await ouvrirSurAccord(page, 0);
+    await boutonLibre(page).click();
+    await page.waitForTimeout(300);
+    await caseN(page, 0, 0).locator('.cell-sym').dblclick();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Em');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => noms(page)).toEqual(['Em', 'F']);
+    const midi = lireMidi((await telecharger(page, () => choisirDansMenuFichiers(page, /Exporter en MIDI/))).contenu);
+    expect(classesDeLaMesure(midi, 0)).toEqual([4, 7, 11]);
+  });
+
   test('« N.C. » se tape, se choisit, ne sonne pas, et rend l\'accord d\'avant avec son rythme @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: C_AM_F_G });
     let f = await ouvrirFenetre(page, 0, 1);

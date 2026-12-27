@@ -13,13 +13,14 @@ const boite = async (l: import('@playwright/test').Locator) => (await l.bounding
 test.describe('Grille vide @grille', () => {
   test('le champ occupe toute la largeur avec son exemple ; taper l\'exemple tel quel donne quatre accords, et tout disparaît @critique @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli();
-    await expect(champ(page)).toHaveAttribute('placeholder', 'ex. Am / F / C / G');
+    await expect(champ(page)).toHaveAttribute('placeholder', 'ex. | Am F | C G |');
     const cadre = await boite(page.locator('.chord-grid').first());
     expect((await boite(page.locator('.grid-cell-add').first())).width).toBeGreaterThan(cadre.width * 0.95);
     await champ(page).click();
-    await page.keyboard.type('Am / F / C / G');
+    await page.keyboard.type('| Am F | C G |');   // l'exemple s'écrit avec des barres de mesure depuis le 27/12 ; « Am / F / C / G » marche toujours (mesures-et-place-libre)
     await page.keyboard.press('Enter');
     expect(await noms(page)).toEqual(['Am', 'F', 'C', 'G']);
+    await expect(page.locator('.prog-section-measures').first()).toContainText('2 mesures');
     await expect(suites(page)).toHaveCount(0);
     await expect(champ(page)).toHaveAttribute('placeholder', '+');
     expect((await boite(page.locator('.grid-cell-add').first())).width).toBeLessThan(cadre.width * 0.3);

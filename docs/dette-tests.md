@@ -7258,3 +7258,21 @@ Après une revue « musicien professionnel », l'utilisateur retient les points 
 - **Contrôles** : avant-envoi 506 verts ; 146 bancs ciblés, les 4 rouges traités (3 réécrits, l'aide raccourcie) ; 119 cas sur les sept appareils ; modules `accord` et `diagrammes` 121 verts.
 - **Tests** : `accord/accords-enrichis.spec.ts` (15 cas) ; bancs réécrits : `midi_chord_detect` (do + sol tenus ensemble sont un C5, la basse qui alterne ne l'est pas), `manche_edition_lot3`, `accords_complexes_guitare` (juge
   des doigts réécrit dans le banc), `ajout_clic`, `bulle_accord`, `ajout_unique`, `onglet-accord`. **Sabotages** : seize, tous vus après avoir durci trois tests.
+
+## Session du 27/12 (suite 4) — lot 2 de la revue : barres de mesure, raccourcir sans décaler
+
+Demandes : « saisir avec barres de mesure : ok, pour le moment je faisais // mais si tu as une meilleure idée vas y » ; « raccourcir sans décaler ».
+
+- **Barres de mesure** (`lireMesures`) : « | Dm7 G7 | C | % | ». Les accords d'une mesure s'en partagent les temps (trois dans un 4/4 = 2 + 1 + 1) ; « % » ou une mesure vide répète ; « |: … :| » joue deux
+  fois ; « C / / G » se lit temps par temps. Lu partout où l'on tape des accords : le « + » du bout, l'ajout rapide (plusieurs lignes), l'insertion à un endroit choisi. Tout ou rien : une mesure impossible est refusée
+  avec son numéro, le texte reste à corriger. Une partie arrêtée au milieu d'une mesure est complétée d'abord. « // » marche toujours. « C / G » avec des espaces = deux accords, « C/G » = une basse (piège relevé par la revue).
+- **« C G » tapé dans une case** la partage en deux, sans rien déplacer autour.
+- **Place libre** : raccourcir un accord (poignée, Maj+flèches, fenêtre, panneau du téléphone) laisse ses temps en place, muets, dessinés comme un « + ». Un clic y écrit un accord ; l'accord d'avant la reprend en
+  s'allongeant, celui d'après par son bord gauche ; la supprimer (sans question) ou la raccourcir rapproche la suite. Le dernier accord d'une partie raccourcit tout simplement. C'est une case « N.C. » marquée `libre` :
+  le PDF, les Paroles et le MIDI n'ont rien eu à apprendre (décidé : ils écrivent « N.C. », c'est ce qu'on entend).
+- **Trouvé en route** : « + » puis « − » laissait un temps vide et décalait la suite (les crans de suite comptent maintenant comme un seul geste, comme à la poignée) ; raccourcir pendant la lecture allumait
+  ensuite la case d'à côté (la lecture reprend au début de l'accord en cours, comme pour un changement de tempo).
+- **Tests** : `grille/mesures-et-place-libre.spec.ts` (16 cas), `lecture/duree-en-jouant.spec.ts`, un cas ajouté à `accords-enrichis` ; `onglet-accord` et `grille-vide` adaptés ; banc `finitions_grille` adapté (une case de plus) ;
+  banc `verre` : attend la fin des fondus avant de relever les couleurs (rouge aussi sur la version d'avant).
+- **Sabotages** : dix-huit, tous vus après avoir durci deux tests.
+- **Contrôles** : avant-envoi 510 verts et les deux tests à adapter, rejoués verts ; 182 verts de plus sur la grille et la robustesse ; 102 sur les cinq autres appareils ; 74 bancs ciblés, les deux rouges traités.

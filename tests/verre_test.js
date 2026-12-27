@@ -54,6 +54,9 @@ const ETATS = {
         await p.click('#vues-detacher'); await p.waitForTimeout(300);
         const bas = await p.evaluate(() => Math.min(...[...document.querySelectorAll('#piano-viz .key')].map(k => +k.dataset.midi)));
         for (const d of [2, 6, 9, 12]) { await p.click(`#piano-viz .key[data-midi="${bas + d}"]`); await p.waitForTimeout(80); }
+        // « Remplacer » et « Ajouter » s'allument à la première touche, en fondu : relevés avant la fin, ils avaient un gris à 0,996 d'un côté et à 1 de l'autre (27/12, rouge
+        // aussi sur la version d'avant).
+        await p.waitForFunction(() => !document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running'));
     },
 };
 // L'aperçu avant impression de la structure n'existe que dans les versions qui l'ont : son état n'est relevé que là.

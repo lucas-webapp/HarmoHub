@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('finitions de la grille');
 const { estBruitReseau } = require('./_harness');
 
-plan(32);
+plan(33);
 
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const graine = () => {
@@ -134,10 +134,12 @@ const graine = () => {
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
     check(await p.evaluate(() => loadProgressionSections()[0].chords[1].beats) === 2, 'chaque appui est une annulation (Ctrl+Z : 1 → 2 temps)');
     // Un accord coupé sur deux lignes : la bulle se pose sur la FIN de l'accord (son dernier morceau, là où est le bord qu'on tire), pas sur son début.
-    await p.click('.grid-cell[data-index="4"]'); await p.waitForTimeout(250);
+    // Depuis le 27/12 (« raccourcir sans décaler »), l'accord raccourci juste avant laisse une place libre : le long accord a reculé d'une case.
+    exiger(await p.evaluate(() => loadProgressionSections()[0].chords[2].libre === true && loadProgressionSections()[0].chords[5].beats === 12), 'l\'accord raccourci a laissé une place libre, la suite est restée en place');
+    await p.click('.grid-cell[data-index="5"]'); await p.waitForTimeout(250);
     await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(150);
-    const fin = await bulle(4);
-    const nbSegs = await p.evaluate(() => document.querySelectorAll('#progression-sections .grid-cell[data-index="4"]').length);
+    const fin = await bulle(5);
+    const nbSegs = await p.evaluate(() => document.querySelectorAll('#progression-sections .grid-cell[data-index="5"]').length);
     exiger(nbSegs === 2, `l'accord de 13 temps est bien coupé sur deux lignes (${nbSegs} morceaux)`);
     check(fin && fin.t === '3 mesures et 1 temps' && fin.droite && fin.dessus, `accord coupé : la bulle est au-dessus de son DERNIER morceau (${JSON.stringify(fin)})`);
     await p.keyboard.press('Control+z'); await p.waitForTimeout(200);

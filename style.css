@@ -8622,3 +8622,9 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     .rr-grille:has(> .types-sep) button { height: 24px; }
     .tb-menu.bulle-accord { max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: thin; }
 }
+
+/* ---------- PLACE LIBRE (27/12) : les temps rendus par un accord raccourci, muets, prêts pour un autre accord. Même dessin que le « + » du bout de la partie. ---------- */
+.grid-cell.cell-libre { background-color: transparent; background-image: none !important; border-style: dashed; border-color: rgba(0, 230, 118, .35); box-shadow: none; }
+.grid-cell.cell-libre .cell-sym { color: var(--accent); opacity: .75; font-weight: 500; }
+.grid-cell.cell-libre:hover { border-color: rgba(0, 230, 118, .7); }
+.grid-cell.cell-libre:hover .cell-sym { opacity: 1; }
