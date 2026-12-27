@@ -20,7 +20,7 @@ barre_haut            ouvrir un autre morceau : la fenêtre « modifications non
 grille_l5b            poignée du séquenceur, bandeau « + Partie »
 noms_notes_manche     plante sur un clic
 paroles               accord armé, bouton « Arrêter »
-export_integral       noms de fichiers du dossier choisi
+export_integral       attend des noms de fichiers sans accents, l'appli les garde
 
 # Sans verdict : ils n'impriment aucun PASS ni FAIL
 detune                sans contrôle compté

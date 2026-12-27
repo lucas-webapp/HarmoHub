@@ -7202,3 +7202,6 @@ Parti de tests instables sur WebKit en CI (`pause-et-depart` « la frise », `et
 - **Verdict** : `tests/rouges-connus.txt`. Un rouge hors liste est rejoué une fois, seul ; encore rouge, il fait échouer le balayage et ses premières lignes d'erreur sont imprimées. `shell: bash` dans le workflow allume `pipefail`. Éprouvé sur une copie de cinq bancs
   factices : vert, rouge connu, rouge inconnu (code 1), instable (repassé), réseau coupé.
 - **Balayage complet dans la VM** : 268 verts, 16 rouges, 4 sans verdict, tous déjà connus ; les autres bancs de l'ancienne liste sont verts.
+- **Première CI honnête (`fa5f84f`)** : 107 rouges → 20, dont 4 hors liste (`garde_fous_ecrasement`, `mode_simple`, `rangement_fichiers`, `suppression_disque`), donc tâche en échec comme voulu. Cause : le Chromium allégé de Playwright, tel qu'il est téléchargé en CI, meurt quand
+  l'appli garde un dossier choisi ; celui de la VM est retouché et tient, d'où l'écart. Reproduit ici avec la version d'origine (1 / 1, puis plantage) et pas avec le Chromium complet (31 / 0). Les cinq bancs qui choisissent un dossier lancent maintenant le complet
+  (`channel: 'chromium'`) : 36, 17, 33 et 31 verts ; `export_integral` va au bout et reste rouge pour sa vraie raison (noms accentués).

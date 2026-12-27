@@ -35,7 +35,8 @@ const LISTER = async (chemin) => {
 };
 
 (async () => {
-    const navigateur = await chromium.launch();
+    // Le Chromium COMPLET : la version allégée que Playwright prend par défaut meurt (« Target page … has been closed ») quand l'appli garde un dossier choisi. Vu en CI, reproduit le 27/12.
+    const navigateur = await chromium.launch({ channel: 'chromium' });
     const erreurs = [];
     const contexte = await navigateur.newContext({ viewport: { width: 1300, height: 950 } });
     await contexte.addInitScript(STUB);
