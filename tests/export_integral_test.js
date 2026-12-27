@@ -13,6 +13,12 @@ const bruit = require('./_harness').estBruitReseau;
 plan(18);
 
 const STUB = () => {
+    // Ce support REFUSE les accents, sur toute machine : le Chromium d'origine les refuse dans son disque privé, celui de la VM les accepte, et le banc y rougissait pour rien (27/12).
+    const ouvrir = FileSystemDirectoryHandle.prototype.getFileHandle;
+    FileSystemDirectoryHandle.prototype.getFileHandle = async function (nom, options) {
+        if (/[^\x20-\x7e]/.test(nom)) throw new DOMException('Nom refusé par ce support', 'TypeMismatchError');
+        return ouvrir.call(this, nom, options);
+    };
     window.showDirectoryPicker = async () =>
         (await navigator.storage.getDirectory()).getDirectoryHandle('BancIntegral', { create: true });
 };
@@ -26,10 +32,10 @@ const ARBRE = async (d, prefixe = '') => {
 };
 
 (async () => {
-    // Le Chromium COMPLET : la version allégée que Playwright prend par défaut meurt (« Target page … has been closed ») quand l'appli garde un dossier choisi. Vu en CI, reproduit le 27/12.
-    const navigateur = await chromium.launch({ channel: 'chromium' });
     const erreurs = [];
-    const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 950 } });
+    // PROFIL NORMAL, pas le profil privé que Playwright ouvre par défaut : en privé, le Chromium d'origine (celui de la CI) meurt quand l'appli RELIT le dossier gardé dans IndexedDB
+    // (« Target page … has been closed »). Celui de la VM est retouché et ne le montre pas ; pour l'essayer : CHROMIUM_HEADLESS_SHELL=playwright (constat du 27/12).
+    const contexte = await chromium.launchPersistentContext('', { viewport: { width: 1400, height: 950 } });
     await contexte.addInitScript(STUB);
     await contexte.addInitScript(`window.__arbre = ${ARBRE.toString()}`);
     const page = await contexte.newPage();
@@ -86,9 +92,8 @@ const ARBRE = async (d, prefixe = '') => {
         return vus;
     });
     check(pdfStruct.length === 1, `un PDF de structure est écrit — ${JSON.stringify(pdfStruct.map(f => f.nom))}`);
-    // ACCENTS TRANSLITTÉRÉS ICI, ET C'EST ATTENDU. Mesuré dans ce navigateur : le système de fichiers
-    // privé (OPFS), qui sert de disque à ce banc, REFUSE tout nom non-ASCII — « Été à Noël » y est
-    // impossible. Un disque ordinaire accepte les accents ; l'appli les garde donc partout où elle le
+    // ACCENTS TRANSLITTÉRÉS ICI, ET C'EST ATTENDU : le disque de ce banc REFUSE tout nom non-ASCII
+    // (voir STUB) — « Été à Noël » y est impossible. Un disque ordinaire accepte les accents ; l'appli les garde donc partout où elle le
     // peut et ne translittère qu'en cas de refus (voir nomsCandidats). Ce contrôle éprouve donc le
     // REPLI, pas le cas nominal — que ce banc ne peut pas atteindre, faute d'un vrai disque.
     check(pdfStruct[0] && pdfStruct[0].nom === 'HarmoHub - Ete a Noel - Structure.pdf',
@@ -169,6 +174,6 @@ const ARBRE = async (d, prefixe = '') => {
         'sans l\'API (Safari, Firefox, téléphones), il rend null et l\'import classique prend le relais');
 
     check(erreurs.length === 0, `aucune erreur JavaScript (${erreurs.slice(0, 2).join(' | ')})`);
-    await navigateur.close();
+    await contexte.close();
     bilan();
 })().catch((e) => { console.error('FATAL', e); process.exit(2); });

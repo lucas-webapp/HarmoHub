@@ -35,10 +35,10 @@ const LISTER = async (chemin) => {
 };
 
 (async () => {
-    // Le Chromium COMPLET : la version allégée que Playwright prend par défaut meurt (« Target page … has been closed ») quand l'appli garde un dossier choisi. Vu en CI, reproduit le 27/12.
-    const navigateur = await chromium.launch({ channel: 'chromium' });
     const erreurs = [];
-    const contexte = await navigateur.newContext({ viewport: { width: 1300, height: 950 } });
+    // PROFIL NORMAL, pas le profil privé que Playwright ouvre par défaut : en privé, le Chromium d'origine (celui de la CI) meurt quand l'appli RELIT le dossier gardé dans IndexedDB
+    // (« Target page … has been closed »). Celui de la VM est retouché et ne le montre pas ; pour l'essayer : CHROMIUM_HEADLESS_SHELL=playwright (constat du 27/12).
+    const contexte = await chromium.launchPersistentContext('', { viewport: { width: 1300, height: 950 } });
     await contexte.addInitScript(STUB);
     await contexte.addInitScript(`window.__lire = ${LIRE.toString()}; window.__lister = ${LISTER.toString()};`);
     const page = await contexte.newPage();
@@ -240,6 +240,6 @@ const LISTER = async (chemin) => {
         'ni, surtout, au fichier COURANT du morceau purgé');
 
     check(erreurs.length === 0, `aucune erreur JavaScript (${erreurs.slice(0, 2).join(' | ')})`);
-    await navigateur.close();
+    await contexte.close();
     bilan();
 })().catch((e) => { console.error('FATAL', e); process.exit(2); });

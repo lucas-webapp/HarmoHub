@@ -62,8 +62,9 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Un seul gros passage à la fois** : le 26/12, trois passages en même temps (charge 16 à 23 pour 4 cœurs) ont fait rougir une dizaine de tests de lecture pour rien. Pour coder pendant un passage : une copie figée du dépôt, `PORT_APPLI` à part.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
-**Bancs historiques, rouges connus** : la liste est dans **`tests/rouges-connus.txt`** (20 noms), et seulement là. `run_all_fast.sh` rejoue seul tout rouge hors liste, puis échoue s'il le reste ; la tâche CI « bancs » (dimanche, ou à la demande) suit ce verdict.
+**Bancs historiques, rouges connus** : la liste est dans **`tests/rouges-connus.txt`** (19 noms), et seulement là. `run_all_fast.sh` rejoue seul tout rouge hors liste, puis échoue s'il le reste ; la tâche CI « bancs » (dimanche, ou à la demande) suit ce verdict.
 - les balayages coupent Internet aux navigateurs (`tests/_sans_internet.js`) ; un banc lancé seul par `node` ne l'est pas : sur une machine connectée, la fenêtre « Connecte-toi » peut couvrir la page ;
+- le Chromium de la VM est retouché, celui de la CI non : un écart entre les deux se rejoue ici avec `CHROMIUM_HEADLESS_SHELL=playwright node tests/X_test.js` ;
 - un banc qui touche aux Paramètres passe par `tests/_reglages.js` (`ouvrirReglages(p, 'affichage')`), jamais par `#open-settings` seul.
 
 **Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
@@ -92,7 +93,7 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée) et le lot g du 27/12 (lignes fines de la vue Piano).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **CI des bancs réparée (27/12)** : elle cachait 107 rouges sous un vert. Balayage complet de la VM : 268 verts, 16 rouges et 4 sans verdict, tous connus.
+- **CI des bancs réparée (27/12)** : elle cachait 107 rouges sous un vert. Restent 15 rouges et 4 sans verdict, tous connus.
 - **Lot g (27/12)** : avant-envoi 498 verts et un test instable corrigé (`dossiers-glisser`), 157 verts sur les autres appareils, 63 bancs ciblés sans régression, sept sabotages vus.
 - **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
   Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI de `e2cc882` verte sur les sept appareils (un seul test repassé au 2e essai : `synchro/structure` « arrive EN DIRECT sur B », iPhone, vu une fois).
