@@ -7229,7 +7229,7 @@ Plusieurs raisons notées dans la liste étaient fausses ; les vraies :
   `probe_cache_perime` fabrique de nouveau une page périmée (tous les éléments câblés par `_cabler` retirés). Mesuré au passage : les 25 dernières versions d'`index.html` démarrent avec le `script.js` du jour.
 
 **Constat, non corrigé : le limiteur ne limite presque rien.** `Tone.Limiter(-2)` garde un coude de 30 dB : un sinus 6 dB trop fort ressort à 1,92 au lieu de 2,00 (avec un coude nul : 1,05, mais tout le reste monterait d'environ 1 dB). Sans effet aujourd'hui : un vrai rendu
-MP3, accords de 13e à la force maximale, reste à −1,6 dB au plus avec les quatre synthés (piano non mesuré, ses échantillons ne se chargent pas ici). Changer le son se demande à l'utilisateur.
+MP3, accords de 13e à la force maximale, reste à −1,6 dB au plus avec les quatre synthés (piano non mesuré, ses échantillons ne se chargent pas ici). Changer le son se demande à l'utilisateur. **Décidé le 27/12 : « Garder le son actuel »**, on n'y touche pas.
 
 **Sabotages** : 23, sur des copies du site, au moins un par banc, tous vus (un premier essai sur `grille_l5b` était sans effet, règle CSS écrasée plus loin ; refait).
 **F-04 résolu** (`fichiers/rangement-disque`, ignoré sur Chromium depuis le 17/11) : même cause que les cinq bancs du matin, la relecture d'un dossier gardé en profil PRIVÉ. Le fichier ouvre un profil normal sur le projet `chromium`.

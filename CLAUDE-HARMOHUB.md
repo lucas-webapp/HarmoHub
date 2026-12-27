@@ -16,8 +16,6 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 **Rien de prévu.** Le lot h (19 bancs remis en état) est livré. Demander à l'utilisateur ce qui vient ensuite.
 
-**À lui demander** : le limiteur de sortie ne retient presque rien (`Tone.Limiter(-2)`, coude de 30 dB ; journal du 27/12, suite 2). Sans effet audible aujourd'hui (−1,6 dB au plus, piano non mesuré) ; le corriger monterait tout le son d'environ 1 dB. Recommandé : ne rien changer.
-
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Vue Piano, 27/12** : lignes de 14 à 20 px (18 à 26 avant), noms en 9 px dans les barres ; si 14 px gêne à la souris, remonter à 16 (`LIGNE_PIANO_MIN`).
 - **Mes morceaux, 26/12** : colonnes Nom · Tonalité · Modifié à la place de « Trier » ; fenêtre un peu plus large (900 px) ; Ctrl+A ne prend que les morceaux ; un nom de dossier déjà pris refuse tout le déplacement ; « Supprimer » des dossiers cochés garde leurs morceaux.
@@ -46,7 +44,7 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Séquenceur au doigt, UNE règle sans mode** : de haut en bas on défile, de côté on agit sur les notes ; toucher choisit ; « Effacer » ou deux touchers enlèvent.
 - **Suivi au pixel** pendant un glissé, accrochage au relâché seulement.
 - La plage orange ne se déplace pas ; la lecture ne suit PAS la structure ; ×N ignoré dans le MIDI ; MIDI x/8 = une croche par temps ; PDF indépendant du zoom, piano seul par défaut, sans transposition.
-- **Refusés ou écartés** : curseur « main » sur une note ; doubles croches et triolets ; tri par tempo.
+- **Refusés ou écartés** : curseur « main » sur une note ; doubles croches et triolets ; tri par tempo ; correction du limiteur de sortie (27/12, « Garder le son actuel » : il ne retient presque rien, sans effet audible mesuré).
 - **Libellés courts** (phrase complète en `title`), aucune phrase d'aide sous une fenêtre (seule la consigne du séquenceur au téléphone fait exception), notation internationale (Dm7, Cmaj7, C, Am, D dor).
 - **Ordinateur d'abord** : code gardé par `bulleDisponible()`, `modeTel()`, `min-width: 900px`. Au téléphone, seulement ce qu'il demande ou confie.
 
