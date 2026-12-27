@@ -17,8 +17,8 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 **Les lots de la revue « musicien professionnel » (27/12).** Il a retenu : accords manquants (livré), réception d'un fichier, mode répétition, tempo et mesure par partie, puis cinq améliorations. Un commit et un envoi par lot, dans cet ordre :
 1. ~~Accords manquants et « N.C. »~~ : livré.
 2. ~~Barres de mesure et raccourcir sans décaler~~ : livré.
-3. **Réception d'un fichier** : l'ouvrir directement ; en conflit, montrer les accords qui diffèrent. EN COURS.
-4. **Degrés expliqués au survol** (réglable) et **grille légèrement plus grande** (« pas besoin avec les poignées, mais on peut agrandir légèrement peut-être ? »).
+3. ~~Réception d'un fichier~~ : livré.
+4. **Degrés expliqués au survol** (réglable) et **grille légèrement plus grande** (« pas besoin avec les poignées, mais on peut agrandir légèrement peut-être ? »). EN COURS.
 5. **Enchaînement automatique** : les voicings les plus proches (réglable).
 6. **Tempo et mesure par partie**, puis **capo**.
 7. **Mode répétition** : hors ligne, gros caractères, écran qui reste allumé, liste de concert.
@@ -26,6 +26,8 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 NON demandés : lecture ou MP3 « selon la structure », lien de partage, morceau commun.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Recevoir un fichier, 27/12** : un morceau seul s'ouvre dès l'import ; versions identiques, aucune question ; sinon les accords qui diffèrent sont surlignés partie par partie (fichier importé, disque, première connexion) ;
+  plusieurs morceaux d'un coup : message avec « Voir ».
 - **Barres de mesure et place libre, 27/12** : « | Dm7 G7 | C | % | » partout où l'on tape des accords (« // » marche toujours) ; « C / G » avec des espaces = deux accords ; raccourcir laisse une case « + » muette à la place
   des temps rendus (la supprimer rapproche la suite), au téléphone aussi ; imprimée « N.C. ».
 - **Accords, 27/12** : 30 types derrière « Plus… » (retenu sur l'appareil) ; « N.C. » ; « m7♭5 » avec un vrai ♭ ; C2, C4, Lam, Sol7 toujours refusés ; une mesure muette d'un MIDI importé devient « N.C. » ; do + sol tenus ensemble = C5.
@@ -65,7 +67,7 @@ NON demandés : lecture ou MP3 « selon la structure », lien de partage, morcea
 - **Branche** : `claude/harmohub-travail-Claude`, `git push origin HEAD:claude/harmohub-travail-Claude`. Si l'environnement crée une branche `claude/harmohub-local-conversation-…`, l'ignorer et basculer : `git checkout -B claude/harmohub-travail-Claude origin/claude/harmohub-travail-Claude`. Aucune pull request ; `main` (version de secours) seulement sur accord explicite.
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612272320`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612280020`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
@@ -105,6 +107,7 @@ NON demandés : lecture ou MP3 « selon la structure », lien de partage, morcea
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée), g (lignes fines de la vue Piano) et h (bancs) du 27/12.
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **Revue, lot 3 (28/12)** : réception d'un fichier ; avant-envoi 516 verts, bancs ciblés sans régression après deux défauts attrapés et corrigés (morceau seulement renommé, paroles non annoncées), treize sabotages vus.
 - **Revue, lot 2 (27/12)** : barres de mesure, place libre ; avant-envoi 510 verts et deux tests adaptés, 284 verts de plus sur les sept appareils, 74 bancs ciblés, dix-huit sabotages vus.
 - **Revue, lot 1 (27/12)** : 53 types d'accords et « N.C. » ; avant-envoi 506 verts, 146 bancs ciblés sans régression, seize sabotages vus.
 - **Lot h (27/12)** : les 19 derniers bancs dépassés réécrits (aucun défaut de l'appli derrière), F-04 résolu (tests seulement). Balayage complet 288 verts, 0 rouge, 0 sans verdict ; 23 sabotages vus. La CI des bancs, réparée le même jour, cachait 107 rouges sous un vert.

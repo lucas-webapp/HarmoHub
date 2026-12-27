@@ -103,9 +103,10 @@ test.describe('Import JSON @fichiers', () => {
     expect(garde.bloquees).toEqual([]);
   });
 
-  test('importer ce qu\'on vient d\'exporter signale « Ce morceau existe déjà » et propose les trois choix @critique', async ({ ouvrirAppli }) => {
+  // Depuis le 27/12, un fichier SANS différence ne pose plus de question (voir reception.spec.ts) : ici le morceau du fichier a un accord de moins.
+  test('importer une autre version d\'un morceau signale « Ce morceau existe déjà » et propose les trois choix @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const f = await fichierDeSauvegarde(page, () => {});
+    const f = await fichierDeSauvegarde(page, (s) => { s.sections[0].chords = s.sections[0].chords.slice(0, 1); });
     await importerParLeMenu(page, f);
     const d = page.getByRole('dialog', { name: 'Ce morceau existe déjà' });
     await expect(d).toBeVisible();
@@ -119,7 +120,7 @@ test.describe('Import JSON @fichiers', () => {
 
   test('conflit › « Garder les deux » ajoute une copie renommée « (2) » @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAvecDeux(ouvrirAppli);
-    const f = await fichierDeSauvegarde(page, () => {});
+    const f = await fichierDeSauvegarde(page, (s) => { s.sections[0].chords = s.sections[0].chords.slice(0, 1); });
     await importerParLeMenu(page, f);
     const d = page.getByRole('dialog', { name: 'Ce morceau existe déjà' });
     await d.getByRole('radio', { name: 'Garder les deux' }).check();
@@ -237,6 +238,10 @@ test.describe('Import JSON @fichiers', () => {
     const f = await fichierDeSauvegarde(page, (s) => { s.id = 'etranger'; s.name = 'Étranger'; });
     await importerParLeMenu(page, f);
     await expect.poll(async () => (await morceauxStockes(page)).length).toBe(3);
+    await expect(titre(page)).toHaveText('Étranger');   // ouvert d'office depuis le 27/12 : on revient à un autre, puis à lui
+    await ouvrirMenuMorceau(page);
+    await menuMorceau(page).getByRole('menuitemradio', { name: /Bravo/ }).click();
+    await expect(titre(page)).toHaveText('Bravo');
     await ouvrirMenuMorceau(page);
     await menuMorceau(page).getByRole('menuitemradio', { name: /Étranger/ }).click();
     await expect(titre(page)).toHaveText('Étranger');

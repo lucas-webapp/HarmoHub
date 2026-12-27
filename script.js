@@ -603,6 +603,12 @@ function useFlatsForKey(rootPc, mode) {
     return FLAT_KEY_PCS.has(((majorPc % 12) + 12) % 12);
 }
 
+// « C », « Am », « B♭ », « D dor » : la tonalité en notation courte (voir libelleTonaliteCourt).
+function tonaliteCourte(pc, mode) {
+    const SUFFIXE = { maj: '', min: 'm', dorian: ' dor', phrygian: ' phr', lydian: ' lyd', mixolydian: ' mix', locrian: ' loc' };
+    return noteNameForPc(pc, useFlatsForKey(pc, mode)).replace('#', '♯') + (mode in SUFFIXE ? SUFFIXE[mode] : ' ' + mode); // NOTES_FLAT écrit déjà « ♭ »
+}
+
 // Nom de note pour une classe de hauteur (0-11), en dièses ou en bémols selon la tonalité
 function noteNameForPc(pc, useFlats) {
     const i = ((pc % 12) + 12) % 12;
@@ -1627,6 +1633,131 @@ function apparierMorceau(importe, locaux) {
     return locaux
         .filter(s => !estArchive(s) && cleTitre(s.name) === cle)
         .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0] || null;
+}
+
+// CE QUI CHANGE ENTRE DEUX VERSIONS D'UN MORCEAU (27/12). Revue « musicien professionnel », point retenu par l'utilisateur : quand un musicien du groupe renvoie un morceau retouché,
+// la fenêtre montrait deux fois « 1 partie(s) · 8 accord(s) » — impossible de savoir ce qu'il avait changé sans ouvrir les deux. On compare donc accord par accord.
+// Rend { parties: [{ titre, a, b }], pareilles: [titres], reglages: [textes], identique }. `a` et `b` : les accords de la partie de chaque côté, [{ nom, beats, change }], ou null si la
+// partie n'existe que de l'autre côté. Ne figurent dans `parties` que celles dont les accords (nom ou durée) diffèrent.
+function comparerMorceaux(a, b, parolesDifferent = false) {
+    const secA = (a && a.sections) || [], secB = (b && b.sections) || [];
+    const titre = (sec, i) => (sec.title && sec.title.trim()) || `Partie ${i + 1}`;
+    // Le k-ième « Couplet » d'un côté va avec le k-ième « Couplet » de l'autre ; ce qui reste va avec la partie du même rang (une partie renommée).
+    const cles = (secs) => { const vus = new Map(); return secs.map((sec, i) => { const t = cleTitre(titre(sec, i)), n = (vus.get(t) || 0) + 1; vus.set(t, n); return `${t}#${n}`; }); };
+    const cA = cles(secA), cB = cles(secB), versB = cA.map(c => cB.indexOf(c)), prises = new Set(versB.filter(i => i >= 0));
+    versB.forEach((v, i) => { if (v < 0 && i < secB.length && !prises.has(i)) { versB[i] = i; prises.add(i); } });
+
+    const ton = (m) => ({ pc: Math.max(0, NOTES.indexOf((m && m.root) || 'C')), mode: (m && m.mode) || 'maj' });
+    const accords = (sec, m) => (sec.chords || []).map(c => ({ nom: estPlaceLibre(c) ? '+' : chordSymbolForData(c, useFlatsForChordRoot(NOTES.indexOf(c.root), ton(m).pc, ton(m).mode, useFlatsForKey(ton(m).pc, ton(m).mode))), beats: beatsFromData(c), cle: `${c.root}|${c.quality || 'maj'}|${c.bass && c.bass !== c.root ? c.bass : ''}|${beatsFromData(c)}`, data: c, change: true }));
+    const parties = [], pareilles = [], reglages = [];
+    let autrement = 0;   // mêmes accords, mais voicing, rythme ou intensité différents
+    const comparer = (i, j) => {
+        const x = accords(secA[i], a), y = accords(secB[j], b), nom = titre(secB[j], j);
+        const paires = plusLongueSuiteCommune(x.map(c => c.cle), y.map(c => c.cle));
+        paires.forEach(([p, q]) => {
+            x[p].change = y[q].change = false;
+            if (empreinteAccord(x[p].data) !== empreinteAccord(y[q].data)) autrement++;
+        });
+        // `montre` : à moins de quatre accords d'un changement, d'un côté OU de l'autre (un accord ajouté dans le fichier ne change rien ici : il faut pourtant voir où il s'insère).
+        [x, y].forEach(l => l.forEach((c, k) => { c.montre = l.some((d, n) => d.change && Math.abs(n - k) <= 3); }));
+        paires.forEach(([p, q]) => { x[p].montre = y[q].montre = x[p].montre || y[q].montre; });
+        if (cleTitre(titre(secA[i], i)) !== cleTitre(nom)) reglages.push(`« ${titre(secA[i], i)} » s'appelle « ${nom} »`);
+        if (x.some(c => c.change) || y.some(c => c.change)) parties.push({ titre: nom, a: x, b: y }); else pareilles.push(nom);
+    };
+    secB.forEach((sec, j) => {
+        const i = versB.indexOf(j);
+        if (i >= 0) comparer(i, j);
+        else parties.push({ titre: titre(sec, j), a: null, b: accords(sec, b) });
+    });
+    secA.forEach((sec, i) => { if (versB[i] < 0) parties.push({ titre: titre(sec, i), a: accords(sec, a), b: null }); });
+    const appariees = versB.filter(v => v >= 0);
+    if (appariees.some((v, k) => k && v < appariees[k - 1])) reglages.push('ordre des parties');
+
+    const dire = (libelle, x, y) => { if (x !== y) reglages.push(`${libelle} ${x} → ${y}`); };
+    const nomDe = (m) => `« ${((m && m.name) || '').trim() || 'Sans titre'} »`;
+    dire('nom', nomDe(a), nomDe(b));   // sans lui, un morceau seulement renommé passait pour « sans différence » et son nouveau nom se perdait (banc library)
+    dire('tonalité', tonaliteCourte(ton(a).pc, ton(a).mode), tonaliteCourte(ton(b).pc, ton(b).mode));
+    dire('tempo', (a && a.bpm) || 120, (b && b.bpm) || 120);
+    dire('mesure', (a && a.timeSig) || '4/4', (b && b.timeSig) || '4/4');
+    if (((a && a.groove) || 'straight') !== ((b && b.groove) || 'straight')) reglages.push('swing');
+    if ((a && a.instrumentMorceau || '') !== (b && b.instrumentMorceau || '')) reglages.push('son');
+    const plan = (m) => JSON.stringify(sansVides(Array.isArray(m && m.structure) ? m.structure : null) || null);
+    if (plan(a) !== plan(b)) reglages.push('structure');
+    if (autrement) reglages.push(`voicing ou rythme de ${autrement} accord${autrement > 1 ? 's' : ''}`);
+    if (parolesDifferent) reglages.push('paroles');
+    return { parties, pareilles, reglages, identique: !parties.length && !reglages.length };
+}
+// Paires [i, j] de la plus longue suite commune à deux listes : ce qui n'y est pas a été changé, ajouté ou retiré.
+function plusLongueSuiteCommune(x, y) {
+    const n = x.length, m = y.length, t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = x[i] === y[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const paires = [];
+    for (let i = 0, j = 0; i < n && j < m;) {
+        if (x[i] === y[j]) { paires.push([i, j]); i++; j++; }
+        else if (t[i + 1][j] >= t[i][j + 1]) i++; else j++;
+    }
+    return paires;
+}
+// Un fichier d'une version plus ancienne n'a pas tous les champs, et un champ absent vaut sa valeur de départ : sans cela, deux morceaux pareils paraîtraient différents.
+function sansVides(x) {
+    if (Array.isArray(x)) { const l = x.map(sansVides); return l.length ? l : undefined; }
+    if (x && typeof x === 'object') {
+        const o = {};
+        Object.keys(x).sort().forEach(k => { const v = sansVides(x[k]); if (v !== undefined) o[k] = v; });
+        return Object.keys(o).length ? o : undefined;
+    }
+    return (x == null || x === '' || x === false) ? undefined : x;
+}
+function empreinteAccord(c) {
+    const r = { ...c, inversion: c.inversion || null, drop: c.drop === 'none' ? null : c.drop, octave: octaveFromData(c), playStyle: c.playStyle === 'held' ? null : c.playStyle,
+        intensity: (c.intensity ?? DEFAULT_INTENSITY) === DEFAULT_INTENSITY ? null : c.intensity, quality: c.quality || 'maj', beats: beatsFromData(c) };
+    if (!c.seqEdited && c.playStyle !== 'arpeggio') delete r.arpPattern;   // le motif d'un accord jamais retouché se recalcule, il ne se compare pas
+    return JSON.stringify(sansVides(r));
+}
+// Les deux versions d'une partie, écrites comme une grille (« | C | Am F | G | »), ce qui a changé en évidence. Un long passage pareil se résume à « … ».
+function htmlDifferences(diff, m, libelles) {
+    const ligne = (liste, bpb) => {
+        if (!liste) return '<span class="ic-absente">pas de partie de ce nom</span>';
+        if (!liste.length) return '<span class="ic-absente">vide</span>';
+        // Un passage pareil se résume à « … » à partir de trois accords : en dessous, les points prendraient la place des accords.
+        const garder = liste.map(c => c.montre !== false);
+        for (let i = 0; i < liste.length; i++) {
+            if (garder[i]) continue;
+            let fin = i; while (fin < liste.length && !garder[fin]) fin++;
+            if (fin - i < 3) garder.fill(true, i, fin);
+            i = fin;
+        }
+        let t = 0, html = '', coupe = false;
+        liste.forEach((c, i) => {
+            if (garder[i]) {
+                html += t % bpb === 0 ? '<span class="ic-barre">|</span> ' : '';
+                html += c.change ? `<strong class="ic-change">${escapeHtml(c.nom)}</strong> ` : `<span>${escapeHtml(c.nom)}</span> `;
+                coupe = false;
+            } else if (!coupe) { html += '<span class="ic-barre">| …</span> '; coupe = true; }
+            t += c.beats;
+        });
+        return html + (t % bpb === 0 ? '<span class="ic-barre">|</span>' : '');
+    };
+    const temps = (x) => TIME_SIG_BEATS[(x && x.timeSig) || '4/4'] || 4;
+    const parties = diff.parties.map(p => `
+        <div class="ic-partie">
+            <div class="ic-partie-nom">${escapeHtml(p.titre)}</div>
+            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.place}</span><span class="ic-accords">${ligne(p.a, temps(m.a))}</span></div>
+            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.fichier}</span><span class="ic-accords">${ligne(p.b, temps(m.b))}</span></div>
+        </div>`).join('');
+    const reste = [];
+    if (!diff.parties.length) reste.push(diff.identique ? 'Aucune différence' : 'Mêmes accords');
+    if (diff.reglages.length) reste.push(`${diff.parties.length ? 'Change aussi' : 'Change'} : ${diff.reglages.map(escapeHtml).join(', ')}`);
+    if (diff.parties.length && diff.pareilles.length) reste.push(`Pareil : ${diff.pareilles.map(escapeHtml).join(', ')}`);
+    return `<div class="ic-differences">${parties}${reste.length ? `<p class="ic-reste">${reste.join('. ')}.</p>` : ''}</div>`;
+}
+// Les paroles d'un morceau du fichier diffèrent-elles de celles d'ici ? (la date et le nom écrits dedans ne comptent pas ; un fichier SANS paroles ne retire rien : pas une différence)
+function parolesDifferentes(brutFichier, idLocal) {
+    if (typeof brutFichier !== 'string') return false;
+    const net = (brut) => { try { const o = JSON.parse(brut); delete o.savedAt; delete o.songName; delete o.songId; return JSON.stringify(sansVides(o) || null); } catch (e) { return 'null'; } };
+    let ici = null;
+    try { ici = localStorage.getItem(PREFIXE_SESSIONS_PAROLES + 'id-' + idLocal); } catch (e) { return false; }
+    return net(brutFichier) !== net(ici);
 }
 
 // Les groupes de morceaux VIVANTS partageant un même titre : l'inventaire du désordre à ranger.
@@ -11085,10 +11216,7 @@ class HarmoHubApp {
     libelleTonaliteCourt() {
         const root = document.getElementById('global-root'), mode = document.getElementById('global-mode');
         if (!root || !mode) return '';
-        const pc = NOTES.indexOf(root.value);
-        const note = noteNameForPc(pc, useFlatsForKey(pc, mode.value)).replace('#', '♯'); // NOTES_FLAT écrit déjà « ♭ »
-        const SUFFIXE = { maj: '', min: 'm', dorian: ' dor', phrygian: ' phr', lydian: ' lyd', mixolydian: ' mix', locrian: ' loc' };
-        return note + (mode.value in SUFFIXE ? SUFFIXE[mode.value] : ' ' + mode.value);
+        return tonaliteCourte(NOTES.indexOf(root.value), mode.value);
     }
 
     setupRangeeReglages() {
@@ -16123,8 +16251,12 @@ class HarmoHubApp {
         const existingSongs = loadSongs();
         const paires = data.songs.filter(s => s && s.id).map(s => ({ s, local: apparierMorceau(s, existingSongs) }));
         const toAdd = paires.filter(p => !p.local).map(p => p.s);
-        const alreadyPresent = paires.filter(p => p.local).map(p => p.s);
         const localDe = new Map(paires.filter(p => p.local).map(p => [p.s.id, p.local]));
+        // DEUX VERSIONS PAREILLES NE POSENT PAS DE QUESTION (27/12) : réimporter la bibliothèque entière demandait une décision pour chaque morceau, retouché ou non.
+        const parolesDuFichier = (data.paroles && typeof data.paroles === 'object') ? data.paroles : {};
+        const differences = new Map(paires.filter(p => p.local).map(p => [p.s.id, comparerMorceaux(p.local, p.s, parolesDifferentes(parolesDuFichier['id-' + p.s.id], p.local.id))]));
+        const identiques = paires.filter(p => p.local && differences.get(p.s.id).identique).map(p => p.s);
+        const alreadyPresent = paires.filter(p => p.local && !differences.get(p.s.id).identique).map(p => p.s);
 
         const existingFolders = loadFolders();
         const mergedFolders = Array.isArray(data.folders) ? [...new Set([...existingFolders, ...data.folders])] : existingFolders;
@@ -16144,7 +16276,7 @@ class HarmoHubApp {
         toAdd.forEach(s => renumParoles.set(s.id, s.id));
         if (alreadyPresent.length > 0) {
             // UNE DÉCISION PAR MORCEAU, et non plus une seule pour tout le lot.
-            const choix = await this.demanderResolutionImport(alreadyPresent, existingSongs, localDe);
+            const choix = await this.demanderResolutionImport(alreadyPresent, existingSongs, localDe, null, differences);
             const parQuoi = (q) => alreadyPresent.filter(s => (choix.get(s.id) || 'ignorer') === q);
             // ON GARDE L'IDENTIFIANT LOCAL : le morceau du fichier vient peut-être d'un autre
             // navigateur, donc avec un autre identifiant. Reprendre le sien ferait diverger le morceau
@@ -16214,15 +16346,30 @@ class HarmoHubApp {
             if (ouvert && remplacements.has(ouvert)) this.loadSong(ouvert);
         }
 
+        // UN SEUL MORCEAU DANS LE FICHIER : on vient de le recevoir, on veut le voir (27/12, revue : « 1 importé(s) », et l'écran restait sur le morceau d'avant). Il s'ouvre, avec
+        // la question habituelle si le morceau affiché n'est pas enregistré. « Ignorer » est un choix de ne rien toucher : l'écran ne bouge pas non plus.
+        if (paires.length === 1) {
+            const s = paires[0].s, remplace = localDe.has(s.id) && remplacements.has(localDe.get(s.id).id);
+            const idIci = identiques.length ? localDe.get(s.id).id : (renumParoles.get(s.id) || null);
+            if (idIci) {
+                const nom = (loadSongs().find(x => x.id === idIci) || {}).name || s.name || 'Sans titre';
+                await this.openSongFromFiles(idIci);
+                const ouvertIci = getCurrentSongId() === idIci, avecParoles = parolesBilan.ecrites > 0 ? ', avec ses paroles' : '';
+                this.flashHint(identiques.length ? `« ${nom} » est déjà dans tes morceaux, sans différence`
+                    : `« ${nom} » ${remplace ? 'remplacé par le fichier' : 'importé'}${ouvertIci ? '' : ' dans « Mes morceaux »'}${avecParoles}`, 3000);
+                return;
+            }
+        }
         if (allToAdd.length === 0 && remplacements.size === 0) {
-            this.flashHint(skipped > 0 ? 'Rien d\'importé — versions en place conservées' : 'Aucun morceau dans ce fichier');
+            this.flashHint(skipped > 0 ? 'Rien d\'importé — versions en place conservées' : identiques.length ? 'Rien à importer : tout est déjà là, sans différence' : 'Aucun morceau dans ce fichier', 2600);
         } else {
             const bouts = [];
             if (remplacements.size > 0) bouts.push(`${remplacements.size} remplacé(s)`);
             if (allToAdd.length > 0) bouts.push(`${allToAdd.length} importé(s)`);
             if (skipped > 0) bouts.push(`${skipped} conservé(s) tel(s) quel(s)`);
+            if (identiques.length > 0) bouts.push(`${identiques.length} sans différence`);
             if (parolesBilan.ecrites > 0) bouts.push(`paroles de ${parolesBilan.ecrites} morceau(x) retrouvées`);
-            this.flashHint(bouts.join(', '));
+            this.flashHint(bouts.join(', '), 5000, this.filesOpen ? null : { libelle: 'Voir', fait: () => this.openFilesWindow() });
         }
     }
 
@@ -16313,7 +16460,8 @@ class HarmoHubApp {
     // mots — « Sur cet appareil / Dans le cloud » au lieu de « En place / Fichier », et « garder celle de
     // cet appareil » au lieu d'« ignorer ». Les valeurs rendues restent 'ecraser', 'les-deux', 'ignorer' :
     // seule la formulation change, pas le contrat. `annulation` dit ce que vaut une fermeture sans choix.
-    demanderResolutionImport(enConflit, existants, localDe, libelles) {
+    // `differences` (optionnel) : Map identifiant du morceau du fichier -> comparerMorceaux(), déjà calculées par l'appelant (l'import, qui y ajoute les paroles) ; sinon calculées ici.
+    demanderResolutionImport(enConflit, existants, localDe, libelles, differences) {
         const modal = document.getElementById('import-conflict-modal');
         const L = Object.assign({
             titre: 'Ce morceau existe déjà', place: 'En place', fichier: 'Fichier',
@@ -16359,6 +16507,7 @@ class HarmoHubApp {
                         ${cote(L.fichier)}
                         <span>${decrire(s)} · ${formaterDateEnregistrement(s.savedAt)}${marque('fichier')}</span>
                     </div>
+                    ${htmlDifferences((differences && differences.get(s.id)) || comparerMorceaux(av, s), { a: av, b: s }, L)}
                     <div class="import-conflict-choix-ligne">
                         ${radio('ecraser', L.ecraser)}${radio('les-deux', L.lesDeux)}${radio('ignorer', L.ignorer)}
                     </div>
@@ -16372,7 +16521,7 @@ class HarmoHubApp {
             : '<strong>Écraser</strong> remplace la version en place. <strong>Garder les deux</strong> ajoute une copie renommée. <strong>Ignorer</strong> ne touche à rien.';
         document.getElementById('import-conflict-title').textContent = L.titre;
         document.getElementById('import-conflict-body').innerHTML =
-            `<p>${intro} Voici ce qui distingue les deux versions — la plus récente est déjà cochée.</p>
+            `<p>${intro} La version la plus récente est déjà cochée.</p>
              ${enConflit.map(ligne).join('')}
              <p class="import-conflict-aide">${aide}</p>`;
         // Les boutons de raccourci portent les mêmes mots que les choix : remis à leur texte d'origine à
@@ -18717,6 +18866,7 @@ class HarmoHubApp {
                     <span class="import-conflict-label">Sur le disque</span>
                     <span>${escapeHtml(duFichier.name || 'Sans titre')} · ${decrire(duFichier)} · ${formaterDateEnregistrement(duFichier.savedAt)}${homonyme ? '' : ' <strong class="import-conflict-recent">la plus récente</strong>'}</span>
                 </div>
+                ${homonyme ? '' : htmlDifferences(comparerMorceaux(song, duFichier), { a: song, b: duFichier }, { place: 'Dans l\'appli', fichier: 'Sur le disque' })}
             </div>
             <p class="import-conflict-aide"><strong>Recharger</strong> ouvre la version du disque dans l'appli.
             <strong>Écraser</strong> remplace le fichier par celle d'ici (l'ancienne part dans « _versions »).

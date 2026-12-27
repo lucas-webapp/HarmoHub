@@ -7276,3 +7276,21 @@ Demandes : « saisir avec barres de mesure : ok, pour le moment je faisais // ma
   banc `verre` : attend la fin des fondus avant de relever les couleurs (rouge aussi sur la version d'avant).
 - **Sabotages** : dix-huit, tous vus après avoir durci deux tests.
 - **Contrôles** : avant-envoi 510 verts et les deux tests à adapter, rejoués verts ; 182 verts de plus sur la grille et la robustesse ; 102 sur les cinq autres appareils ; 74 bancs ciblés, les deux rouges traités.
+
+## Session du 27/12 (suite 5) — lot 3 de la revue : recevoir un fichier
+
+Point 2 de la revue (« partager des fichiers avec mon groupe ») : le morceau reçu arrivait dans « Mes morceaux » sans s'ouvrir, et en cas de conflit la fenêtre ne donnait que deux dates.
+
+- **Un morceau reçu s'ouvre** : importer un fichier d'un seul morceau l'affiche tout de suite, avec la question habituelle si l'on avait du travail non enregistré. Plusieurs morceaux d'un coup : un message avec « Voir », qui mène à
+  « Mes morceaux ». « Ignorer » ne change pas l'écran.
+- **Deux versions identiques** : plus aucune question (« déjà dans tes morceaux, sans différence »), même si les dates diffèrent.
+- **Ce qui change se lit** : « Version en place » et « Version du fichier » côte à côte, partie par partie, avec leurs barres de mesure ; les accords qui diffèrent sont surlignés, les longs passages pareils résumés « … ».
+  Dessous, ce qui change d'autre (nom, tonalité, tempo, mesure, structure, voicings ou rythmes, paroles). Les parties se retrouvent par leur titre, puis par leur rang ; les accords par la plus longue suite commune.
+- **Même affichage** pour le fichier du disque plus récent que l'appli et pour la première connexion au cloud (`demanderResolutionImport`, `demanderResolutionExport`).
+- **Trouvé en route** : un accord ajouté dans le fichier laissait la ligne « En place » réduite à « … », sans dire où ; les deux côtés montrent maintenant le même passage.
+- **Attrapé par les bancs avant l'envoi** : un morceau seulement RENOMMÉ passait pour « sans différence » et son nouveau nom se perdait (`library`) ; le message d'un morceau seul ne disait plus que ses paroles étaient revenues
+  (`synchro_reglages`, réécrit pour le nouveau texte). Les deux corrigés dans l'appli.
+- **CI du lot 2** (`0ae5599`) : `mobile-android` rouge sur `boutons-et-heure` « une seule heure ». Ce n'est pas l'appli : le test avance l'horloge de dix minutes et la CI l'a joué à 23 h 59 à Paris ; le voyant a donc, à raison, donné la
+  date en plus de l'heure. Le test recule de dix minutes quand « plus tard » tombe demain.
+- **Contrôles** : avant-envoi 516 verts ; 31 bancs ciblés, les deux rouges traités ci-dessus ; `reception` et `export-import-json` verts sur les sept appareils.
+- **Tests** : `fichiers/reception.spec.ts` (13 cas) ; `export-import-json` adapté (deux versions identiques ne posent plus de question : le fichier a maintenant un accord de moins). **Sabotages** : treize, tous vus.

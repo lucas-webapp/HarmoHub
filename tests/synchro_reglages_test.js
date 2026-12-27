@@ -206,7 +206,7 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     await R.p.evaluate(() => window.__import);
     check(/Paroles de la ballade/.test(await local(R, 'harmohub_lyrics_v1_id-S1') || ''), 'importer la sauvegarde sur un appareil vierge restaure le morceau ET ses paroles');
     check(await local(R, 'harmohub_lyrics_v1_id-DISPARU') === null, 'sans ramener les paroles d\'un morceau qui n\'est pas importé');
-    check(/paroles de 1 morceau/.test(await R.p.textContent('#toast')), 'et le dit (« paroles de 1 morceau(x) retrouvées »)');
+    check(/importé, avec ses paroles/.test(await R.p.textContent('#toast')), 'et le dit (« « Ballade » importé, avec ses paroles »)');
 
     // Conflit : le morceau existe déjà ici, on choisit « écraser ». Des paroles plus RÉCENTES ici ne sont pas touchées.
     const choisir = async (d, valeur) => {

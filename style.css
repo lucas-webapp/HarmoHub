@@ -8628,3 +8628,14 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 .grid-cell.cell-libre .cell-sym { color: var(--accent); opacity: .75; font-weight: 500; }
 .grid-cell.cell-libre:hover { border-color: rgba(0, 230, 118, .7); }
 .grid-cell.cell-libre:hover .cell-sym { opacity: 1; }
+
+/* ---------- CE QUI CHANGE ENTRE DEUX VERSIONS (27/12, lot 3 de la revue) : dans la fenêtre « Ce morceau existe déjà ». Les accords pareils restent en gris, ceux qui changent ressortent
+   en clair, comme une case choisie de la grille : on lit la différence sans lire toute la partie. ---------- */
+.ic-differences { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.ic-partie + .ic-partie { margin-top: 8px; }
+.ic-partie-nom { font-size: var(--fs-sm); font-weight: 600; }
+.ic-accords { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ic-barre { opacity: 0.55; }
+.ic-change { color: #fff; font-weight: 700; padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); }
+.ic-absente { font-style: italic; opacity: 0.8; }
+.ic-reste { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }

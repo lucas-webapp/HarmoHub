@@ -63,7 +63,11 @@ test.describe('Paroles : boutons et heure d\'enregistrement @paroles', () => {
     await ouvrirParoles(page);
     await expect(cadre(page).locator('#save-status')).toBeHidden();
     // On écrit « dix minutes plus tard » : l'heure attendue n'est ni celle du morceau, ni celle de l'ouverture de la page.
-    await cadre(page).locator('body').evaluate(() => { const vrai = Date.now.bind(Date); Date.now = () => vrai() + 600_000; });
+    // Dix minutes plus TÔT si « plus tard » tombe demain : le voyant dirait alors la date en plus de l'heure (CI du 27/12, jouée à 23 h 59).
+    await cadre(page).locator('body').evaluate(() => {
+      const vrai = Date.now.bind(Date), demain = new Date(vrai() + 600_000).getDate() !== new Date(vrai()).getDate();
+      Date.now = () => vrai() + (demain ? -600_000 : 600_000);
+    });
     await ecrire(page, 0, 'Au loin');
     await expect.poll(async () => (await parolesStockees(page))?.sections[0].lyricsHtml ?? '').toContain('Au loin');
     const ecrit = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('harmohub_lyrics_v1_id-'))!; return JSON.parse(localStorage.getItem(k)!).savedAt as number; });
