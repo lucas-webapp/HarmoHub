@@ -7235,3 +7235,26 @@ MP3, accords de 13e à la force maximale, reste à −1,6 dB au plus avec les qu
 **F-04 résolu** (`fichiers/rangement-disque`, ignoré sur Chromium depuis le 17/11) : même cause que les cinq bancs du matin, la relecture d'un dossier gardé en profil PRIVÉ. Le fichier ouvre un profil normal sur le projet `chromium`.
   Vérifié dans les deux sens avec le Chromium d'origine : profil privé, le navigateur meurt ; profil normal, 10 verts. 20 verts sur Chromium et Edge.
 **Balayage complet : 288 verts, 0 rouge, 0 sans verdict** (18 min) : la première fois que la liste des rouges connus est vide. Les 19 bancs sont verts aussi avec le Chromium d'origine. Aucun fichier servi modifié, donc ni `?v=` ni `avant-envoi`.
+
+## Session du 27/12 (suite 3) — lot 1 de la revue : les accords manquants et « N.C. »
+
+Après une revue « musicien professionnel », l'utilisateur retient les points 1, 2, 5 et 6 et cinq améliorations. « **Le plus important en tout cas : les accords manquants.** »
+
+- **30 types ajoutés** (53 en tout, plus « N.C. ») : C5, C7sus4, C9sus4, C13sus4, C7♭9sus4, C6/9, Cmaj7♯11, Cmaj9♯11, Cmaj7♯5, Cmaj13, Cm6/9, Cm11, Cm13, Cm(maj9), Cm9♭5, C7♭9, C7♯9, C7♯11, C7♭5, C7♯5, C7♭13,
+  C7♭9♭13, C7♭9♯11, C7♯9♯11, C7alt, C9♯5, C9♯11, C13♭9, C13♯9, C13♯11. Ajoutés à la FIN de `CHORD_INTERVALS` : aucun morceau existant ne change de sens.
+- **Saisie** (`normaliserSuffixe`) : parenthèses, virgules, ♭ ♯ Δ ø, « + » et « - », altérations dans le désordre, « M » majuscule. « 6/9 » est protégé avant la découpe sur « / ». C2, C4, Lam, Sol7 restent refusés (décidé).
+- **« N.C. »** : un type SANS note. Lecture, MIDI, MP3, clavier et manche se taisent d'eux-mêmes ; la fondamentale d'avant est gardée, cachée, donc choisir un type rend l'accord. Une note ajoutée au séquenceur y sonne sans que
+  l'appli cherche un nom. Pas de degré, pas de diagramme dans le PDF, pas pris en compte pour la tonalité. Une mesure muette d'un MIDI importé devient « N.C. » (avant : « à nommer »).
+- **Fenêtres** : 23 types courants, puis « Plus… » (retenu sur l'appareil) et « N.C. » ; un accord qui porte un type enrichi l'affiche toujours. Même liste à l'ordinateur, au téléphone et dans la fenêtre d'ajout.
+- **`m7♭5`** s'écrit avec un vrai ♭, comme les nouveaux (décidé) ; « m7b5 » se tape toujours.
+- **Orthographe au séquenceur** : chaque voix s'écrit d'après son degré, comme au clavier (F7♭9 = E♭ G♭ ; il disait D♯ F♯). C'était un point « pas clair » de la revue.
+- **Guitare** : ces accords de cinq notes ne tiennent qu'avec un vrai barré ; lecture `large` de `guitarFingersNeeded`, réservée aux enrichis (barré avec des doigts posés plus haut entre ses bouts, un doigt à plat sur DEUX
+  cordes voisines). Mesuré : 0 accord sans diagramme, 0 avec un seul, 0 renversement et 0 drop sans doigté, sur les 12 tons.
+- **Reconnaissance** (MIDI, manche, clavier) : un enrichi part avec un handicap de 0,03 et doit être PLAQUÉ (au moins 1,6 note à la fois) ; C5 ne se dit que si l'on n'entend que lui (0,9). Sans ces deux règles, vues par
+  `midi_chord_detect`, un arpège de sol qui passe par do♯ devenait Gmaj7♯11 et do-fa♯-sol devenait C5. C11 et C9sus4, C7♯5 et C7♭13 ont les mêmes notes : le premier l'emporte.
+- **Défauts trouvés en route** : « CM13 » lu Cm13 ; séquenceur planté en vue Piano sur une partie faite de N.C. ; le ♭ d'un type posé sur le chiffre ; l'aide « ? » du téléphone, plus longue d'une ligne, couvrait son bouton.
+- **Trouvé en préparant le lot suivant** : double-cliquer le nom d'un C6/9 puis valider en faisait un C6 (tout ce qui suit « / » était pris pour une basse) ; un « N.C. » ouvert au séquenceur y écrivait un rythme vide, et
+  l'accord qui le remplaçait restait muet.
+- **Contrôles** : avant-envoi 506 verts ; 146 bancs ciblés, les 4 rouges traités (3 réécrits, l'aide raccourcie) ; 119 cas sur les sept appareils ; modules `accord` et `diagrammes` 121 verts.
+- **Tests** : `accord/accords-enrichis.spec.ts` (15 cas) ; bancs réécrits : `midi_chord_detect` (do + sol tenus ensemble sont un C5, la basse qui alterne ne l'est pas), `manche_edition_lot3`, `accords_complexes_guitare` (juge
+  des doigts réécrit dans le banc), `ajout_clic`, `bulle_accord`, `ajout_unique`, `onglet-accord`. **Sabotages** : seize, tous vus après avoir durci trois tests.

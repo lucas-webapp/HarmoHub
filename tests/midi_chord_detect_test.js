@@ -108,8 +108,12 @@ function nom(a) { return a ? a.root + ':' + a.quality : 'null'; }
             melodie: c(seg(melodie([60, 63, 65, 66, 67, 70, 72, 74]))),
             // Une seule note tenue toute la mesure.
             uneNote: c(seg([{ midi: 60, from: 0, to: 16 }])),
-            // Deux notes seulement : ambigu, on ne devrait pas trancher.
-            quinte: c(seg(plaque([60, 67]))),
+            // Fondamentale et quinte JOUÉES L'UNE APRÈS L'AUTRE (une basse qui alterne) : ce n'est pas un accord. Tenues ensemble, c'est un C5 depuis le 27/12 (accords enrichis).
+            quinte: c(seg(melodie([48, 55, 48, 55, 48, 55, 48, 55]))),
+            // Deux notes tenues qui ne font pas une quinte : ambigu, on ne devrait pas trancher.
+            tierce: c(seg(plaque([60, 64]))),
+            power: c(seg(plaque([48, 55, 60]))),
+            powerSali: c(seg(plaque([48, 54, 55]))),
             // Passage muet.
             vide: analyzeSegmentHarmony(seg([])),
         };
@@ -118,7 +122,10 @@ function nom(a) { return a ? a.root + ':' + a.quality : 'null'; }
         `une GAMME de do majeur n'est pas un accord de do majeur — confiance ${refus.gamme.conf} (${refus.gamme.nom})`);
     check(refus.melodie.conf < 0.62, `une mélodie ordinaire reste sous le seuil — confiance ${refus.melodie.conf}`);
     check(refus.uneNote.conf < 0.62, `une seule note tenue n'est pas un accord — confiance ${refus.uneNote.conf}`);
-    check(refus.quinte.conf < 0.62, `une simple quinte à vide est trop ambiguë pour être nommée — confiance ${refus.quinte.conf}`);
+    check(refus.quinte.conf < 0.62, `une basse qui alterne do et sol n'est pas un accord — confiance ${refus.quinte.conf} (${refus.quinte.nom})`);
+    check(refus.tierce.conf < 0.62, `deux notes seules (do-mi) sont trop ambiguës pour être nommées — confiance ${refus.tierce.conf} (${refus.tierce.nom})`);
+    check(refus.power.nom === 'C:power' && refus.power.conf >= 0.62, `do-sol-do tenus ensemble : l'accord de puissance C5 — obtenu ${refus.power.nom} (${refus.power.conf})`);
+    check(refus.powerSali.nom !== 'C:power', `avec un fa# en plus, ce n'est plus un C5 — obtenu ${refus.powerSali.nom} (${refus.powerSali.conf})`);
     check(refus.vide === null, `un passage muet ne rend aucun accord — obtenu ${JSON.stringify(refus.vide)}`);
 
     // ============================================================
@@ -163,13 +170,15 @@ function nom(a) { return a ? a.root + ':' + a.quality : 'null'; }
     const sweep = await page.evaluate(() => {
         const rates = [];
         const echecs = [];
-        for (const quality of Object.keys(CHORD_INTERVALS)) {
+        // « N.C. » n'a rien à reconnaître. Deux types faits des MÊMES notes (C11 et C9sus4, C7#5 et C7b13) sont indiscernables à l'oreille : le premier de la liste vaut pour les deux.
+        const notes = (q) => [...new Set(CHORD_INTERVALS[q].map(iv => ((iv.semi % 12) + 12) % 12))].sort((a, b) => a - b).join();
+        for (const quality of Object.keys(CHORD_INTERVALS).filter(q => q !== 'nc')) {
             let ok = 0;
             for (let pc = 0; pc < 12; pc++) {
                 const chord = new Chord(NOTES[pc], quality, 4, 0, 0, 3);
                 const midis = chord.getSeqMidiNotes();
                 const a = analyzeSegmentHarmony(seg(plaque(midis)));
-                const bon = a && a.rootPc === pc && a.quality === quality && a.confidence >= 0.62;
+                const bon = a && a.rootPc === pc && notes(a.quality) === notes(quality) && a.confidence >= 0.62;
                 if (bon) ok++; else echecs.push(`${NOTES[pc]}${quality} -> ${a ? a.root + a.quality : 'null'} (${a ? a.confidence.toFixed(2) : '-'})`);
             }
             rates.push({ quality, ok });
@@ -201,7 +210,8 @@ function nom(a) { return a ? a.root + ':' + a.quality : 'null'; }
             conf(seg(melodie([60, 62, 64, 65, 67, 69, 71, 72]))),
             conf(seg(melodie([60, 63, 65, 66, 67, 70, 72, 74]))),
             conf(seg([{ midi: 60, from: 0, to: 16 }])),
-            conf(seg(plaque([60, 67]))),
+            conf(seg(plaque([60, 64]))),
+            conf(seg(melodie([48, 55, 48, 55, 48, 55, 48, 55]))),
             conf(seg(melodie([55, 59, 61, 62, 67, 66, 71, 74]))),
             conf(seg(melodie([60, 61, 62, 63, 64, 65, 66, 67]))), // chromatisme
         ];

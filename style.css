@@ -8606,3 +8606,19 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
     .sequenceur.lignes-basses .sq-note { top: 2px; bottom: 3px; font-size: 9px; line-height: 1; }
     .sequenceur.lignes-basses .sq-etiq { font-size: 10px; line-height: 1; }
 }
+
+/* =====================================================================================================
+   ACCORDS ENRICHIS (27/12) — « le plus important en tout cas : les accords manquants ». Les trente types de plus se déplient dans la grille des types, sous un trait fin.
+   ===================================================================================================== */
+/* « C7♭9 » : le ♭ d'un type est suivi d'un chiffre, le resserrement du ♭ des notes (.flat) le posait dessus. */
+.flat.flat-type { margin: 0 -0.02em 0 -0.05em; }
+.rr-grille .types-sep { grid-column: 1 / -1; height: 1px; margin: 2px 4px; background: var(--border); }
+/* « Plus… » / « Moins » n'est pas un type : un cadre fin le dit. Grisé quand l'accord porte lui-même un type enrichi (la liste reste ouverte pour le montrer). */
+.rr-grille button.types-plus { box-shadow: inset 0 0 0 1px var(--border); }
+.rr-grille button.types-plus:focus-visible { box-shadow: inset 0 0 0 1px var(--btn-blue-border-hover); }
+.rr-grille button.types-plus:disabled { opacity: 0.45; cursor: default; }
+@media (min-width: 900px) {
+    /* Dépliée, la liste fait onze rangées : resserrées, et la fenêtre défile plutôt que de sortir de l'écran d'un portable. */
+    .rr-grille:has(> .types-sep) button { height: 24px; }
+    .tb-menu.bulle-accord { max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: thin; }
+}

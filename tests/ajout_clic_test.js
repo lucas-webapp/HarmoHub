@@ -56,7 +56,7 @@ const graine = () => {
     exiger(!!f, 'un double-clic sur le « + » de la partie ouvre la fenêtre d\'ajout');
     check(f.w === 404 && f.titre === 'Ajouter à Couplet', `404 px de large, « ${f.titre} » (c'est bien la partie visée)`);
     // 27/12 (lot h) : la liste a grandi (add11, madd9, madd11). On compare aux types de l'appli, dans l'ordre, au lieu d'un nombre qui se périme ; 23 est un plancher : un type ne se perd pas.
-    const types = await p.evaluate(() => ({ liste: [...document.querySelectorAll('#quality option')].map(o => o.value).join(), boutons: [...document.querySelectorAll('#ajout-clic .bulle-g5 button')].map(b => b.dataset.valeur).join() }));
+    const types = await p.evaluate(() => ({ liste: [...document.querySelectorAll('#quality option:not([data-plus])')].map(o => o.value).join(), boutons: [...document.querySelectorAll('#ajout-clic [data-ajout-clic="quality"]')].map(b => b.dataset.valeur).join() }));
     check(f.racines === 12 && f.types >= 23 && types.boutons === types.liste, `la fondamentale en ${f.racines} notes, le type en ${f.types} boutons, ceux de la liste des types (${types.boutons})`);
     check(f.sousLaCase && f.dansEcran, 'ancrée sous la case « + », entièrement à l\'écran');
     check(f.valider !== 'rgb(35, 69, 52)' && !/rgba?\(\s*0,\s*2[0-9]{2},\s*1[0-9]{2}/.test(f.validerBord) && !/gradient/.test(await p.evaluate(() => getComputedStyle(document.querySelector('#ajout-clic .ajout-valider')).backgroundImage)), `« Ajouter » est neutre, pas vert (${f.valider})`);

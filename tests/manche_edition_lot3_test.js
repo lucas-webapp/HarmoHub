@@ -7,7 +7,7 @@
 const { chromium, devices } = require('playwright')
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const { check, plan, bilan } = require('./_harness')('manche : Lot 3 (reconnaissance automatique)');
-plan(18);
+plan(19);
 
 (async () => {
     const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -87,19 +87,29 @@ plan(18);
     // === B. Pas assez de notes (2 seulement) -> non reconnu, aucun nom ===
     // ============================================================
     await openDrawTab();
-    // Juste root + fifth (pas de tierce) : C sans tierce, ambigu (ni majeur ni mineur).
-    await clickString(4, 1); // C4, root
-    await clickString(3, 0); // G3, fifth
+    // Fondamentale + tierce, sans quinte : ambigu. (Jusqu'au 27/12 ce banc posait do + sol ; c'est maintenant un accord de puissance, reconnu : voir plus bas.)
+    await clickString(4, 1); // C4, fondamentale
+    await clickString(2, 2); // E3, tierce
     await page.click('#guitar-draw-validate');
     await page.waitForTimeout(200);
     check(await page.isVisible('#guitar-draw-result'), "le panneau s'affiche même pour un résultat négatif");
     const recSparse = await page.evaluate(() => window.app.guitarDrawRecognition);
-    console.log('reconnaissance (root+fifth seuls) :', JSON.stringify(recSparse));
-    check(!recSparse || recSparse.confidence < 0.62, `root+quinte seuls (pas de tierce) ne suffisent pas à nommer un accord avec confiance — obtenu ${recSparse && recSparse.confidence}`);
+    console.log('reconnaissance (fondamentale + tierce seules) :', JSON.stringify(recSparse));
+    check(!recSparse || recSparse.confidence < 0.62, `fondamentale + tierce seules ne suffisent pas à nommer un accord avec confiance — obtenu ${recSparse && recSparse.confidence}`);
     const bodyText = await page.evaluate(() => document.getElementById('guitar-draw-result').textContent);
     check(bodyText.includes('non reconnu'), `le message « non reconnu » s'affiche bien (${JSON.stringify(bodyText)})`);
     check(await page.evaluate(() => document.querySelectorAll('.guitar-draw-candidate').length) === 0, "aucun candidat cliquable n'est proposé quand l'accord n'est pas reconnu");
 
+    await closeEditor();
+
+    // 27/12, accords enrichis : fondamentale + quinte, c'est l'accord de puissance.
+    await openDrawTab();
+    await clickString(1, 3); // C3, fondamentale
+    await clickString(2, 5); // G3, quinte
+    await page.click('#guitar-draw-validate');
+    await page.waitForTimeout(200);
+    const recPuissance = await page.evaluate(() => window.app.guitarDrawRecognition);
+    check(!!recPuissance && recPuissance.root === 'C' && recPuissance.quality === 'power' && recPuissance.confidence >= 0.62, `do + sol sont reconnus comme un C5 — obtenu ${recPuissance && recPuissance.root}${recPuissance && recPuissance.quality}`);
     await closeEditor();
 
     // ============================================================

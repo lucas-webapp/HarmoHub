@@ -182,7 +182,47 @@ const CHORD_INTERVALS = {
     // dom11 : tierce omise (dissonance de seconde avec la 11e)
     dom11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 17, degree: 3, role: 'ext' }],
     // dom13 : quinte et 11e omises (notes les moins essentielles de l'accord)
-    dom13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }]
+    dom13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    // LES ACCORDS ENRICHIS (27/12, demande de l'utilisateur après la revue « musicien professionnel » : « Le plus important en tout cas : les accords manquants »). Cinq voix au plus, comme
+    // les 9e, 11e et 13e ci-dessus : au-delà, c'est la quinte juste qui part (elle ne nomme rien), puis la 9e sous une 11e ou une 13e altérée. Une quinte altérée, elle, ne part jamais.
+    // Le DEGRÉ écrit la note avec la bonne lettre : la ♯9 de C est un ré dièse (degré 1), pas un mi bémol ; la ♯11 un fa dièse, la ♭13 un la bémol.
+    // quinte à vide et suspendus
+    power: [{ semi: 0, degree: 0, role: 'root' }, { semi: 7, degree: 4, role: 'fifth' }],
+    dom7sus4: [{ semi: 0, degree: 0, role: 'root' }, { semi: 5, degree: 3, role: 'ext' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }],
+    dom9sus4: [{ semi: 0, degree: 0, role: 'root' }, { semi: 5, degree: 3, role: 'ext' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }],
+    dom13sus4: [{ semi: 0, degree: 0, role: 'root' }, { semi: 5, degree: 3, role: 'ext' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    dom7b9sus4: [{ semi: 0, degree: 0, role: 'root' }, { semi: 5, degree: 3, role: 'ext' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 13, degree: 1, role: 'ext' }],
+    // majeurs enrichis
+    six9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 9, degree: 5, role: 'ext' }, { semi: 14, degree: 1, role: 'ext' }],
+    maj7s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 11, degree: 6, role: 'seventh' }, { semi: 18, degree: 3, role: 'ext' }],
+    maj9s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 11, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 18, degree: 3, role: 'ext' }],
+    maj7s5: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 8, degree: 4, role: 'fifth' }, { semi: 11, degree: 6, role: 'seventh' }],
+    maj13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 11, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    // mineurs enrichis
+    m69: [{ semi: 0, degree: 0, role: 'root' }, { semi: 3, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 9, degree: 5, role: 'ext' }, { semi: 14, degree: 1, role: 'ext' }],
+    m11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 3, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 17, degree: 3, role: 'ext' }],
+    m13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 3, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    mmaj9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 3, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 11, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }],
+    m9b5: [{ semi: 0, degree: 0, role: 'root' }, { semi: 3, degree: 2, role: 'third' }, { semi: 6, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }],
+    // dominantes altérées
+    dom7b9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 13, degree: 1, role: 'ext' }],
+    dom7s9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 15, degree: 1, role: 'ext' }],
+    dom7s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 7, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 18, degree: 3, role: 'ext' }],
+    dom7b5: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 6, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }],
+    dom7s5: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 8, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }],
+    dom7b13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 20, degree: 5, role: 'ext' }],
+    dom7b9b13: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 13, degree: 1, role: 'ext' }, { semi: 20, degree: 5, role: 'ext' }],
+    dom7b9s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 13, degree: 1, role: 'ext' }, { semi: 18, degree: 3, role: 'ext' }],
+    dom7s9s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 15, degree: 1, role: 'ext' }, { semi: 18, degree: 3, role: 'ext' }],
+    dom7alt: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 15, degree: 1, role: 'ext' }, { semi: 20, degree: 5, role: 'ext' }],
+    dom9s5: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 8, degree: 4, role: 'fifth' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }],
+    dom9s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 14, degree: 1, role: 'ext' }, { semi: 18, degree: 3, role: 'ext' }],
+    dom13b9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 13, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    dom13s9: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 15, degree: 1, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    dom13s11: [{ semi: 0, degree: 0, role: 'root' }, { semi: 4, degree: 2, role: 'third' }, { semi: 10, degree: 6, role: 'seventh' }, { semi: 18, degree: 3, role: 'ext' }, { semi: 21, degree: 5, role: 'ext' }],
+    // « N.C. » (no chord) : une case SANS accord. Un type comme les autres, sans aucune note : lecture, MIDI, MP3, clavier et manche se taisent d'eux-mêmes, et une note ajoutée au
+    // séquenceur (un riff) y sonne quand même. Voir nomAccord pour son nom, qui ne porte pas de fondamentale.
+    nc: []
 };
 
 // Ensemble de classes de hauteur (0-11, relatives à la fondamentale) d'une qualité — sert à repérer
@@ -195,7 +235,9 @@ function pitchClassSetForQuality(quality) {
 
 // Cherche, parmi toutes les qualités connues, celle dont l'ensemble de classes de hauteur est
 // EXACTEMENT `pcSet` (même taille, mêmes membres) — ou null si aucune ne correspond exactement.
+// Deux écritures de mêmes notes (C7♯5 et C7♭13, C11 et C9sus4) : la première de la table l'emporte.
 function findQualityMatchingPitchClasses(pcSet) {
+    if (!pcSet.size) return null; // aucune note : ce n'est pas un « N.C. » qu'on aurait reconnu
     for (const q of Object.keys(CHORD_INTERVALS)) {
         const qSet = pitchClassSetForQuality(q);
         if (qSet.size === pcSet.size && [...qSet].every(pc => pcSet.has(pc))) return q;
@@ -226,9 +268,27 @@ function parseNoteNameOctave(text) {
 const QUALITY_LABEL = {
     maj: '', min: 'm', maj7: 'maj7', min7: 'm7', dom7: '7',
     sus2: 'sus2', sus4: 'sus4', '6': '6', m6: 'm6',
-    dim: 'dim', dim7: 'dim7', m7b5: 'm7b5', aug: 'aug',
-    add9: 'add9', add11: 'add11', madd9: 'm(add9)', madd11: 'm(add11)', mmaj7: 'm(maj7)', maj9: 'maj9', m9: 'm9', dom9: '9', dom11: '11', dom13: '13'
+    dim: 'dim', dim7: 'dim7', m7b5: 'm7♭5', aug: 'aug',
+    add9: 'add9', add11: 'add11', madd9: 'm(add9)', madd11: 'm(add11)', mmaj7: 'm(maj7)', maj9: 'maj9', m9: 'm9', dom9: '9', dom11: '11', dom13: '13',
+    // Accords enrichis (27/12) : bémol et dièse comme dans les noms de notes de l'appli (« B♭ », « F# ») ; m7b5 s'aligne dessus (« B♭m7♭5 »).
+    power: '5', dom7sus4: '7sus4', dom9sus4: '9sus4', dom13sus4: '13sus4', dom7b9sus4: '7♭9sus4',
+    six9: '6/9', maj7s11: 'maj7#11', maj9s11: 'maj9#11', maj7s5: 'maj7#5', maj13: 'maj13',
+    m69: 'm6/9', m11: 'm11', m13: 'm13', mmaj9: 'm(maj9)', m9b5: 'm9♭5',
+    dom7b9: '7♭9', dom7s9: '7#9', dom7s11: '7#11', dom7b5: '7♭5', dom7s5: '7#5', dom7b13: '7♭13', dom7b9b13: '7♭9♭13', dom7b9s11: '7♭9#11', dom7s9s11: '7#9#11', dom7alt: '7alt',
+    dom9s5: '9#5', dom9s11: '9#11', dom13b9: '13♭9', dom13s9: '13#9', dom13s11: '13#11',
+    nc: 'N.C.'
 };
+// Les types ajoutés le 27/12 (tout ce qui suit « 5 » dans la table, « N.C. » compris).
+const QUALITES_ENRICHIES = new Set(Object.keys(CHORD_INTERVALS).slice(Object.keys(CHORD_INTERVALS).indexOf('power')));
+// Les dominantes : tout accord de 7e mineure à tierce majeure (ou suspendue). Partagé par le chiffrage (V7♭9/ii) et la fonction harmonique, qui avaient chacun leur liste.
+const QUALITES_DOMINANTES = new Set(Object.keys(CHORD_INTERVALS).filter(q => q.startsWith('dom')));
+
+// Le nom d'un accord : fondamentale + type (« F#m7 »), ou « N.C. » tout court pour une case sans accord. UNIQUE endroit qui colle les deux : une douzaine d'appels le faisaient à la main et
+// auraient écrit « CN.C. ».
+function nomAccord(root, quality, useFlats) {
+    if (quality === 'nc') return QUALITY_LABEL.nc;
+    return noteNameForPc(NOTES.indexOf(root), useFlats) + (QUALITY_LABEL[quality] ?? '');
+}
 
 // ---------- Saisie rapide au clavier (grille) ----------
 // Alias reconnus pour chaque qualité, clé = suffixe normalisé (espaces retirés, en minuscules) une
@@ -258,7 +318,40 @@ const QUALITY_ALIASES = {
     '9': 'dom9', 'dom9': 'dom9',
     '11': 'dom11', 'dom11': 'dom11',
     '13': 'dom13', 'dom13': 'dom13',
+    // Accords enrichis (27/12). Clés dans la forme rangée par normaliserSuffixe : ni parenthèses ni virgules, « b » et « # », altérations de la plus grave à la plus aiguë (b5, #5, b9, #9, #11, b13).
+    'maj6': '6', 'add2': 'add9', 'add4': 'add11', 'madd2': 'madd9', 'madd4': 'madd11',
+    '5': 'power', 'no3': 'power',
+    '7sus4': 'dom7sus4', '7sus': 'dom7sus4', '9sus4': 'dom9sus4', '9sus': 'dom9sus4', '13sus4': 'dom13sus4', '13sus': 'dom13sus4',
+    '7susb9': 'dom7b9sus4', '7sus4b9': 'dom7b9sus4', '7b9sus': 'dom7b9sus4', '7b9sus4': 'dom7b9sus4',
+    '69': 'six9', '6add9': 'six9', 'maj69': 'six9', 'maj7#11': 'maj7s11', 'maj7b5': 'maj7s11', 'maj9#11': 'maj9s11', 'maj7#5': 'maj7s5', '+maj7': 'maj7s5', 'augmaj7': 'maj7s5', 'maj13': 'maj13',
+    'm69': 'm69', 'm6add9': 'm69', 'm11': 'm11', 'm13': 'm13', 'mmaj9': 'mmaj9', 'm9b5': 'm9b5', 'ø9': 'm9b5',
+    '7b9': 'dom7b9', '7#9': 'dom7s9', '7#11': 'dom7s11', '7b5': 'dom7b5', '7#5': 'dom7s5', '+7': 'dom7s5', 'aug7': 'dom7s5', '7+': 'dom7s5', '7b13': 'dom7b13',
+    '7b9b13': 'dom7b9b13', '7#5b9': 'dom7b9b13', '7b9#11': 'dom7b9s11', '7b5b9': 'dom7b9s11', '7#9#11': 'dom7s9s11', '7b5#9': 'dom7s9s11',
+    '7alt': 'dom7alt', 'alt': 'dom7alt', '7#9b13': 'dom7alt', '7#5#9': 'dom7alt',
+    '9#5': 'dom9s5', '9b13': 'dom9s5', '+9': 'dom9s5', 'aug9': 'dom9s5', '9#11': 'dom9s11', '9b5': 'dom9s11',
+    '13b9': 'dom13b9', '13#9': 'dom13s9', '13#11': 'dom13s11', '13b5': 'dom13s11',
 };
+
+// Range un suffixe d'accord tapé dans la forme des clés de QUALITY_ALIASES. Les partitions écrivent le même accord de dix façons — C7(b9), C7♭9, C7-9, C7(♯9,♭13), C7♭13♯9, CΔ7, CmM7,
+// C7(13) — et une table qui les énumérerait toutes en oublierait toujours une : on ramène l'écriture à une seule, puis on la cherche.
+function normaliserSuffixe(brut) {
+    let x = String(brut || '').replace(/[\s(),]/g, '').replace(/♭/g, 'b').replace(/♯/g, '#').replace(/[−–]/g, '-');
+    // « M » majuscule = majeur (M7, M9, mM7), AVANT le passage en minuscules qui le confondrait avec « m ». Pas le M de « Maj7 » ni celui de « Min7 ».
+    x = x.replace(/M(?=$|\d|add|[#b])/g, 'maj');
+    // Triangle (Δ, △, ou le ^ des claviers) : la septième majeure. « CΔ » et « CΔ7 » se valent ; « CΔ9 » est un maj9.
+    x = x.replace(/[Δ∆△^]7?(?=9|11|13)/g, 'maj').replace(/[Δ∆△^]7?/g, 'maj7');
+    x = x.toLowerCase().replace(/^dom(?=\d)/, '').replace(/^(?:minor|min|mi(?!n)|-)/, 'm').replace(/^major/, 'maj').replace(/^(m?)ma(?=\d|$)/, '$1maj');
+    // « 7(9) », « 7(13) », « 7(9,13) » : la 7e est sous-entendue par l'extension.
+    x = x.replace(/79?(11|13)(?=$|[#b])/, '$1').replace(/79(?=$|[#b])/, '9').replace(/7([#b](?:9|11))13$/, '13$1');
+    // Après un chiffre, « + » et « - » altèrent (C7+9, C7-5) ; « C7+ » tout seul reste la quinte augmentée.
+    x = x.replace(/(\d)\+(?=5|9|11)/g, '$1#').replace(/(\d)-(?=5|9|13)/g, '$1b');
+    const m = x.match(/^(.*?)((?:[#b](?:5|9|11|13)){2,})$/);
+    if (m) {
+        const alt = m[2].match(/[#b](?:5|9|11|13)/g).sort((a, b) => (+a.slice(1) - +b.slice(1)) || (a[0] < b[0] ? 1 : -1));
+        x = m[1] + alt.join('');
+    }
+    return x;
+}
 
 // Parse un symbole d'accord tapé au clavier (ex. "Cm7", "F#dim", "Bbadd9", "DM7") en { root, quality,
 // bass, octave, inversion, drop } exploitable par Chord, ou null si non reconnu. `octave`/`inversion`/
@@ -274,32 +367,37 @@ const QUALITY_ALIASES = {
 // accords on écrit C//G).
 function decouperSymbolesAccords(str) {
     const out = [];
-    for (const g of String(str || '').split('//').map(x => x.trim()).filter(Boolean)) {
+    for (const g of protegerSixNeuf(str).split('//').map(x => x.trim()).filter(Boolean)) {
         // « C Am F G » : séparés par des ESPACES, comme on l'écrit naturellement (bug G-04 : rien n'était ajouté, sans un mot). Seulement si
         // CHAQUE morceau est un accord reconnu : un groupe qui ne se découpe pas proprement reste tel quel (et sera refusé avec un message).
         if (/\s/.test(g)) {
             const mots = g.split(/\s+/).filter(Boolean);
             if (mots.length > 1 && mots.every(m => parseChordSymbol(m))) { mots.forEach(m => out.push(m)); continue; }
         }
-        if (/^[^/]+\/\s*[A-Ga-g](?:#|b|♭)?$/.test(g)) { out.push(g); continue; } // accord sur basse : un seul accord
+        if (/^[^/]+\/\s*[A-Ga-g](?:#|b|♭|♯)?$/.test(g)) { out.push(g); continue; } // accord sur basse : un seul accord
         g.split('/').map(x => x.trim()).filter(Boolean).forEach(x => out.push(x));
     }
     return out;
 }
 
+// Le « / » de « C6/9 » appartient au NOM de l'accord : il devient « C69 » avant toute découpe, sinon il se lisait comme une liste (« C6 », puis « 9 », refusé).
+function protegerSixNeuf(str) { return String(str || '').replace(/6\s*\/\s*9(?!\d)/g, '69'); }
+
 function parseChordSymbol(input) {
-    let s = (input || '').trim();
+    let s = protegerSixNeuf(input).trim();
     if (!s) return null;
+    // « N.C. », « NC », « n.c » : pas d'accord. La fondamentale n'a pas de sens ici, mais tout accord en porte une : do, jamais montré.
+    if (/^n\.?\s*c\.?$/i.test(s)) return { root: 'C', quality: 'nc', bass: null, octave: null, inversion: null, drop: null };
     // Accord sur basse « Bbadd9/C » : réécrit en « Bbadd9_C », la notation de basse d'origine (voir plus bas) ; fonctionne aussi pour la retape du nom d'une case.
-    const surBasse = s.match(/^([^/]+)\/\s*([A-Ga-g])(#|b|♭)?$/);
+    const surBasse = s.match(/^([^/]+)\/\s*([A-Ga-g])(#|b|♭|♯)?$/);
     if (surBasse) s = `${surBasse[1].trim()}_${surBasse[2].toUpperCase()}${surBasse[3] || ''}`;
-    const m = s.match(/^([A-Ga-g])(#|b|♭)?(.*)$/);
+    const m = s.match(/^([A-Ga-g])(#|b|♭|♯)?(.*)$/);
     if (!m) return null;
     const [, letter, accidental, rawRest] = m;
 
     const BASE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
     let pc = BASE_PC[letter.toUpperCase()];
-    if (accidental === '#') pc += 1;
+    if (accidental === '#' || accidental === '♯') pc += 1;
     else if (accidental === 'b' || accidental === '♭') pc -= 1;
     pc = ((pc % 12) + 12) % 12;
     const root = NOTES[pc];
@@ -320,10 +418,10 @@ function parseChordSymbol(input) {
     if (modIdx !== -1) {
         const modStr = rest.slice(modIdx + 1);
         rest = rest.slice(0, modIdx).trim();
-        const tokens = modStr.match(/[A-Za-z](?:#|b|♭)?\d*/g);
+        const tokens = modStr.match(/[A-Za-z](?:#|b|♭|♯)?\d*/g);
         if (!tokens || tokens.length === 0) return null;
         for (const tok of tokens) {
-            const tm = tok.match(/^([A-Za-z])(#|b|♭)?(\d*)$/);
+            const tm = tok.match(/^([A-Za-z])(#|b|♭|♯)?(\d*)$/);
             const tLetter = tm[1].toUpperCase();
             const tAccidental = tm[2];
             const tDigits = tm[3];
@@ -336,7 +434,7 @@ function parseChordSymbol(input) {
             } else if (BASE_PC[tLetter] != null) {
                 if (bass != null) return null;
                 let bPc = BASE_PC[tLetter];
-                if (tAccidental === '#') bPc += 1;
+                if (tAccidental === '#' || tAccidental === '♯') bPc += 1;
                 else if (tAccidental === 'b' || tAccidental === '♭') bPc -= 1;
                 bPc = ((bPc % 12) + 12) % 12;
                 bass = NOTES[bPc];
@@ -352,8 +450,10 @@ function parseChordSymbol(input) {
     if (rest === 'M7') return { root, quality: 'maj7', bass, octave, inversion, drop };
     if (rest === 'M9') return { root, quality: 'maj9', bass, octave, inversion, drop };
 
+    // L'écriture telle quelle d'abord (les alias d'origine), sinon sa forme rangée (parenthèses, ♭ ♯, ordre des altérations, Δ, M).
+    // Un « M » majuscule passe directement par la forme rangée : « CM13 » en minuscules serait un Cm13.
     const suffix = rest.replace(/\s+/g, '').toLowerCase();
-    const quality = QUALITY_ALIASES[suffix];
+    const quality = (!/M(?=$|\d|add|[#b(♯♭])/.test(rest) && QUALITY_ALIASES[suffix]) || QUALITY_ALIASES[normaliserSuffixe(rest)];
     return quality ? { root, quality, bass, octave, inversion, drop } : null;
 }
 
@@ -437,7 +537,8 @@ const UNNAMED_CHORD_LABEL = 'à nommer';
 // un coin de l'appli qu'on aurait oublié de mettre à jour.
 function chordSymbolForData(data, useFlats) {
     if (data.unnamed) return UNNAMED_CHORD_LABEL;
-    let sym = noteNameForPc(NOTES.indexOf(data.root), useFlats) + (QUALITY_LABEL[data.quality] ?? '');
+    let sym = nomAccord(data.root, data.quality, useFlats);
+    if (data.quality === 'nc') return sym; // ni fondamentale ni basse à dire
     // Une basse égale à la fondamentale n'est pas un renversement : « Am », pas « Am/A » (bug A-02).
     if (data.bass && data.bass !== data.root) sym += '/' + noteNameForPc(NOTES.indexOf(data.bass), bemolsPourFondamentale(NOTES.indexOf(data.bass), useFlats));
     return sym;
@@ -1492,8 +1593,9 @@ function chordNotesHtml(chord, useFlats) {
 // grand format du titre : on l'entoure d'un span resserré (voir .flat en CSS). Chord.getLabel()
 // reste du texte brut (utilisé aussi dans l'export PDF/la grille, où le HTML n'a pas sa place) —
 // ce resserrement n'est appliqué qu'à l'affichage du grand titre et de la liste de notes.
+// Dans un TYPE d'accord (« C7♭9 »), le ♭ est suivi d'un chiffre : le même resserrement le poserait dessus (.flat-type).
 function flatTight(text) {
-    return text.replace(/♭/g, '<span class="flat">♭</span>');
+    return text.replace(/♭/g, (b, i) => `<span class="flat${/[A-G]/.test(text[i - 1] || '') ? '' : ' flat-type'}">♭</span>`);
 }
 
 // ---------- Séquenceur pas-à-pas ----------
@@ -1852,7 +1954,8 @@ class Chord {
         this.octave = parseInt(octave); // octave de base (3 = C3)
         this.inversion = parseInt(inversion);
         this.drop = drop;
-        this.bass = bass || null; // note de basse différente de la fondamentale (ex. "D" sur un Cmaj7/D), ou null
+        // note de basse différente de la fondamentale (ex. "D" sur un Cmaj7/D), ou null ; un « N.C. » n'en a jamais
+        this.bass = quality === 'nc' ? null : (bass || null);
         // Doigté guitare verrouillé par l'utilisateur (case par corde, `null` = corde étouffée), ou
         // null si laissé au choix automatique — voir guitarFingeringsForChord/toggleGuitarLock.
         this.guitarLock = guitarLock || null;
@@ -1872,7 +1975,7 @@ class Chord {
     // Un renversement au-delà du nombre de notes n'a pas de sens (ex. 3e renv. sur une triade) :
     // on le limite au dernier renversement possible pour cet accord.
     getEffectiveInversion() {
-        return Math.min(this.inversion, this.getIntervals().length - 1);
+        return Math.max(0, Math.min(this.inversion, this.getIntervals().length - 1));
     }
 
     // Notes voisées, avec leur fonction (role) et leur degré (pour l'orthographe) conservés à
@@ -2002,6 +2105,7 @@ class Chord {
     // information utile même en position de base), complété par "-R{n}"/"-D{n}" seulement si l'accord
     // s'écarte de la position de base — ex. "O3", "O4-R1", "O3-R2-D2".
     getVoicingBadge() {
+        if (this.quality === 'nc') return ''; // pas d'accord, pas de disposition à dire
         const parts = [`O${this.octave}`];
         const inv = this.getEffectiveInversion();
         if (inv > 0) parts.push(`R${inv}`);
@@ -2015,7 +2119,7 @@ class Chord {
     // Voir chordSymbolForData : le label BRUT de l'accord, sans tenir compte du drapeau « à nommer »
     // (qui vit sur les données de la case, pas sur l'accord lui-même).
     getBareLabel(useFlats = false) {
-        let sym = noteNameForPc(NOTES.indexOf(this.root), useFlats) + (QUALITY_LABEL[this.quality] ?? '');
+        let sym = nomAccord(this.root, this.quality, useFlats);
         if (this.bass) sym += '/' + noteNameForPc(NOTES.indexOf(this.bass), useFlats);
         return sym;
     }
@@ -2118,7 +2222,9 @@ const GUITAR_MAX_FINGERS = 4; // 4 doigts disponibles ; une case commune à plus
 // case différente (sinon le doigt à plat changerait aussi sa hauteur) — les cordes étouffées ou
 // à vide dans cet intervalle ne posent pas de problème. Toute autre case partagée par plusieurs
 // cordes (rare) est traitée prudemment comme des doigts séparés plutôt que comme un 2e barré.
-function guitarFingersNeeded(byString) {
+// `large` (27/12) : accepte aussi une corde tenue PLUS HAUT entre les deux bouts du barré — l'index à plat ne la gêne pas, un autre doigt la presse devant lui (C7♭9♭13 : x-3-2-3-2-4).
+// Réservé aux accords enrichis, qui restaient sans aucun diagramme ; les types d'origine gardent exactement leurs propositions.
+function guitarFingersNeeded(byString, large = false) {
     const fretted = [];
     byString.forEach((e, s) => { if (e && e.fret > 0) fretted.push({ s, fret: e.fret }); });
     if (!fretted.length) return 0;
@@ -2131,22 +2237,25 @@ function guitarFingersNeeded(byString) {
         barreOk = true;
         for (let s = loS; s <= hiS; s++) {
             const e = byString[s];
-            if (e && e.fret > 0 && e.fret !== minFret) { barreOk = false; break; }
+            if (e && e.fret !== minFret && (large ? e.fret === 0 : e.fret > 0)) { barreOk = false; break; }
         }
     }
     const barreFingers = barreOk ? 1 : atMin.length;
-    const others = fretted.filter(f => f.fret !== minFret).length;
+    // En lecture large, DEUX cordes voisines tenues à la même case ne prennent qu'un doigt (le petit barré de l'annulaire ou de l'auriculaire). Trois ou quatre, non : à plat
+    // au-dessus de l'index, ce doigt étoufferait ses voisins.
+    const meme = (s, fret) => !!(byString[s] && byString[s].fret === fret);
+    const others = fretted.filter(f => f.fret !== minFret && !(large && meme(f.s - 1, f.fret) && !meme(f.s - 2, f.fret) && !meme(f.s + 1, f.fret))).length;
     return barreFingers + others;
 }
 
-function guitarShapeScore(byString) {
+function guitarShapeScore(byString, large = false) {
     const fretted = byString.filter(e => e && e.fret > 0);
     const openCount = byString.filter(e => e && e.fret === 0).length;
     if (!fretted.length) return { fingers: 0, span: 0, position: 0, openCount, valid: true };
     const frets = fretted.map(e => e.fret);
     const position = Math.min(...frets);
     const span = Math.max(...frets) - position;
-    const fingers = guitarFingersNeeded(byString);
+    const fingers = guitarFingersNeeded(byString, large);
     return { fingers, span, position, openCount, valid: fingers <= GUITAR_MAX_FINGERS && span <= GUITAR_MAX_SPAN };
 }
 
@@ -2338,9 +2447,10 @@ function guitarChordPcs(root, quality) {
 // chercheur ne s'en préoccupait pas (il ne pouvait pas produire ce cas, ses hauteurs étant imposées) ;
 // celui-ci, qui compose librement, le rencontrerait sans arrêt. Renvoie true si la forme est réellement
 // tenable : nombre de doigts, écart, et cette corde à vide impossible.
-function guitarFormeTenable(byString) {
-    const s = guitarShapeScore(byString);
+function guitarFormeTenable(byString, large = false) {
+    const s = guitarShapeScore(byString, large);
     if (!s.valid) return false;
+    if (large) return true; // une corde à vide sous le barré a déjà fait compter des doigts séparés (guitarFingersNeeded)
     const fretted = [];
     byString.forEach((e, i) => { if (e && e.fret > 0) fretted.push({ i, fret: e.fret }); });
     if (!fretted.length) return true;
@@ -2372,7 +2482,7 @@ function comparerRangs(a, b) {
 // basse) ou une basse différente (Fm7/D). RETOUR UTILISATEUR : « Pourquoi cet accord n'est-il pas jouable à la guitare ? C'est un accord commun » (un Fm7), « cela peut se jouer sur 4 ou
 // 5 cordes, pas obligatoirement les 6 ». La note grave est ce que l'oreille attend d'un renversement ou d'une basse ; les autres notes se répartissent librement, comme pour un accord
 // en position fondamentale. La note de basse, même étrangère à l'accord, est admise sur les cordes.
-function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basPc = null, ordreClasses = null) {
+function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basPc = null, ordreClasses = null, large = false) {
     const { rootPc, toutes, essentielles } = guitarChordPcs(root, quality);
     if (!toutes.size) return [];
     const basse = basPc == null ? rootPc : (((basPc % 12) + 12) % 12);
@@ -2420,7 +2530,7 @@ function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basP
             const casesFrettees = byString.filter(e => e && e.fret > 0).map(e => e.fret);
             const aVide = byString.some(e => e && e.fret === 0);
             if (aVide && casesFrettees.length && Math.max(...casesFrettees) > GUITAR_MAX_SPAN) return;
-            if (!guitarFormeTenable(byString)) return;
+            if (!guitarFormeTenable(byString, large)) return;
             trouvees.push(courant.slice());
             return;
         }
@@ -2450,7 +2560,7 @@ function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basP
     const meilleureParPosition = new Map();
     for (const forme of trouvees) {
         const byString = forme.map((fret, i) => (fret == null ? null : { fret, midi: GUITAR_OPEN_MIDI[i] + fret }));
-        const s = guitarShapeScore(byString);
+        const s = guitarShapeScore(byString, large);
         const cordes = forme.filter(f => f != null).length;
         // Difficulté d'abord (doigts, puis écartement), qualité sonore ensuite (cordes qui sonnent,
         // cordes à vide), position la plus basse pour départager deux formes équivalentes.
@@ -2515,6 +2625,8 @@ const BARRE_TEMPLATES = {
         '6':  [0, 2, 2, 1, 2, 0],
         m6:   [0, 2, 2, 0, 2, 0],
         dom9: [0, 2, 0, 1, 0, 2],
+        power: [0, 2, 2, null, null, null],
+        dom7sus4: [0, 2, 0, 2, 0, 0],
     },
     A: {
         openPc: NOTES.indexOf('A'),
@@ -2525,9 +2637,11 @@ const BARRE_TEMPLATES = {
         min7: [null, 0, 2, 0, 1, 0],
         '6':  [null, 0, 2, 2, 2, 2],
         m6:   [null, 0, 2, 2, 1, 2],
+        power: [null, 0, 2, 2, null, null],
+        dom7sus4: [null, 0, 2, 0, 3, 0],
     }
 };
-const BARRE_QUALITIES = ['maj', 'min', 'dom7', 'maj7', 'min7', '6', 'm6', 'dom9'];
+const BARRE_QUALITIES = ['maj', 'min', 'dom7', 'maj7', 'min7', '6', 'm6', 'dom9', 'power', 'dom7sus4'];
 
 // Formes « communément enseignées » pour un ton/qualité donné (ouverte quand elle existe, puis
 // gabarits de barré E et A décalés) — triées de la plus courante (position la plus basse) à la plus
@@ -2632,6 +2746,7 @@ function guitarMesDoigtes(chord) {
 // enregistrées), mais la vue live le passe explicitement (this.guitarLock) puisque son Chord est
 // reconstruit à chaque frappe depuis les contrôles du panneau, sans jamais porter ce champ-là.
 function guitarFingeringsForChord(chord, lockedShape = chord.guitarLock) {
+    if (chord.quality === 'nc') return []; // « N.C. » : rien à poser sur le manche
     // '#drop' vaut littéralement "none" par défaut (pas "" ni null) quand aucun drop n'est choisi.
     const hasDrop = chord.drop === 'drop2' || chord.drop === 'drop3';
     const isPlainVoicing = chord.getEffectiveInversion() === 0 && !hasDrop && !chord.bass;
@@ -2654,6 +2769,12 @@ function guitarFingeringsForChord(chord, lockedShape = chord.guitarLock) {
             .map(shape => shapeToByString(shape, chord.root, chord.quality))
             .filter(f => !dejaLa.has(fingeringShapeKey(f)) && !dejaPris.has(guitarClePosition(f)));
         list = [...communes, ...ailleurs].slice(0, GUITAR_MAX_SUGGESTIONS);
+        // Accords enrichis : cinq notes dont aucune ne peut partir, la plupart ne tiennent qu'avec un vrai barré (un doigt posé plus haut entre ses deux bouts, voir guitarFingersNeeded).
+        if (QUALITES_ENRICHIES.has(chord.quality) && list.length < GUITAR_MAX_SUGGESTIONS) {
+            const prises = new Set(list.map(guitarClePosition));
+            list = [...list, ...solveGuitarVoicings(chord.root, chord.quality, GUITAR_MAX_SUGGESTIONS, null, null, true)
+                .map(shape => shapeToByString(shape, chord.root, chord.quality)).filter(f => !prises.has(guitarClePosition(f)))].slice(0, GUITAR_MAX_SUGGESTIONS);
+        }
         // Dernier recours : une qualité si particulière que même la recherche par classes de hauteur
         // ne trouve rien de tenable. Le solveur exact a encore sa chance — mieux vaut un doigté serré
         // que pas de diagramme du tout.
@@ -2676,6 +2797,11 @@ function guitarFingeringsForChord(chord, lockedShape = chord.guitarLock) {
                 .map(shape => shapeToByString(shape, chord.root, chord.quality))
                 .filter(f => !dejaLa.has(fingeringShapeKey(f)) && !dejaPris.has(guitarClePosition(f)));
             list = [...list, ...complement].slice(0, GUITAR_MAX_SUGGESTIONS);
+            // Accords enrichis renversés ou en drop : même complément que plus haut (vrai barré), quand il n'y a rien d'autre.
+            if (!list.length && QUALITES_ENRICHIES.has(chord.quality)) {
+                list = solveGuitarVoicings(chord.root, chord.quality, GUITAR_MAX_SUGGESTIONS, grave, guitarOrdreDesClasses(nu.getVoiced()), true)
+                    .map(shape => shapeToByString(shape, chord.root, chord.quality));
+            }
         }
     }
     // Mes doigtés avant les doigtés calculés ; le cadenas (ci-dessous) passe toujours avant eux (« le cadenas reste tel quel »). Un doigté déjà dans la liste n'y est pas compté deux fois.
@@ -3714,7 +3840,16 @@ const MIDI_SIMPLICITY_BIAS = 0.04;
 
 // Classes de hauteur d'une qualité, avec le poids de chaque degré. Mémorisé une fois pour toutes :
 // la reconnaissance essaie 12 fondamentales × une vingtaine de qualités pour CHAQUE mesure.
-const CHORD_QUALITY_PROFILES = Object.keys(CHORD_INTERVALS).map(quality => {
+// Deux écritures des mêmes notes (C7♯5 et C7♭13, C11 et C9sus4) ne donnent qu'UN profil, celui de la première : sinon elles se disputeraient la première place à égalité et la liste des
+// lectures proposerait deux fois le même son. « N.C. » n'a pas de notes à reconnaître.
+// Les accords enrichis (27/12) partent avec un léger handicap (`rare`) : une note de mélodie qui passe ne doit pas transformer un C7 en C7♭9 ; tenue avec l'accord, elle gagne largement.
+const MIDI_BIAIS_RARE = 0.03;
+// « C5 » dit qu'il n'y a QUE la fondamentale et la quinte : une troisième note bien présente, et c'est un autre accord (ou aucun).
+const MIDI_PURETE_C5 = 0.9;
+const CHORD_QUALITY_PROFILES = Object.keys(CHORD_INTERVALS).filter((quality, i, toutes) => {
+    const cle = (q) => [...pitchClassSetForQuality(q)].sort((a, b) => a - b).join(',');
+    return quality !== 'nc' && toutes.findIndex(q => cle(q) === cle(quality)) === i;
+}).map(quality => {
     const weights = new Map();
     for (const iv of CHORD_INTERVALS[quality]) {
         const pc = ((iv.semi % 12) + 12) % 12;
@@ -3726,7 +3861,8 @@ const CHORD_QUALITY_PROFILES = Object.keys(CHORD_INTERVALS).map(quality => {
     const essentialPcs = [...weights.entries()]
         .filter(([, w]) => w >= MIDI_ESSENTIAL_ROLE_WEIGHT)
         .map(([pc]) => pc);
-    return { quality, weights, totalWeight: total, size: weights.size, essentialPcs };
+    // Un accord de puissance (C5) n'a que deux notes : c'est tout ce qu'on lui demande. Les autres en réclament trois (MIDI_MIN_CHORD_TONES).
+    return { quality, weights, totalWeight: total, size: weights.size, essentialPcs, notesMin: Math.min(MIDI_MIN_CHORD_TONES, weights.size), rare: QUALITES_ENRICHIES.has(quality) ? MIDI_BIAIS_RARE : 0 };
 });
 
 // Analyse un passage (une mesure, ou n'importe quelle tranche) et rend l'accord le plus probable.
@@ -3792,6 +3928,8 @@ function analyzeSegmentHarmony(segment) {
     const scored = [];
     for (let rootPc = 0; rootPc < 12; rootPc++) {
         for (const profile of CHORD_QUALITY_PROFILES) {
+            // Un accord enrichi se joue PLAQUÉ : do et sol l'un après l'autre (une basse qui alterne) ne sont pas un C5, un arpège de sol qui passe par do# n'est pas un Gmaj7#11.
+            if (profile.rare && avgSimultaneous < 1.6) continue;
             let covered = 0, present = 0, heardTones = 0;
             for (const [pc, roleWeight] of profile.weights) {
                 const w = weightByPc[(rootPc + pc) % 12];
@@ -3800,6 +3938,7 @@ function analyzeSegmentHarmony(segment) {
             // Part du passage réellement expliquée par cet accord (le reste, ce sont des notes
             // étrangères : mélodie, passage, broderie).
             const explained = covered / totalWeight;
+            if (profile.quality === 'power' && explained < MIDI_PURETE_C5) continue;
             // Part de l'accord réellement entendue : un accord dont il manque la fondamentale ET la
             // tierce n'est pas cet accord, même si tout ce qu'on entend lui appartient.
             const completeness = present / profile.totalWeight;
@@ -3820,8 +3959,8 @@ function analyzeSegmentHarmony(segment) {
             const polyphony = Math.max(0, Math.min(1, (avgSimultaneous - 1) / 2));
             const pure = (explained >= 0.999 && completeness >= 0.999) ? 0.8 : 0;
             const support = Math.max(polyphony, pure);
-            const simplicity = 1 - MIDI_SIMPLICITY_BIAS * Math.max(0, profile.size - 3);
-            const sparse = heardTones >= MIDI_MIN_CHORD_TONES ? 1 : MIDI_SPARSE_PENALTY;
+            const simplicity = 1 - MIDI_SIMPLICITY_BIAS * Math.max(0, profile.size - 3) - profile.rare;
+            const sparse = heardTones >= profile.notesMin ? 1 : MIDI_SPARSE_PENALTY;
             const confidence = harmonic * (0.5 + 0.5 * support) * simplicity * sparse;
 
             const cand = {
@@ -3894,14 +4033,15 @@ function analyzeDrawnMidis(midis) {
                 if (w > 0) { covered += w; present += roleWeight; heardTones++; }
             }
             const explained = covered / totalWeight;
+            if (profile.quality === 'power' && explained < MIDI_PURETE_C5) continue;
             const completeness = present / profile.totalWeight;
             const bassScore = (bassPc === rootPc) ? 1
                 : (profile.weights.has(((bassPc - rootPc) % 12 + 12) % 12) ? 0.6 : 0.15);
             const essentialsHeard = profile.essentialPcs.every(pc => weightByPc[(rootPc + pc) % 12] > 0);
             const harmonic = (0.5 * explained + 0.3 * completeness + 0.2 * bassScore)
                 * (essentialsHeard ? 1 : MIDI_MISSING_ESSENTIAL_PENALTY);
-            const simplicity = 1 - MIDI_SIMPLICITY_BIAS * Math.max(0, profile.size - 3);
-            const sparse = heardTones >= MIDI_MIN_CHORD_TONES ? 1 : MIDI_SPARSE_PENALTY;
+            const simplicity = 1 - MIDI_SIMPLICITY_BIAS * Math.max(0, profile.size - 3) - profile.rare;
+            const sparse = heardTones >= profile.notesMin ? 1 : MIDI_SPARSE_PENALTY;
             // support toujours maximal (voir le commentaire d'en-tête) : (0.5 + 0.5*1) = 1, omis du calcul.
             const confidence = harmonic * simplicity * sparse;
 
@@ -6106,8 +6246,10 @@ class HarmoHubApp {
         const editBtn = document.getElementById('guitar-edit-btn');
         if (!fingerings.length) {
             this.basculerDoigtesGuitare(false);
-            viz.innerHTML = `<div class="guitar-unplayable">Non jouable à la guitare</div>`;
-            if (wideViz) wideViz.innerHTML = `<div class="guitar-unplayable">Non jouable à la guitare</div>`;
+            // « N.C. » : ce n'est pas un accord injouable, c'est qu'il n'y a pas d'accord.
+            const rien = `<div class="guitar-unplayable">${this.guitarChordQuality === 'nc' ? 'Pas d’accord (N.C.)' : 'Non jouable à la guitare'}</div>`;
+            viz.innerHTML = rien;
+            if (wideViz) wideViz.innerHTML = rien;
             if (nav) nav.style.display = 'none';
             if (editBtn) editBtn.disabled = true;
             this.updateGuitarLockButton();
@@ -6475,7 +6617,7 @@ class HarmoHubApp {
             return;
         }
         const candidates = [r, ...r.alternatives];
-        const label = c => escapeHtml(noteNameForPc(c.rootPc ?? NOTES.indexOf(c.root), false) + (QUALITY_LABEL[c.quality] ?? ''));
+        const label = c => escapeHtml(nomAccord(c.root, c.quality, false));
         // Le bouton annonce à l'avance ce qu'il va faire (Lot 4) : « Verrouiller » si le candidat
         // choisi EST l'accord joué au piano (racine + qualité identiques, même mécanisme que le
         // cadenas), « Utiliser comme substitut » sinon (même mécanisme que le crayon manuscrit) —
@@ -6627,7 +6769,7 @@ class HarmoHubApp {
         this.guitarKey = null;
         this.ensureGuitarDiagram(guitarChordFor(this.readChord(), null));
 
-        const nom = noteNameForPc(rootPc, false) + (QUALITY_LABEL[chosen.quality] ?? '');
+        const nom = nomAccord(NOTES[rootPc], chosen.quality, false);
         if (this.appMode === 'edit' && this.editingIndex != null) {
             this.commitLiveEdit(true);
             this.flashHint(`Accord remplacé par ${nom}`);
@@ -7994,7 +8136,7 @@ class HarmoHubApp {
         saveProgressionSections(sections);
         this.loadProgression();
 
-        this.flashHint(`${noteNameForPc(NOTES.indexOf(parsed.root), this.useFlatsForRoot(parsed.root))}${QUALITY_LABEL[parsed.quality]} ajouté`);
+        this.flashHint(`${nomAccord(parsed.root, parsed.quality, this.useFlatsForRoot(parsed.root))} ajouté`);
         return true;
     }
 
@@ -8453,24 +8595,26 @@ class HarmoHubApp {
     }
 
     getRomanNumeral(globalRoot, globalMode, chordRoot, chordQuality) {
+        if (chordQuality === 'nc') return ''; // « N.C. » : pas d'accord, pas de degré
         const diff = (NOTES.indexOf(chordRoot) - NOTES.indexOf(globalRoot) + 12) % 12;
 
         // Dominante secondaire : un accord de dominante (7/9/11/13) qui n'est pas déjà LA dominante
         // de la tonalité, mais qui résout naturellement une quarte au-dessus sur un degré diatonique
         // -> chiffré "V7/x" (x = le degré ciblé, ex. "V7/V" pour un Ré7 en Do majeur) plutôt que
         // par son propre degré brut (qui donnerait à tort "II7").
-        const DOMINANT_SUFFIX = { dom7: '7', dom9: '9', dom11: '11', dom13: '13' };
-        if (DOMINANT_SUFFIX[chordQuality] && diff !== 7) {
+        if (QUALITES_DOMINANTES.has(chordQuality) && diff !== 7) {
             const scale = MODE_SCALES[globalMode] || MODE_SCALES.maj;
             const targetDiff = (diff + 5) % 12; // la quarte au-dessus = la tonique que cible cette dominante
             if (scale.includes(targetDiff)) {
-                return `V${DOMINANT_SUFFIX[chordQuality]}/${diatonicNumeralFor(targetDiff, globalMode)}`;
+                return `V${QUALITY_LABEL[chordQuality]}/${diatonicNumeralFor(targetDiff, globalMode)}`;
             }
         }
 
         let numeral = romanMapFor(globalMode)[diff];
 
-        const MINOR_FAMILY = ['min', 'min7', 'm6', 'm9', 'madd9', 'madd11', 'mmaj7', 'dim', 'dim7', 'm7b5'];
+        const MINOR_FAMILY = ['min', 'min7', 'm6', 'm9', 'madd9', 'madd11', 'mmaj7', 'dim', 'dim7', 'm7b5', 'm69', 'm11', 'm13', 'mmaj9', 'm9b5'];
+        // Un accord de puissance (C5) n'est ni majeur ni mineur : il prend la casse du degré de la gamme (D5 en do : « ii »), sans le ° du 7e degré.
+        if (chordQuality === 'power') return (MODE_SCALES[globalMode] || MODE_SCALES.maj).includes(diff) ? diatonicNumeralFor(diff, globalMode).replace('°', '') : numeral;
         if (MINOR_FAMILY.includes(chordQuality) || chordQuality.startsWith('min')) numeral = numeral.toLowerCase();
 
         // dim7 garde son 7 (« i°7 », distinct de « i° ») et maj7 / maj9 leur « maj » (« IVmaj7 » ≠ « IV7 ») : bugs T-04 et V-02, le chiffre perdait
@@ -8478,6 +8622,7 @@ class HarmoHubApp {
         if (chordQuality === 'dim7') numeral += '°7';
         else if (chordQuality === 'dim') numeral += '°';
         else if (chordQuality === 'm7b5') numeral += 'ø';
+        else if (chordQuality === 'm9b5') numeral += 'ø9';
         else if (chordQuality === 'aug') numeral += '+';
         else if (chordQuality === 'sus2' || chordQuality === 'sus4') numeral += chordQuality;
         else {
@@ -8489,7 +8634,9 @@ class HarmoHubApp {
                 add9: 'add9', madd9: 'add9', madd11: 'add11', mmaj7: 'maj7', m9: '9', dom9: '9',
                 add11: '11', dom11: '11', dom13: '13'
             };
+            // Accords enrichis : leur nom dit déjà tout (« V7♭9 », « Imaj7#11 ») ; seul le « m » de tête part, la minuscule du chiffre le remplace.
             if (ROMAN_SUFFIX[chordQuality]) numeral += ROMAN_SUFFIX[chordQuality];
+            else if (QUALITES_ENRICHIES.has(chordQuality)) numeral += QUALITY_LABEL[chordQuality].replace(/^m(?!aj)/, '').replace(/[()]/g, '');
         }
         return numeral;
     }
@@ -8500,7 +8647,7 @@ class HarmoHubApp {
     // qu'une étiquette fausse qui a l'air sûre d'elle). Renvoie 'T'/'SD'/'D', ou null (zone grise) :
     //   - un accord chromatique/emprunté SANS être une dominante secondaire reconnue (fonction alors
     //     sans ambiguïté : préparer le degré qu'elle tonicise, MÊME MOTIF de détection que
-    //     getRomanNumeral/DOMINANT_SUFFIX ci-dessus, exclu ici en plus sur le Ier degré : un accord de
+    //     getRomanNumeral/QUALITES_DOMINANTES ci-dessus, exclu ici en plus sur le Ier degré : un accord de
     //     dominante posé sur la tonique elle-même — ex. "I7" en blues — est trop dépendant du style/
     //     genre pour être tranché ici, contrairement à une vraie dominante secondaire) ;
     //   - le degré iii, dont la fonction (tonique OU dominante affaiblie, selon les auteurs — accord
@@ -8516,8 +8663,8 @@ class HarmoHubApp {
         const scale = MODE_SCALES[globalMode] || MODE_SCALES.maj;
         const diff = (NOTES.indexOf(chordRoot) - NOTES.indexOf(globalRoot) + 12) % 12;
 
-        const DOMINANT_QUALITIES = new Set(['dom7', 'dom9', 'dom11', 'dom13']);
-        if (DOMINANT_QUALITIES.has(chordQuality) && diff !== 7) {
+        if (chordQuality === 'nc') return null;
+        if (QUALITES_DOMINANTES.has(chordQuality) && diff !== 7) {
             // Un accord de dominante posé SUR la tonique elle-même (ex. "I7" en blues) : trop dépendant
             // du style pour trancher ici (zone grise), sans retomber sur la case "Tonique" ci-dessous
             // juste parce que sa fondamentale coïncide avec le degré I — voir le commentaire de tête.
@@ -8935,7 +9082,7 @@ class HarmoHubApp {
                     // tout, pour qu'on comprenne qu'elle a bien été examinée mais jugée peu fiable ici
                     // (retour utilisateur), pas simplement oubliée.
                     let funcPart = '';
-                    if (showFunction) {
+                    if (showFunction && h.quality !== 'nc') {
                         const fn = this.chordFunction(gRoot, gMode, h.root, h.quality);
                         funcPart = `<span class="row-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}" title="${fn ? 'Fonction harmonique' : 'Fonction harmonique incertaine (accord chromatique/degré ambigu)'}">${fn || '?'}</span>`;
                     }
@@ -9694,7 +9841,7 @@ class HarmoHubApp {
         // Une plage à boucler repose sur des index d'accords : une insertion au milieu les décale (même règle que dupliquer une partie).
         if (this.loopRange && c.index != null) this.loopRange = null;
         this.loadProgression();
-        const nom = (p) => `${noteNameForPc(NOTES.indexOf(p.root), this.useFlatsForRoot(p.root))}${QUALITY_LABEL[p.quality] ?? ''}`;
+        const nom = (p) => nomAccord(p.root, p.quality, this.useFlatsForRoot(p.root));
         this.flashHint(datas.length === 1 ? `${nom(items[0].parsed)} ajouté` : `${datas.length} accords ajoutés`);
         this.remplirAideAjout();
         if (this.ajoutTelephone()) this.assurerDestinationVisible(); // la grille a grandi : la destination suit, au-dessus du panneau
@@ -10069,6 +10216,7 @@ class HarmoHubApp {
             if (action === 'fermer') this.fermerBulleAccord();
             else if (action === 'prec' || action === 'suiv') this.naviguerBulle(action === 'prec' ? -1 : 1);
             else if (action === 'root') this.modifierAccordBulle({ root: v });
+            else if (action === 'types-plus') { this.basculerTypesPlus(); this.remplirBulleAccord(); this.placerBulleAccord(); }
             else if (action === 'quality') this.modifierAccordBulle({ quality: v });
             else if (action === 'bass') this.modifierAccordBulle({ bass: v || null });
             else if (action === 'duree-moins' || action === 'duree-plus') {
@@ -10261,6 +10409,8 @@ class HarmoHubApp {
         const sections = loadProgressionSections();
         const data = sections[z.section] && sections[z.section].chords[z.index];
         if (!data) return;
+        // Une case « N.C. » qui reçoit une fondamentale ou une basse redevient un accord (majeur) : sans type, le choix ne ferait rien de visible.
+        if (data.quality === 'nc' && !('quality' in patch) && ('root' in patch || patch.bass)) patch = { ...patch, quality: 'maj' };
         const avant = beatsFromData(data);
         const change = ('root' in patch && patch.root !== data.root) || ('quality' in patch && patch.quality !== data.quality)
             || ('bass' in patch && (patch.bass || null) !== (data.bass || null)) || ('beats' in patch && Math.max(1, patch.beats) !== avant);
@@ -10278,7 +10428,7 @@ class HarmoHubApp {
         const avantVoix = JSON.parse(JSON.stringify(data)); // pour que le rythme suive les voix qui changent (resynchroniser)
         if ('root' in patch) data.root = patch.root;
         // Un autre TYPE : renversement et drop repartent de zéro (ceux de l'ancien accord ne veulent rien dire pour le nouveau — la maquette).
-        if ('quality' in patch) { data.quality = patch.quality; data.inversion = 0; data.drop = 'none'; }
+        if ('quality' in patch) { data.quality = patch.quality; data.inversion = 0; data.drop = 'none'; if (patch.quality === 'nc') data.bass = null; }
         if ('bass' in patch) data.bass = patch.bass || null;
         if ('beats' in patch) data.beats = Math.max(1, patch.beats);
         if (window.SequenceurHarmo && ('quality' in patch || 'bass' in patch)) window.SequenceurHarmo.resynchroniser(avantVoix, data, this);
@@ -10663,6 +10813,29 @@ class HarmoHubApp {
         }
     }
 
+    // LES TYPES D'ACCORDS (27/12, « le plus important en tout cas : les accords manquants ») : les 23 courants, puis « Plus… » qui déplie les trente enrichis (sus, altérés, 6/9, m11…) dans
+    // la même grille, et « N.C. ». Trente boutons de plus en permanence noieraient les courants ; dépliés, ils le RESTENT d'une fois sur l'autre (un jazzman ne rouvre pas la liste à chaque
+    // accord). Un accord qui porte un type enrichi déplie la liste de lui-même : son type doit se voir. Même rangée pour la fenêtre d'accord, le panneau du téléphone et la fenêtre d'ajout.
+    boutonsTypes(bouton, courant) {
+        const options = [...document.getElementById('quality').options];
+        const enrichis = options.filter(o => o.dataset.plus != null), sans = options.find(o => o.value === 'nc');
+        const un = (o, titre) => bouton('quality', o.value, o.text, o.value === courant, titre);
+        const force = enrichis.some(o => o.value === courant), ouvert = force || this.typesPlusOuverts();
+        return options.filter(o => o.dataset.plus == null && o !== sans).map(o => un(o)).join('')
+            + (enrichis.length ? bouton('types-plus', '', ouvert ? 'Moins' : 'Plus…', ouvert, 'Accords enrichis : suspendus, altérés, 6/9, m11…')
+                .replace('aria-pressed', 'aria-expanded').replace('<button', `<button class="types-plus"${force ? ' disabled' : ''}`) : '')
+            + (sans ? un(sans, 'Pas d’accord : la case se tait') : '')
+            + (ouvert ? '<i class="types-sep" aria-hidden="true"></i>' + enrichis.map(o => un(o)).join('') : '');
+    }
+    typesPlusOuverts() {
+        if (this._typesPlus == null) { try { this._typesPlus = localStorage.getItem('harmohubTypesPlus') === '1'; } catch (e) { this._typesPlus = false; } }
+        return this._typesPlus;
+    }
+    basculerTypesPlus() {
+        this._typesPlus = !this.typesPlusOuverts();
+        try { localStorage.setItem('harmohubTypesPlus', this._typesPlus ? '1' : '0'); } catch (e) { /* stockage refusé : vaut pour la session */ }
+    }
+
     // Ce que la bulle et le panneau disent d'un même accord (nom, degré, où, boutons) : écrit une fois pour les deux.
     infosBulle(z) {
         const sections = loadProgressionSections();
@@ -10690,9 +10863,9 @@ class HarmoHubApp {
                 const segs = sec.chords.map((c, k) => `<i${k === z.index ? ' class="en-cours"' : ''}></i>`).join('');
                 return `<div class="bulle-repere" title="${escapeHtml(nomPartie)} · accord ${z.index + 1} sur ${sec.chords.length}"><span class="bulle-repere-nom">${escapeHtml(nomPartie)}</span><span class="bulle-repere-segs" aria-hidden="true">${segs}</span></div>`;
             })(),
-            fondamentales: NOTES.map((n, pc) => bouton('root', n, nom(pc), n === data.root)).join(''),
-            types: [...document.getElementById('quality').options].map(o => bouton('quality', o.value, o.text, o.value === data.quality)).join(''),
-            basses: bouton('bass', '', '—', !data.bass, 'Basse = fondamentale') + NOTES.map((n, pc) => bouton('bass', n, nom(pc), data.bass === n, `Basse ${nom(pc)}`)).join(''),
+            fondamentales: NOTES.map((n, pc) => bouton('root', n, nom(pc), n === data.root && data.quality !== 'nc')).join(''),
+            types: this.boutonsTypes(bouton, data.quality),
+            basses: bouton('bass', '', '—', !data.bass || data.quality === 'nc', 'Basse = fondamentale') + NOTES.map((n, pc) => bouton('bass', n, nom(pc), data.bass === n, `Basse ${nom(pc)}`)).join(''),
             chevron: (d) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`,
         };
     }
@@ -10984,7 +11157,7 @@ class HarmoHubApp {
     // ---------- L'AJOUT AU CLIC (L6c, lettre Q.3) ----------
     // « Ordinateur : double-clic sur le « + » du bout d'une partie = fenêtre d'ajout au clic » : fenêtre de 404 px dans le style de la bulle d'accord (titre « Ajouter à Couplet », fondamentale
     // en 12 notes, type en boutons issus de #quality, « Ajouter » neutre, pas vert), ancrée sous la case « + », qui reste ouverte pour enchaîner ; l'accord est posé par
-    // addChordInputToSection(section, racine + QUALITY_LABEL[type]). Un clic simple sur le « + » reste un champ où l'on tape.
+    // addChordInputToSection(section, nomAccord(racine, type)). Un clic simple sur le « + » reste un champ où l'on tape.
     // TEST (15/11, l'utilisateur : « gagner un peu de place en hauteur : le mot couplet et le nombre de mesures sur la gauche ; s'il n'y a pas la place, au-dessus ») : l'en-tête de chaque partie passe
     // dans la marge à gauche du cadre de la grille quand elle fait au moins 200 px (ordinateur, fenêtre d'au moins 1500 px) ; il revient au-dessus sinon (cadre élargi jusqu'au bord, fenêtre étroite).
     suivreEntetesGauche() {
@@ -11016,10 +11189,11 @@ class HarmoHubApp {
             e.stopPropagation();
             const z = this._ajoutClic, a = b.dataset.ajoutClic;
             if (a === 'fermer') { this.fermerAjoutClic(); return; }
-            if (a === 'root') { z.root = b.dataset.valeur; this.dessinerAjoutClic(); return; }
+            if (a === 'root') { z.root = b.dataset.valeur; if (z.quality === 'nc') z.quality = 'maj'; this.dessinerAjoutClic(); return; }
+            if (a === 'types-plus') { this.basculerTypesPlus(); this.dessinerAjoutClic(); this.placerAjoutClic(); return; }
             if (a === 'quality') { z.quality = b.dataset.valeur; this.dessinerAjoutClic(); return; }
             if (a === 'ajouter') {
-                this.addChordInputToSection(z.section, z.root + (QUALITY_LABEL[z.quality] ?? ''));
+                this.addChordInputToSection(z.section, nomAccord(z.root, z.quality, false));
                 // La grille vient d'être redessinée : le « + » a bougé (il suit le dernier accord) ; la fenêtre le suit, elle reste ouverte pour enchaîner.
                 requestAnimationFrame(() => { if (this._ajoutClic) { this.dessinerAjoutClic(); this.placerAjoutClic(); } });
             }
@@ -11051,12 +11225,12 @@ class HarmoHubApp {
         const useFlats = useFlatsForKey(NOTES.indexOf(gRoot), gMode);
         const nom = (n) => noteNameForPc(NOTES.indexOf(n), useFlats).replace('#', '♯');
         const titre = (sec.title && sec.title.trim()) ? sec.title.trim() : `Partie ${z.section + 1}`;
-        const bouton = (a, v, libelle, actif) => `<button type="button" data-ajout-clic="${a}" data-valeur="${escapeHtml(v)}" aria-pressed="${actif}">${escapeHtml(libelle)}</button>`;
+        const bouton = (a, v, libelle, actif, titre = '') => `<button type="button" data-ajout-clic="${a}" data-valeur="${escapeHtml(v)}" aria-pressed="${actif}"${titre ? ` title="${escapeHtml(titre)}"` : ''}>${escapeHtml(libelle)}</button>`;
         const chevron = (d) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-        const symbole = nom(z.root) + (QUALITY_LABEL[z.quality] ?? '');
+        const symbole = nomAccord(z.root, z.quality, useFlats).replace('#', '♯');
         f.innerHTML = `<div class="bulle-tete"><span class="bulle-nom ajout-titre">Ajouter à ${escapeHtml(titre)}</span><button type="button" class="bulle-nav" data-ajout-clic="fermer" aria-label="Fermer" title="Fermer (Échap)">${chevron('M6 6l12 12M18 6L6 18')}</button></div>`
-            + `<div class="rr-lbl">Fondamentale</div><div class="rr-grille bulle-g12">${NOTES.map(n => bouton('root', n, nom(n), n === z.root)).join('')}</div>`
-            + `<div class="rr-lbl">Type</div><div class="rr-grille bulle-g5">${[...document.getElementById('quality').options].map(o => bouton('quality', o.value, o.text, o.value === z.quality)).join('')}</div>`
+            + `<div class="rr-lbl">Fondamentale</div><div class="rr-grille bulle-g12">${NOTES.map(n => bouton('root', n, nom(n), n === z.root && z.quality !== 'nc')).join('')}</div>`
+            + `<div class="rr-lbl">Type</div><div class="rr-grille bulle-g5">${this.boutonsTypes(bouton, z.quality)}</div>`
             + `<div class="bulle-pied ajout-pied"><span class="ajout-symbole">${flatTight(escapeHtml(symbole))}</span><button type="button" class="ajout-valider" data-ajout-clic="ajouter">Ajouter</button></div>`;
     }
 
@@ -13790,7 +13964,7 @@ class HarmoHubApp {
         // Les accords du morceau, sans doublon, dans l'ordre où ils apparaissent : le « vocabulaire » à
         // avoir sous les doigts avant de jouer.
         const vus = new Set();
-        vivantes.forEach(it => this.chordsByMeasure(partieDe(it), beatsPerBar).forEach(m => m.forEach(c => { if (c !== '%') vus.add(c); })));
+        vivantes.forEach(it => this.chordsByMeasure(partieDe(it), beatsPerBar).forEach(m => m.forEach(c => { if (c !== '%' && c !== QUALITY_LABEL.nc) vus.add(c); })));
         const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
         // SN-12 : un morceau pas encore nommé s'appelle « Nouveau morceau » partout à l'écran ; la feuille disait « Sans titre ».
         const nom = getCurrentSongId() ? (this.getCurrentSongName() || 'Morceau') : 'Nouveau morceau';
@@ -16500,10 +16674,10 @@ class HarmoHubApp {
                     const fn = (s.isFirst && this.showChordFunction) ? this.chordFunction(gRoot, gMode, data.root, data.quality) : null;
                     const romanEl = roman ? `<span class="print-chord-roman">${roman}</span>` : '';
                     const voicingEl = voicingBadge ? `<span class="print-chord-voicing-badge">${voicingBadge}</span>` : '';
-                    const functionEl = this.showChordFunction ? `<span class="print-chord-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}">${fn || '?'}</span>` : '';
+                    const functionEl = (this.showChordFunction && data.quality !== 'nc') ? `<span class="print-chord-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}">${fn || '?'}</span>` : '';
                     const aboveParts = [romanEl, voicingEl, functionEl].filter(Boolean);
                     const aboveHtml = aboveParts.join('<span class="print-chord-above-sep">·</span>');
-                    if (s.isFirst) allChords.push({ chord, sym });
+                    if (s.isFirst && data.quality !== 'nc') allChords.push({ chord, sym }); // un « N.C. » n'a pas de diagramme
                     return { sym, aboveHtml };
                 };
                 // Les accords d'une même MESURE se rangent dans UN rectangle, séparés par un trait fin (retour
@@ -17396,8 +17570,11 @@ class HarmoHubApp {
             if (!bar.sounding.length) {
                 // Mesure entièrement muette au milieu du morceau : on garde la place (sinon tout ce
                 // qui suit remonterait d'une mesure et le morceau ne tomberait plus juste), sous la
-                // forme d'une case vide « à nommer » — voir buildImportedChordData.
-                chords.push(buildImportedChordData({ ...bar, sounding: [] }, null, { beats, stepsPerBar: seg.stepsPerBar, instrument }));
+                // forme d'un « N.C. » : rien n'y sonne, il n'y a rien à nommer (avant le 27/12 : une case « à nommer » vide).
+                const vide = buildImportedChordData({ ...bar, sounding: [] }, null, { beats, stepsPerBar: seg.stepsPerBar, instrument });
+                vide.quality = 'nc'; delete vide.unnamed;
+                named++;
+                chords.push(vide);
                 return;
             }
             const analysis = analyzeSegmentHarmony(bar);
@@ -17970,7 +18147,7 @@ class HarmoHubApp {
     // celle des 24 tonalités possibles (12 fondamentales x majeur/mineur).
     suggestSongKey() {
         const chords = [];
-        loadProgressionSections().forEach(sec => sec.chords.forEach(c => chords.push(c)));
+        loadProgressionSections().forEach(sec => sec.chords.forEach(c => { if (c.quality !== 'nc') chords.push(c); })); // un « N.C. » ne dit rien de la tonalité (sa fondamentale est cachée)
         if (chords.length === 0) return [];
 
         const histogram = new Array(12).fill(0);
@@ -18735,7 +18912,7 @@ class HarmoHubApp {
             const b = e.target.closest('.depart-suite');
             if (!b) return;
             const suite = this.suitesDepart()[+b.dataset.suite];
-            if (suite) this.commitChordList(+b.dataset.section, suite.map(a => parseChordSymbol(a.root + (QUALITY_LABEL[a.quality] ?? ''))));
+            if (suite) this.commitChordList(+b.dataset.section, suite.map(a => parseChordSymbol(nomAccord(a.root, a.quality, false))));
         });
         host.addEventListener('input', (e) => { if (e.target.matches('.cell-add-input')) this.ajusterLargeurPlus(e.target); });
         // Toucher le CADRE VIDE d'une partie ouvre aussi l'ajout (défaut D3 de l'essai du 24/12 : il ne se passait rien, alors que c'est là qu'on attend les accords).
@@ -19237,7 +19414,7 @@ class HarmoHubApp {
 
         let displayText = (symEl.textContent || '').trim();
         displayText = displayText.replace(/↩\s*$/, '').trim();
-        displayText = displayText.replace(/\/.*$/, '').trim();
+        displayText = displayText.replace(/\/(?!9(?!\d)).*$/, '').trim(); // la basse s'en va (« C/E »), le « /9 » de C6/9 reste : ouvrir puis quitter le champ en faisait un C6
 
         // Voicing actuel (basse/octave/renversement/drop) réintégré dans le texte proposé via "_",
         // pour pouvoir le retoucher sans le retaper de mémoire — seules les valeurs qui s'écartent du
@@ -19911,7 +20088,7 @@ class HarmoHubApp {
     }
 
     buildSuitesDepartHtml(section) {
-        const nom = (a) => `${noteNameForPc(NOTES.indexOf(a.root), this.useFlatsForRoot(a.root))}${QUALITY_LABEL[a.quality] ?? ''}`;
+        const nom = (a) => nomAccord(a.root, a.quality, this.useFlatsForRoot(a.root));
         return `<div class="depart-suites" role="group" aria-label="Suites d'accords prêtes à ajouter">${this.suitesDepart().map((l, i) => `
                     <button type="button" class="depart-suite" data-section="${section}" data-suite="${i}" title="Ajouter ces quatre accords, un par mesure (${escapeHtml(l.map(a => a.roman).join(' · '))})" aria-label="Ajouter la suite ${escapeHtml(l.map(nom).join(', '))}">${l.map(a => `<span>${flatTight(escapeHtml(nom(a)))}</span>`).join('')}</button>`).join('')}</div>`;
     }
@@ -20873,7 +21050,7 @@ class HarmoHubApp {
             const rootPc = NOTES.indexOf(c.root);
             const tones = (CHORD_INTERVALS[c.quality] || []).filter(n => n.role !== 'ext').map(n => (rootPc + n.semi) % 12);
             const bass = (r.bassPc !== rootPc && tones.includes(r.bassPc)) ? NOTES[r.bassPc] : null;
-            const nom = noteNameForPc(rootPc, this.useFlatsForRoot(c.root)) + (QUALITY_LABEL[c.quality] ?? '')
+            const nom = nomAccord(c.root, c.quality, this.useFlatsForRoot(c.root))
                 + (bass ? '/' + noteNameForPc(NOTES.indexOf(bass), this.useFlatsForRoot(bass)) : '');
             return { root: c.root, quality: c.quality, bass, nom };
         });
@@ -20912,7 +21089,7 @@ class HarmoHubApp {
         if (this.selectedIndex == null) return null;
         const data = (loadProgressionSections()[this.activeSection] || { chords: [] }).chords[this.selectedIndex];
         if (!data) return null;
-        return { section: this.activeSection, index: this.selectedIndex, nom: noteNameForPc(NOTES.indexOf(data.root), this.useFlatsForRoot(data.root)) + (QUALITY_LABEL[data.quality] ?? '') };
+        return { section: this.activeSection, index: this.selectedIndex, nom: nomAccord(data.root, data.quality, this.useFlatsForRoot(data.root)) };
     }
 
     lectureClavierChoisie() {

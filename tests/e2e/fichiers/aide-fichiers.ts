@@ -220,8 +220,11 @@ export const classesDeLaMesure = (m: MidiLu, n: number): number[] => {
 export function fabriquerMidi(accords: number[][]): Buffer {
   const vlq = (n: number) => { const o = [n & 0x7f]; while ((n >>= 7)) o.unshift((n & 0x7f) | 0x80); return o; };
   const ev: number[] = [0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x58, 4, 4, 2, 24, 8];
+  let silence = 0;   // une liste vide = une mesure muette
   for (const notes of accords) {
-    notes.forEach(n => ev.push(0, 0x90, n, 80));
+    if (!notes.length) { silence += 1920; continue; }
+    notes.forEach((n, k) => ev.push(...(k === 0 ? vlq(silence) : [0]), 0x90, n, 80));
+    silence = 0;
     notes.forEach((n, k) => ev.push(...(k === 0 ? vlq(1920) : [0]), 0x80, n, 0));
   }
   ev.push(0, 0xff, 0x2f, 0);

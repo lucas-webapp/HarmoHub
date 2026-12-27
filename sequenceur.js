@@ -132,10 +132,10 @@
     // rangement du plus grave au plus aigu « d'après les notes réellement jouées (renversement, octave, drop compris) » (cahier, section 3).
     function voixDe(data) {
         const chord = chordDe(data);
-        const voix = chord.getSeqVoices().map((x, i) => ({ index: i, midi: x.midi, role: x.role }));
+        const voix = chord.getSeqVoices().map((x, i) => ({ index: i, midi: x.midi, role: x.role, degre: x.degree }));
         const corps = chord.getIntervals().length;
         const libres = (data.extraNotes || []).length;
-        const basse = data.bass ? corps + libres : null;
+        const basse = chord.bass ? corps + libres : null; // chord.bass et non data.bass : un « N.C. » n'a pas de basse, même si l'accord d'avant en avait une
         voix.forEach(x => { x.libre = x.index >= corps && x.index < corps + libres; x.basse = x.index === basse; });
         const positions = voix.filter(x => !x.libre).sort((a, b) => a.midi - b.midi || a.index - b.index).map(x => x.index);
         const indexLibres = voix.filter(x => x.libre).map(x => x.index);
@@ -227,6 +227,8 @@
         const etat = lireAccord(data, app);
         const m = data.motifSeq ? motifParId(data.motifSeq) : null;
         if (m) { ecrireAccord(data, etatAvecMotif(etat, m)); return true; }
+        // Un « N.C. » ouvert au séquenceur y a écrit un rythme vide : l'accord qui le remplace repart du rythme ordinaire, sinon il resterait muet.
+        if (!a.voix.length && !etat.on.size) { data.seqEdited = false; return true; }
         const v = etat.info.basse;
         if (v == null) return false;
         for (let k = 0; k < etat.info.croches; k++) if (etat.on.has(cle(v, k))) return false; // une basse qui sonne déjà (rythme déjà écrit pour elle) : rien à faire
@@ -713,7 +715,8 @@
             }
             const etats = accords.map(d => lireAccord(d, this.app));
             this._etats = etats;
-            const nPos = Math.max(...etats.map(e => e.info.positions.length));
+            // Une partie qui n'a que des « N.C. » n'a aucune voix : trois lignes vides, pour qu'il reste une grille où poser une note libre.
+            const nPos = Math.max(...etats.map(e => e.info.positions.length)) || 3;
             // Les notes libres de la partie, PAR HAUTEUR : celles qu'elle retient (ajoutées par la bande « Note libre ») et celles que ses accords
             // portent déjà (posées avec l'ancien séquenceur). Une ligne par hauteur, la même sur tous les accords.
             const midisLibres = new Set();
@@ -727,6 +730,7 @@
                 const utilisees = [...toutes].sort((a, b) => b - a);
                 if (this.pianoLarge()) {
                     // VUE PIANO (L6bis) : TOUS les demi-tons de la fenêtre, de l'aigu au grave ; les lignes que la partie utilise sont repérées (`utilisee`), les autres sont libres pour tâtonner.
+                    if (!utilisees.length) utilisees.push(67, 60); // que des « N.C. » : la fenêtre se pose autour du do du milieu
                     const haut = Math.max(utilisees[0], Math.min(PIANO_MAX, utilisees[0] + 12 * this.octHaut));
                     const bas = Math.min(utilisees[utilisees.length - 1], Math.max(PIANO_MIN, utilisees[utilisees.length - 1] - PIANO_SOUS - 12 * this.octBas));
                     for (let m = haut; m >= bas; m--) lignes.push({ type: 'hauteur', midi: m, utilisee: toutes.has(m) });
@@ -759,7 +763,8 @@
 
             const bpb = this.app.beatsPerBar();
             const flats = (d) => this.app.useFlatsForRoot(d.root);
-            const nomNote = (e, v, d) => { const x = e.info.voix[v]; return x ? midiToDisplayName(x.midi, flats(d)) : ''; };
+            // Une voix de l'accord s'écrit d'après son DEGRÉ, comme au clavier du bas (27/12 : F7♭9 = « E♭ G♭ », le séquenceur disait « D# F# » à côté) ; une note étrangère garde l'orthographe générale.
+            const nomNote = (e, v, d) => { const x = e.info.voix[v]; return x ? spellChordTone(NOTES.indexOf(d.root), flats(d), x.degre, x.midi) : ''; };
             const rgb = (role) => {
                 const hex = (ROLE_COLOR[role] || ROLE_COLOR.neutral).replace('#', '');
                 return [0, 2, 4].map(o => parseInt(hex.substr(o, 2), 16)).join(',');
@@ -999,7 +1004,10 @@
             if (this.modeTel() || this.contenu === 'notes') return nomNote(e, v, d);
             if (this.contenu === 'rien') return '';
             const x = e.info.voix[v], racine = NOTES.indexOf(d.root);
-            return x && racine >= 0 ? DEGRES[(((x.midi - racine) % 12) + 12) % 12] : '';
+            const ecart = (((x ? x.midi - racine : 0) % 12) + 12) % 12;
+            // Les altérations d'un accord enrichi portent le nom que dit l'accord : dans C7♯9, le ré dièse est la ♯9, pas une tierce mineure.
+            const altere = x && { '1:3': '♯9', '3:6': '♯11', '5:8': '♭13', '4:8': '♯5' }[`${x.degre}:${ecart}`];
+            return x && racine >= 0 ? altere || DEGRES[ecart] : '';
         }
 
         // La ligne de la grille où se trouve l'accord `i` de la partie `s` : ses index d'accords (ceux qui y ont une case), dans l'ordre. Tous les accords de la partie si la grille
@@ -1448,7 +1456,7 @@
                 const d = sec.chords[c];
                 if (!d) continue;
                 const e = lireAccord(d, this.app), r = this.qualiteProposee(d, e.info, e);
-                if (!r) continue;
+                if (!r || (r.inconnu && d.quality === 'nc')) continue; // un riff posé sur un « N.C. » n'a pas à porter un nom d'accord
                 const flats = this.app.useFlatsForRoot(d.root);
                 const nom = (qual) => flatTight(new Chord(d.root, qual, 4, 0, 'none', 3, null).getLabel(flats));
                 // Chaque note est écrite d'après son DEGRÉ dans l'accord (Bb dans C7, G# dans Am maj7, F# dans Am6 : ES-05, EB-02) et non d'après une tonalité qui ne dit rien

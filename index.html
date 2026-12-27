@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612271410">
+    <link rel="stylesheet" href="style.css?v=202612272230">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612271410">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612272230">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -1271,7 +1271,7 @@
                             <option value="m6">Min 6</option>
                             <option value="dim">Dim</option>
                             <option value="dim7">Dim 7</option>
-                            <option value="m7b5">m7b5</option>
+                            <option value="m7b5">m7♭5</option>
                             <option value="aug">Aug</option>
                             <option value="add9">Add9</option>
                             <option value="add11">Add11</option>
@@ -1283,6 +1283,14 @@
                             <option value="dom9">9</option>
                             <option value="dom11">11</option>
                             <option value="dom13">13</option>
+                            <option value="nc">N.C.</option>
+                            <!-- Accords enrichis (27/12) : repliés derrière « Plus… » dans les trois fenêtres (data-plus, voir boutonsTypes). -->
+                            <option value="power" data-plus>5</option><option value="dom7sus4" data-plus>7sus4</option><option value="dom9sus4" data-plus>9sus4</option><option value="dom13sus4" data-plus>13sus4</option><option value="dom7b9sus4" data-plus>7♭9sus4</option>
+                            <option value="six9" data-plus>6/9</option><option value="maj7s11" data-plus>maj7♯11</option><option value="maj9s11" data-plus>maj9♯11</option><option value="maj7s5" data-plus>maj7♯5</option><option value="maj13" data-plus>maj13</option>
+                            <option value="m69" data-plus>m6/9</option><option value="m11" data-plus>m11</option><option value="m13" data-plus>m13</option><option value="mmaj9" data-plus>m(maj9)</option><option value="m9b5" data-plus>m9♭5</option>
+                            <option value="dom7b9" data-plus>7♭9</option><option value="dom7s9" data-plus>7♯9</option><option value="dom7s11" data-plus>7♯11</option><option value="dom7b5" data-plus>7♭5</option><option value="dom7s5" data-plus>7♯5</option>
+                            <option value="dom7b13" data-plus>7♭13</option><option value="dom7b9b13" data-plus>7♭9♭13</option><option value="dom7b9s11" data-plus>7♭9♯11</option><option value="dom7s9s11" data-plus>7♯9♯11</option><option value="dom7alt" data-plus>7alt</option>
+                            <option value="dom9s5" data-plus>9♯5</option><option value="dom9s11" data-plus>9♯11</option><option value="dom13b9" data-plus>13♭9</option><option value="dom13s9" data-plus>13♯9</option><option value="dom13s11" data-plus>13♯11</option>
                         </select>
                         <!-- LA DURÉE, TROISIÈME COLONNE. Sans étiquette au-dessus, contrairement à sa
                              rangée d'origine : ses deux voisines n'en ont pas, une seule en aurait
@@ -1658,7 +1666,7 @@
                          le DOM), rouvert/refermé par ce même bouton désormais dans Paramètres. -->
                     <div id="quick-add-help" class="context-menu quick-add-help" hidden>
                         <ul>
-                            <li><code>Cm7</code> : accord seul, voicing par défaut</li>
+                            <li><code>Cm7</code>, <code>C7(b9)</code>, <code>C6/9</code>, <code>C5</code>… ; <code>N.C.</code> : pas d'accord</li>
                             <li><code>C_E</code> : basse différente</li>
                             <li><code>C_O4-R1-D2</code> : voicing précis (octave/renversement/drop, même notation que les badges) — combinables et partiels, ex. <code>C_D2</code> = juste un drop 2, ou avec une basse : <code>C_E_O4</code></li>
                             <li><code>C//Am//F//G</code> : plusieurs accords, 1/mesure (« // » change d'accord)</li>
@@ -2287,19 +2295,19 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612271410"></script>
+    <script src="synchro-cloud.js?v=202612272230"></script>
     <script src="historique.js?v=202611060300"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612271410"></script>
-    <script src="sequenceur.js?v=202612271410"></script>
+    <script src="synchro-doigtes.js?v=202612272230"></script>
+    <script src="sequenceur.js?v=202612272230"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612271410"></script>
+    <script src="script.js?v=202612272230"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612271410"></script>
+    <script src="synchro-harmohub.js?v=202612272230"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

@@ -73,7 +73,7 @@ const graine = () => {
     check(JSON.stringify(a.sugg) === JSON.stringify(['C/I', 'Am/vi', 'F/IV']) && a.lbls[0] === 'Souvent après G7', `« ${a.lbls[0]} » : ${a.sugg.join(' ')} (V → I, vi, IV)`);
     await p.click('#ajout-aide [data-ajout="avec7"]'); await p.waitForTimeout(200);
     a = await panneau(p);
-    check(JSON.stringify(a.palette.map(t => t.split('/')[0])) === JSON.stringify(['Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'G7', 'Am7', 'Bm7b5']), `« avec 7e » : ${a.palette.map(t => t.split('/')[0]).join(' ')}`);
+    check(JSON.stringify(a.palette.map(t => t.split('/')[0])) === JSON.stringify(['Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'G7', 'Am7', 'Bm7♭5']), `« avec 7e » : ${a.palette.map(t => t.split('/')[0]).join(' ')}`);
     await p.click('#ajout-aide [data-ajout="avec7"]'); await p.waitForTimeout(200);
 
     // ======================================================================================================

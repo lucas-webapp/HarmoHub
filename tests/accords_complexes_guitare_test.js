@@ -28,7 +28,7 @@ const RACINES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'
 // Les qualités qui n'ont AUCUNE forme enseignée dans le code (BARRE_QUALITIES/OPEN_SHAPES) : elles
 // dépendent donc entièrement du nouveau chercheur. Ce sont exactement celles que l'utilisateur signale.
 const COMPLEXES = ['maj9', 'm9', 'dom11', 'dom13', 'add9', 'add11', 'dim7', 'm7b5', 'aug', 'sus2', 'sus4', 'dim'];
-plan(RACINES.length * 2 + COMPLEXES.length * 2 + 29);
+plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
 
 (async () => {
     const navigateur = await chromium.launch();
@@ -44,7 +44,25 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 29);
     const audit = await page.evaluate(() => {
         const defauts = [];
         const compte = {};
-        NOTES.forEach(root => Object.keys(CHORD_INTERVALS).forEach(qualite => {
+        // 27/12 (accords enrichis) : ces accords de cinq notes ne tiennent qu'avec un vrai barré (d'autres doigts posés plus haut ENTRE ses deux bouts) ou un doigt à plat sur DEUX
+        // cordes voisines. La règle est réécrite ici, sans appeler l'appli : l'index couvre la case la plus basse d'un bout à l'autre s'il n'y a pas de corde à vide dessous.
+        const doigtsVraiBarre = (forme) => {
+            const f = forme.map((e, i) => ({ i, c: e ? e.fret : null })).filter(x => x.c > 0);
+            if (!f.length) return 0;
+            const bas = Math.min(...f.map(x => x.c)), enBas = f.filter(x => x.c === bas), de = enBas[0].i, a = enBas[enBas.length - 1].i;
+            const barre = enBas.length > 1 && forme.slice(de, a + 1).every(e => !e || e.fret > 0);
+            let n = barre ? 1 : enBas.length;
+            for (let i = 0; i < 6; i++) {
+                const c = forme[i] ? forme[i].fret : null;
+                if (!(c > bas)) continue;
+                let long = 1;
+                while (forme[i + long] && forme[i + long].fret === c) long++;
+                n += long === 2 ? 1 : long;   // deux cordes voisines : un doigt ; trois ou plus : un doigt chacune
+                i += long - 1;
+            }
+            return n;
+        };
+        NOTES.forEach(root => Object.keys(CHORD_INTERVALS).filter(q => q !== 'nc').forEach(qualite => {   // « N.C. » : pas d'accord, pas de doigté
             const accord = new Chord(root, qualite, 4, 0, 'none', 3, null, null, []);
             const doigtes = guitarFingeringsForChord(accord, null);
             compte[root + ':' + qualite] = doigtes.length;
@@ -75,15 +93,16 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 29);
                 const cases = jouees.filter(e => e.fret > 0).map(e => e.fret);
                 if (cases.length && Math.max(...cases) - Math.min(...cases) > GUITAR_MAX_SPAN) defauts.push(`${ou} écartement`);
                 if (cases.length && Math.max(...cases) > GUITAR_VOICING_MAX_FRET) defauts.push(`${ou} au-delà de la 12e case`);
-                if (guitarFingersNeeded(forme) > GUITAR_MAX_FINGERS) defauts.push(`${ou} plus de quatre doigts`);
+                if ((QUALITES_ENRICHIES.has(qualite) ? doigtsVraiBarre(forme) : guitarFingersNeeded(forme)) > GUITAR_MAX_FINGERS) defauts.push(`${ou} plus de quatre doigts`);
                 // Une corde à vide veut dire main au sillet : pas de case frettée au-delà de l'écart max.
                 if (jouees.some(e => e.fret === 0) && cases.length && Math.max(...cases) > GUITAR_MAX_SPAN) defauts.push(`${ou} corde à vide loin sur le manche`);
             });
         }));
-        return { defauts, compte };
+        return { defauts, compte, nc: guitarFingeringsForChord(new Chord('C', 'nc', 4, 0, 'none', 3, null, null, []), null).length };
     });
+    check(audit.nc === 0, `« N.C. » ne propose aucun doigté (${audit.nc})`);
 
-    check(audit.defauts.length === 0, `les 240 accords (12 tons × 20 qualités) : aucun doigté fautif (${audit.defauts.length}) ${audit.defauts.slice(0, 3).join(' / ')}`);
+    check(audit.defauts.length === 0, `les ${Object.keys(audit.compte).length} accords (12 tons × tous les types) : aucun doigté fautif (${audit.defauts.length}) ${audit.defauts.slice(0, 3).join(' / ')}`);
     const vides = Object.entries(audit.compte).filter(([, n]) => n === 0).map(([k]) => k);
     const seuls = Object.entries(audit.compte).filter(([, n]) => n === 1).map(([k]) => k);
     check(vides.length === 0, `aucun accord sans le moindre diagramme (avant : Cm9, Cdim7, Cm7b5, C11, C13… en avaient zéro) — ${vides.slice(0, 6).join(' ')}`);
@@ -203,7 +222,7 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 29);
         const sans = { inv: [], drop: [], basse: [] };
         const rares = ['maj9', 'm9', 'dom9']; // cinq notes serrées : quelques renversements et drops restent sans doigté
         NOTES.forEach(root => Object.keys(CHORD_INTERVALS).forEach(q => {
-            if (rares.includes(q)) return;
+            if (rares.includes(q) || q === 'nc') return;
             const n = new Chord(root, q, 4, 0, 'none', 3, null, null, []).getIntervals().length;
             for (let inv = 1; inv < n; inv++) if (!guitarFingeringsForChord(new Chord(root, q, 4, inv, 'none', 3, null, null, []), null).length) sans.inv.push(`${root}${q}/R${inv}`);
             if (n >= 3) ['drop2', 'drop3'].forEach(d => { if (!guitarFingeringsForChord(new Chord(root, q, 4, 0, d, 3, null, null, []), null).length) sans.drop.push(`${root}${q}/${d}`); });
