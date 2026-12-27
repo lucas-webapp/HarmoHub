@@ -128,21 +128,31 @@ fs.writeFileSync(SAMPLE_PATH, JSON.stringify(SAMPLE, null, 2));
     check(!(await (await chip(1, 3)).evaluate(el => el.className)).includes('armed'), "Échap désarme bien l'accord en cours");
 
     // === 7. Cliquer un accord DÉJÀ armé le garde armé, et le bouton « Arrêter » le relâche ===
-    // Depuis l'enchaînement, un accord peut être armé sans qu'on l'ait cliqué : recliquer dessus veut
-    // dire « c'est bien celui-là », plus jamais « laisse tomber » — sans quoi on cliquait l'accord
-    // voulu, puis dans le texte, et rien ne se posait.
+    // RÉÉCRIT LE 27/12 (lot h). Depuis P-02, deux cas, et les deux comptent :
+    //  - armé PAR UN CLIC, un second clic le relâche, comme le promet son infobulle ;
+    //  - armé PAR L'ENCHAÎNEMENT, sans qu'on l'ait cliqué, un clic veut dire « c'est bien celui-là » : il reste armé, sans quoi on cliquait l'accord voulu, puis dans le texte, et rien
+    //    ne se posait.
     await (await chip(1, 3)).click();
     await page.waitForTimeout(80);
+    await (await chip(1, 3)).click();
+    await page.waitForTimeout(80);
+    check(!(await (await chip(1, 3)).evaluate(el => el.className)).includes('armed') && !(await page.isVisible('#armed-hint')),
+        'recliquer un accord armé par un clic le relâche');
+    await page.click('#mode-syllable');
+    await (await chip(1, 2)).click();
+    await page.mouse.click(wordBox.x, wordBox.y);
+    await page.waitForTimeout(200);
+    check((await (await chip(1, 3)).evaluate(el => el.className)).includes('armed'), 'poser le 2e accord arme le 3e par l\'enchaînement');
     await (await chip(1, 3)).click();
     await page.waitForTimeout(80);
     check((await (await chip(1, 3)).evaluate(el => el.className)).includes('armed'),
-        'recliquer un accord déjà armé le laisse armé au lieu de le relâcher');
+        'cliquer un accord armé par l\'enchaînement le laisse armé au lieu de le relâcher');
     check(await page.isVisible('#hint-stop'), 'un bouton « Arrêter » est proposé (seule sortie possible au doigt)');
     await page.click('#hint-stop');
     await page.waitForTimeout(120);
     check(!(await (await chip(1, 3)).evaluate(el => el.className)).includes('armed'),
         '...et ce bouton relâche bien l\'accord en main');
-    check(!(await page.isVisible('#armed-hint')), "l'indice disparaît après Échap");
+    check(!(await page.isVisible('#armed-hint')), "l'indice disparaît avec lui");
 
     // === 7. Persistance : réimporte le même fichier, vérifie que la pastille posée est toujours là ===
     // Attend PLUS LONGTEMPS que le délai anti-rebond de saveSession (350ms) : chaque action ci-dessus
@@ -153,7 +163,7 @@ fs.writeFileSync(SAMPLE_PATH, JSON.stringify(SAMPLE, null, 2));
     await page.setInputFiles('#file-input', SAMPLE_PATH);
     await page.waitForTimeout(300);
     const pillsAfterReimport = await page.$$eval('.section-block:nth-child(1) .lyric-pill', els => els.length);
-    check(pillsAfterReimport === 1, `après réimport du même morceau, la pastille posée est bien restaurée — obtenu ${pillsAfterReimport}`);
+    check(pillsAfterReimport === 2, `après réimport du même morceau, les deux pastilles posées sont bien restaurées — obtenu ${pillsAfterReimport}`);
     const textAfterReimport = await page.$eval('.lyrics-text', el => el.textContent);
     check(textAfterReimport.includes('Hello darkness'), 'les paroles tapées sont bien restaurées après réimport');
 

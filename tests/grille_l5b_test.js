@@ -44,7 +44,8 @@ const graine = () => {
     const nbParties = (p) => p.evaluate(() => loadProgressionSections().length);
     const pseudo = (p, sel) => p.evaluate((s) => { const c = getComputedStyle(document.querySelector(s), '::after'); return { w: parseFloat(c.width), h: parseFloat(c.height), fond: c.backgroundColor }; }, sel);
     const survoler = async (p, sel) => { const b = await p.locator(sel).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(350); };
-    const quitter = async (p) => { await p.mouse.move(8, 400); await p.waitForTimeout(350); };
+    // Un point VIDE, à gauche de la grille. (27/12 : c'était (8, 400), mais la poignée du séquenceur occupe toute la largeur, et elle est à 400 px depuis qu'il s'ouvre plus haut.)
+    const quitter = async (p) => { await p.mouse.move(8, 220); await p.waitForTimeout(350); };
 
     // ======================================================================================================
     console.log('\n=== A. Le bouton « Séquenceur » : à l\'extrémité droite, avec son nom, vert seulement ouvert ===');
@@ -144,7 +145,11 @@ const graine = () => {
     // ======================================================================================================
     console.log('\n=== D. Les poignées ont UNE forme : trait fin, languette bleue au survol, centrées sur leur bord ===');
     p = await ouvrir(1440);
+    // 23/12 : le bandeau « + Partie » s'efface quand le séquenceur est ouvert (la grille n'est alors qu'un repère) ; sa place se mesure donc avant.
+    const bandeau = await rect(p, '#add-section'), poigneeFermee = await rect(p, '#grille-poignee-bas');
+    check(bandeau.h === 32 && bandeau.y >= poigneeFermee.b - 1, `le bandeau « + Partie » est SOUS la poignée du bas (bandeau à ${Math.round(bandeau.y)} px, poignée jusqu'à ${Math.round(poigneeFermee.b)} px)`);
     await p.click('#vue-sequenceur'); await p.waitForTimeout(500);
+    check((await rect(p, '#add-section')).h === 0, 'séquenceur ouvert, ce bandeau s\'efface');
     const repos = { bas: await pseudo(p, '#grille-poignee-bas'), droite: await pseudo(p, '#grille-poignee-droite'), sq: await pseudo(p, '#sq-poignee'), vues: await pseudo(p, '#vues-poignee') };
     check(repos.bas.h === 4 && repos.bas.w === 72, `bas de la grille, au repos : 72 × 4 px (${repos.bas.w} × ${repos.bas.h})`);
     check(repos.droite.w === 4 && repos.droite.h === 72, `bord droit de la grille, au repos : 4 × 72 px (${repos.droite.w} × ${repos.droite.h})`);
@@ -163,8 +168,6 @@ const graine = () => {
     const hb = await rect(p, '#grille-poignee-bas'), hd = await rect(p, '#grille-poignee-droite');
     check(Math.abs((hb.y + hb.h / 2) - bord.bas - 6) <= 1, `la poignée du bas est à 6 px sous la dernière partie (${Math.round(hb.y + hb.h / 2 - bord.bas)} px)`);
     check(Math.abs((hd.x + hd.w / 2) - bord.droite) <= 1, `celle de droite est centrée sur le bord de la grille (${Math.round(hd.x + hd.w / 2 - bord.droite)} px)`);
-    const bandeau = await rect(p, '#add-section');
-    check(bandeau.y >= hb.b - 1, `le bandeau « + Partie » est SOUS la poignée du bas (bandeau ${JSON.stringify(bandeau)}, poignée ${JSON.stringify(hb)})`);
     // On les tire vraiment : la poignée de largeur de la grille, celle du bas, celle du séquenceur, celle du tiroir.
     const l0 = (await rect(p, '#grille-cadre')).w;
     let b = await p.locator('#grille-poignee-droite').boundingBox();

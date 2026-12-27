@@ -236,7 +236,9 @@ const PARTIE = [{ title: 'Couplet', chords: [mk('C', 'maj7'), mk('A', 'min7'), m
     // RÉÉCRIT À L3 (14/11) : un motif agit sur l'accord choisi — on le pose sur chacun des quatre, par leur nom dans la règle (les quatre tiennent sur la même ligne).
     for (const c of [0, 1, 2, 3]) { await cliquer(p, `#sq-grille .sq-nom[data-c="${c}"]`); await cliquer(p, '#sq-motif-monte'); }
     const k0 = await croches(p, 0), k1 = await croches(p, 1), k2 = await croches(p, 2), k3 = await croches(p, 3);
-    check(k0.pos.join('|') === '0,1,2,3,4,5,6,7|1,2,5,6|3,7', `trois sons : la basse et l'aiguë gardées, les voix du milieu fondues (${k0.pos.join('|')})`);
+    // RÉÉCRIT LE 27/12 (lot h) : depuis les essais du 20/11 (ES-08, EB-07 : « A C C E »), un arpège ne fond plus deux voix sur une triade ; il monte (tierce, quinte), et le temps de la note
+    // que l'accord n'a pas reste muet au-dessus de la basse tenue.
+    check(k0.pos.join('|') === '0,1,2,3,4,5,6,7|1,5|2,6', `trois sons : l'arpège monte, tierce puis quinte, sans répéter une note (${k0.pos.join('|')})`);
     check(k1.pos.join('|') === '0,1,2,3,4,5,6,7|1,5|0,1,2,3,4,5,6,7|2,6|3,7', `cinq sons en arpège : la note en plus suit la basse (${k1.pos.join('|')})`);
     check(k2.basse === '0,1,2,3,4,5,6,7' && k2.positions[0] === 4 && k2.pos.slice(1).join('|') === '0,1,2,3,4,5,6,7|1,5|2,6|3,7', `basse différente : la voix la plus grave, au rythme de la basse ; le corps au-dessus (${k2.pos.join('|')})`);
     check(k3.roleGrave === 'third' && k3.pos.join('|') === '0,1,2,3,4,5,6,7|1,5|2,6|3,7', 'renversement : le rythme de la basse va à la note la plus grave (la tierce), pas à la fondamentale');

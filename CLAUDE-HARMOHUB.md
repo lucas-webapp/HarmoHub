@@ -14,13 +14,9 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Suite à faire (lue par `/reprise` — à réécrire à la fin de CHAQUE lot)
 
-**PROCHAIN LOT (h), accepté par lui le 27/12 : « Ok pour le lot H, après mon /clear et /reprise ».** Remettre en état les 19 bancs de `tests/rouges-connus.txt` (15 rouges, 4 sans verdict). Le commencer sans rien redemander.
-- **Pour chacun, d'abord** : le banc est-il dépassé, ou l'appli a-t-elle un défaut ? Les raisons du fichier sont des constats rapides, à vérifier (celle d'`export_integral` était fausse). Un vrai défaut se corrige à part, avec son test, et se dit à l'utilisateur.
-- **Ordre** : (1) séquenceur et téléphone : `apercu_barre_tracee`, `seq_dup_drag`, `three_fixes` (le même geste : un toucher posait une croche, il choisit depuis le 24/12), `seq_repere_glisse`, `seq_tiroir_flottant`, `mobile_scroll`, `probe_regle_voisins`, `probe_touches_piano`, `sequenceur` ;
-  (2) `ajout_clic`, `bulle_accord` (nombre de types d'accord), `barre_haut` (la fenêtre `#unsaved-modal` l'arrête), `grille_l5b`, `noms_notes_manche`, `paroles` ; (3) sans verdict : `detune`, `instrument_stress`, `probe_cache_perime`, `smoke`, à qui donner de vrais contrôles.
-- **Règles** : réécrire, jamais supprimer ni assouplir pour verdir ; vrais gestes ; un sabotage par banc réécrit, sur une copie ; jouer chaque banc aussi avec le Chromium d'origine (`CHROMIUM_HEADLESS_SHELL=playwright`) ; retirer sa ligne de `rouges-connus.txt` dès qu'il est vert.
-- **Fin** : balayage complet, envoi, puis la tâche CI « Bancs historiques » lancée à la main (`gh api -X POST repos/lucas-webapp/HarmoHub/actions/workflows/bancs.yml/dispatches -f ref=claude/harmohub-travail-Claude`), son RELEVÉ lu dans le journal du job.
-- **Au passage, si simple** : F-04 (`fichiers/rangement-disque`, ignoré sur Chromium) a sans doute la cause trouvée le 27/12, la relecture d'un dossier gardé en profil privé (journal du 27/12).
+**Rien de prévu.** Le lot h (19 bancs remis en état) est livré. Demander à l'utilisateur ce qui vient ensuite.
+
+**À lui demander** : le limiteur de sortie ne retient presque rien (`Tone.Limiter(-2)`, coude de 30 dB ; journal du 27/12, suite 2). Sans effet audible aujourd'hui (−1,6 dB au plus, piano non mesuré) ; le corriger monterait tout le son d'environ 1 dB. Recommandé : ne rien changer.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Vue Piano, 27/12** : lignes de 14 à 20 px (18 à 26 avant), noms en 9 px dans les barres ; si 14 px gêne à la souris, remonter à 16 (`LIGNE_PIANO_MIN`).
@@ -66,9 +62,11 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Un seul gros passage à la fois** : le 26/12, trois passages en même temps (charge 16 à 23 pour 4 cœurs) ont fait rougir une dizaine de tests de lecture pour rien. Pour coder pendant un passage : une copie figée du dépôt, `PORT_APPLI` à part.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
-**Bancs historiques, rouges connus** : la liste est dans **`tests/rouges-connus.txt`** (19 noms), et seulement là. `run_all_fast.sh` rejoue seul tout rouge hors liste, puis échoue s'il le reste ; la tâche CI « bancs » (dimanche, ou à la demande) suit ce verdict.
+**Bancs historiques** : AUCUN rouge connu depuis le 27/12 (`tests/rouges-connus.txt` est vide, 288 verts sur 288) ; tout rouge est donc une régression ou un banc à réécrire. `run_all_fast.sh` rejoue seul tout rouge hors liste, puis échoue s'il le reste ; la tâche CI « bancs » (dimanche, ou à la demande) suit ce verdict.
 - les balayages coupent Internet aux navigateurs (`tests/_sans_internet.js`) ; un banc lancé seul par `node` ne l'est pas : sur une machine connectée, la fenêtre « Connecte-toi » peut couvrir la page ;
 - le Chromium de la VM est retouché, celui de la CI non : un écart entre les deux se rejoue ici avec `CHROMIUM_HEADLESS_SHELL=playwright node tests/X_test.js` ;
+- un banc qui choisit un dossier ouvre un profil normal (`launchPersistentContext('')`) ; en profil privé, Chromium meurt à la relecture ;
+- après un tracé au séquenceur, un clic pose la même longueur : `R.poserCroche(p, c, n)`, `R.retourCroche` pour revenir à la croche ;
 - un banc qui touche aux Paramètres passe par `tests/_reglages.js` (`ouvrirReglages(p, 'affichage')`), jamais par `#open-settings` seul.
 
 **Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
@@ -95,9 +93,9 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 ## Où on en est
 
-- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée) et le lot g du 27/12 (lignes fines de la vue Piano).
+- **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée), g (lignes fines de la vue Piano) et h (bancs) du 27/12.
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
-- **CI des bancs réparée (27/12)** : elle cachait 107 rouges sous un vert. Restent 15 rouges et 4 sans verdict, tous connus.
+- **Lot h (27/12)** : les 19 derniers bancs dépassés réécrits (aucun défaut de l'appli derrière), F-04 résolu (tests seulement). Balayage complet 288 verts, 0 rouge, 0 sans verdict ; 23 sabotages vus. La CI des bancs, réparée le même jour, cachait 107 rouges sous un vert.
 - **Lot g (27/12)** : avant-envoi 498 verts et un test instable corrigé (`dossiers-glisser`), 157 verts sur les autres appareils, 63 bancs ciblés sans régression, sept sabotages vus.
 - **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
   Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI de `e2cc882` verte sur les sept appareils (un seul test repassé au 2e essai : `synchro/structure` « arrive EN DIRECT sur B », iPhone, vu une fois).

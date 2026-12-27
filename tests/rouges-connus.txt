@@ -1,28 +1,4 @@
 # ROUGES CONNUS des bancs historiques : un nom de banc par ligne (sans _test.js), puis pourquoi. Lu par run_all_fast.sh : tout AUTRE rouge fait échouer le balayage, donc la CI.
-# On retire une ligne dès que son banc redevient vert ; on n'en ajoute une que si le banc rougit aussi sur la version d'avant (git archive), avec sa raison.
-# Relevé du 27/12 (balayage complet, chaque rouge rejoué seul). Sauf mention, le banc attend une appli d'avant : il est à réécrire (lot h), jamais à supprimer.
-
-# Gestes de l'ancien séquenceur au doigt
-apercu_barre_tracee   un clic pose une croche (toucher choisit depuis le 24/12)
-seq_dup_drag          même geste
-three_fixes           même geste
-seq_repere_glisse     la note s'entendait pendant le glissé
-seq_tiroir_flottant   plante sur un toucher
-mobile_scroll         sans bilan
-probe_regle_voisins   croches d'un accord voisin
-probe_touches_piano   noms des lignes au téléphone
-sequenceur            « trois sons »
-
-# Fenêtre d'accord, grille, barre du haut, paroles
-ajout_clic            nombre de types d'accord
-bulle_accord          nombre de types d'accord
-barre_haut            ouvrir un autre morceau : la fenêtre « modifications non enregistrées » arrête le banc
-grille_l5b            poignée du séquenceur, bandeau « + Partie »
-noms_notes_manche     plante sur un clic
-paroles               accord armé, bouton « Arrêter »
-
-# Sans verdict : ils n'impriment aucun PASS ni FAIL
-detune                sans contrôle compté
-instrument_stress     sans contrôle compté
-probe_cache_perime    sans contrôle compté
-smoke                 sans contrôle compté
+# On retire une ligne dès que son banc redevient vert ; on n'en ajoute une que si le banc rougit aussi sur la version d'avant (git archive), avec sa raison VÉRIFIÉE.
+#
+# AUCUN depuis le 27/12 (lot h) : les 19 bancs de la liste (15 rouges, 4 sans verdict) sont réécrits et verts. Garder ce fichier, même vide.

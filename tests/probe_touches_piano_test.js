@@ -79,7 +79,14 @@ async function ouvrir(page) {
     const rt = await R.ouvrirRythmeTel(mob);
     const etiqTel = await mob.evaluate(() => [...document.querySelectorAll('#pa-rythme #sq-grille .sq-etiq')].filter(e => e.textContent.trim()).map(e => ({ nom: e.textContent.trim(), diese: e.classList.contains('diese'), fond: getComputedStyle(e).backgroundColor })));
     console.log(JSON.stringify(etiqTel));
-    check(rt.ok && etiqTel.length >= 3 && etiqTel.every(e => /^[A-G][#♯b♭]?-?\d+$/.test(e.nom)), `sur téléphone aussi, chaque ligne nomme sa note avec son octave (${rt.detail}) — ${etiqTel.map(e => e.nom).join(', ')}`);
+    // RÉÉCRIT LE 27/12 (lot h) : la partie a quatre lignes (son accord le plus riche), F♯ n'a que trois sons ; la ligne qu'il n'a pas porte un tiret. On exige donc un nom juste par voix, dans
+    // l'ordre, et un tiret SEULEMENT sur une ligne dont aucune case n'est à lui.
+    const attenduTel = await mob.evaluate(() => { const i = window.app._bulle.index, d = loadProgressionSections()[0].chords[i], e = SequenceurHarmo.lireAccord(d); return e.info.positions.map(v => e.info.voix[v].midi).reverse(); });
+    const midiDe = (nom) => { const m = nom.match(/^([A-G])([#♯b♭]?)(-?\d+)$/); return m ? { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (/[#♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0) + 12 * (+m[3] + 1) : null; };
+    const nommees = etiqTel.filter(e => e.nom !== '–');
+    check(rt.ok && attenduTel.length === 3 && nommees.map(e => midiDe(e.nom)).join() === attenduTel.join(), `sur téléphone aussi, chaque ligne nomme sa note avec son octave (${rt.detail}) — ${nommees.map(e => e.nom).join(', ')} pour ${attenduTel.join(', ')}`);
+    const videsTel = await mob.evaluate(() => new Set([...document.querySelectorAll('#pa-rythme #sq-grille .sq-case.sans-voix')].map(x => x.style.gridRowStart)).size);
+    check(etiqTel.length - nommees.length === videsTel, `un tiret pour une ligne que l'accord n'a pas, et seulement là (${etiqTel.length - nommees.length} tiret(s), ${videsTel} ligne(s) sans voix)`);
     check(etiqTel.some(e => e.diese) && etiqTel.filter(e => !e.diese).every(e => clair(e.fond)) && etiqTel.filter(e => e.diese).every(e => !clair(e.fond)), 'et les mêmes touches : claires pour les naturelles, sombres pour les dièses');
 
     console.log('Errors:', JSON.stringify(errors));

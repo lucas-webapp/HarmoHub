@@ -7207,3 +7207,31 @@ Parti de tests instables sur WebKit en CI (`pause-et-depart` « la frise », `et
 - **Vraie cause** : en profil PRIVÉ (le défaut de Playwright), le Chromium d'origine meurt quand on RELIT dans IndexedDB la poignée d'un dossier OPFS ; l'écrire ne gêne pas, et en profil normal tout passe. Isolé pas à pas avec le binaire de la CI (même version, 153.0.8010.12). Les cinq
   bancs qui choisissent un dossier ouvrent un profil normal (`launchPersistentContext`) : 21, 36, 17, 33 et 31 verts avec le binaire d'origine ET avec celui de la VM. C'est aussi, très probablement, F-04 (`fichiers/rangement-disque`, ignoré sur Chromium).
 - **`export_integral` retiré des rouges connus** : il n'était rouge que dans la VM, dont le Chromium accepte les accents dans son disque privé. Le banc impose maintenant ce refus partout, puisque c'est le repli qu'il éprouve.
+
+## Session du 27/12 (suite 2) — lot h : les 19 bancs de `rouges-connus.txt` remis en état
+
+« Ok pour le lot H ». Quinze rouges et quatre sans verdict, repris un par un avec la question « banc dépassé, ou défaut de l'appli ? ». **Réponse : dix-neuf bancs dépassés, aucun défaut de l'appli.** Aucun fichier servi n'a changé.
+Plusieurs raisons notées dans la liste étaient fausses ; les vraies :
+- `apercu_barre_tracee`, `seq_dup_drag`, `three_fixes` : pas le toucher du 24/12, mais la **longueur retenue au clic** (EF-07, 23/12). `peindre` trace cinq croches, le clic suivant en pose cinq. `R.poserCroche(p, c, n)` reçoit la longueur attendue ; nouveau geste `R.retourCroche`
+  (un court trait ramène à la croche).
+- `seq_repere_glisse` : le tracé s'écrit au relâché depuis le 23/12, la note s'y entend une fois. La demande d'origine (« voir exactement la note où je déplace les barres, son + grille ») se vérifie de nouveau sur le DÉPLACEMENT d'une barre : chaque ligne traversée s'entend pendant le glissé.
+- `seq_tiroir_flottant` : une seule colonne d'accord au téléphone, donc plus de nom voisin à toucher ; on glisse le nom (`R.glisserNomTel`, vrais évènements tactiles par CDP).
+- `probe_regle_voisins` : le séquenceur montre la ligne de la grille, pas la partie ; les deux lignes sont vues l'une après l'autre, et les croches comparées une à une.
+- `probe_touches_piano` : la ligne qu'une triade n'a pas porte un tiret ; les noms sont comparés aux hauteurs de l'accord.
+- `sequenceur` « trois sons » : règle changée exprès le 20/11 (ES-08, EB-07), l'arpège d'une triade monte sans répéter.
+- `mobile_scroll` : le banc cachait la case sous la barre du haut et `page.click` la ramenait lui-même à l'écran. Un toucher à ses coordonnées ne fait bouger la page d'aucun pixel (1, 4 et 6 parties).
+- `ajout_clic`, `bulle_accord` : 23 types au lieu de 20 ; comparés à la liste de l'appli, dans l'ordre, avec 23 comme plancher.
+- `barre_haut` : depuis Z-06, les modifications survivent à un rechargement et la fenêtre s'ouvre à raison ; vérifié, puis on enregistre pour éprouver les deux clics.
+- `grille_l5b` : la souris « partie » en (8, 400) était sur la poignée du séquenceur, qui s'ouvre plus haut ; le bandeau « + Partie » s'efface séquenceur ouvert (23/12).
+- `noms_notes_manche` : onglets des Paramètres, puis orthographe E-04 (G♭ en do).
+- `paroles` : P-02, un accord armé PAR UN CLIC se relâche d'un second clic ; armé par l'enchaînement, il reste armé. Les deux cas sont tenus.
+- Les quatre muets ont de vrais contrôles : `detune` mesure la hauteur qui sort (clic du métronome à 1 500, 1 000 et 1 250 Hz) et chaque son du métronome ; `instrument_stress` juge la crête de chaque synthé ; `smoke` dit ce que « démarrer » veut dire, à l'ordinateur et en largeur de téléphone ;
+  `probe_cache_perime` fabrique de nouveau une page périmée (tous les éléments câblés par `_cabler` retirés). Mesuré au passage : les 25 dernières versions d'`index.html` démarrent avec le `script.js` du jour.
+
+**Constat, non corrigé : le limiteur ne limite presque rien.** `Tone.Limiter(-2)` garde un coude de 30 dB : un sinus 6 dB trop fort ressort à 1,92 au lieu de 2,00 (avec un coude nul : 1,05, mais tout le reste monterait d'environ 1 dB). Sans effet aujourd'hui : un vrai rendu
+MP3, accords de 13e à la force maximale, reste à −1,6 dB au plus avec les quatre synthés (piano non mesuré, ses échantillons ne se chargent pas ici). Changer le son se demande à l'utilisateur.
+
+**Sabotages** : 23, sur des copies du site, au moins un par banc, tous vus (un premier essai sur `grille_l5b` était sans effet, règle CSS écrasée plus loin ; refait).
+**F-04 résolu** (`fichiers/rangement-disque`, ignoré sur Chromium depuis le 17/11) : même cause que les cinq bancs du matin, la relecture d'un dossier gardé en profil PRIVÉ. Le fichier ouvre un profil normal sur le projet `chromium`.
+  Vérifié dans les deux sens avec le Chromium d'origine : profil privé, le navigateur meurt ; profil normal, 10 verts. 20 verts sur Chromium et Edge.
+**Balayage complet : 288 verts, 0 rouge, 0 sans verdict** (18 min) : la première fois que la liste des rouges connus est vide. Les 19 bancs sont verts aussi avec le Chromium d'origine. Aucun fichier servi modifié, donc ni `?v=` ni `avant-envoi`.

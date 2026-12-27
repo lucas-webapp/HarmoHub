@@ -9,6 +9,8 @@
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('noms des notes du manche de dessin');
 const { estBruitReseau } = require('./_harness');
+const reglages = require('./_reglages');
+const ouvrirReglages = (p) => reglages.ouvrirReglages(p, 'affichage');   // l'interrupteur vit dans l'onglet Affichage (26/11)
 
 plan(27);
 
@@ -46,7 +48,6 @@ const graine = () => {
         await p.waitForTimeout(250);
     };
     const fermerDessin = async (p) => { await p.click('#guitar-edit-close'); await p.waitForTimeout(250); };
-    const ouvrirReglages = async (p) => { await p.click('#open-settings'); await p.waitForTimeout(400); };
     const fermerReglages = async (p) => { await p.click('#settings-close'); await p.waitForTimeout(250); };
     // Centre de la case (corde s, case f) à l'écran, d'après le rectangle RÉEL du <svg> (même géométrie que guitarDrawPositionAt).
     const centre = (p, s, f) => p.evaluate(([s, f]) => {
@@ -78,7 +79,9 @@ const graine = () => {
     const cerclesAllume = await p.evaluate(() => document.querySelectorAll('#guitar-edit-neck svg circle').length);
     check(n.length === 150, `un nom sur chaque case du manche : 6 cordes × 25 (cordes à vide comprises) = ${n.length}`);
     check(n[0] === 'E' && n[5 * 25] === 'E' && n[1 * 25 + 3] === 'C' && n[0 * 25 + 12] === 'E', `les noms sont justes : Mi grave à vide = E, Mi aigu à vide = E, la case 3 de la corde de La = C, case 12 = E à l'octave (${n[0]} ${n[125]} ${n[28]} ${n[12]})`);
-    check(n[0 * 25 + 2] === 'F#' && n[0 * 25 + 1] === 'F', `en do majeur (dièses) : F puis F# sur la corde grave (${n[1]} ${n[2]})`);
+    // RÉÉCRIT LE 27/12 (lot h) : depuis E-04 (19/11), une note HORS de la gamme s'écrit comme la fondamentale d'un accord emprunté le serait, donc en bémol le plus souvent (en do : D♭, E♭,
+    // G♭, A♭, B♭) ; le manche disait F# là où la grille écrivait G♭. Les notes DE la gamme gardent l'orthographe de la tonalité (voir D).
+    check(n.slice(0, 12).join(' ') === 'E F G♭ G A♭ A B♭ B C D♭ D E♭', `en do majeur : les notes de la gamme sans altération, les autres en bémols (${n.slice(0, 12).join(' ')})`);
     check(await p.evaluate(() => document.getElementById('guitar-viz') && document.querySelectorAll('#guitar-viz .guitar-neck-nom, .viz-diagrams .guitar-neck-nom').length === 0), 'les diagrammes du tiroir n\'ont pas ces noms (ils ont leurs pastilles)');
 
     // ======================================================================================================
@@ -119,7 +122,7 @@ const graine = () => {
     exiger(await tonalite() === 'A', `puis A après quatre de plus (${await tonalite()})`);
     await ouvrirDessin(p);
     n = await noms(p);
-    check(n[0 * 25 + 2] === 'F#' && !n.some(x => x.includes('♭')), `en la majeur (dièses) : F# et aucun bémol (${n[2]})`);
+    check(n.slice(0, 12).join(' ') === 'E F F# G G# A B♭ B C C# D E♭', `en la majeur : F#, G# et C# en dièses (ils sont dans la gamme), B♭ et E♭ empruntés (${n.slice(0, 12).join(' ')})`);
     await fermerDessin(p);
 
     // ======================================================================================================

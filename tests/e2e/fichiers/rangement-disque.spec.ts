@@ -1,10 +1,10 @@
 // MODULE « fichiers » — rangement sur le disque (File System Access : Chromium et Edge seulement).
 // Le sélecteur de dossier natif est hors de portée de Playwright : `showDirectoryPicker` est remplacé par un faux qui rend un répertoire du
 // stockage privé du navigateur (OPFS, un vrai système de fichiers isolé). Tout le reste (écriture, noms, sous-dossiers, versions) est le vrai code de l'appli.
-// LIMITE DE LA VM (voir bugs.md, F-04) : sous le Chromium « headless » de cette VM, exporter pour un morceau ENREGISTRÉ vers ce dossier fait mourir
-// le navigateur (« Target page, context or browser has been closed », déjà vu par les bancs historiques). Edge, lui, passe. Ces tests tournent donc sur Edge
-// partout ; sur le projet `chromium` ils sont ignorés sauf si E2E_DISQUE_CHROMIUM=1 (à lancer pour vérifier si le défaut a disparu d'une version à l'autre).
-import { test, expect } from '../support/fixtures';
+// PROFIL NORMAL SUR CHROMIUM (F-04, résolu le 27/12). En profil PRIVÉ, celui que Playwright ouvre par défaut, Chromium meurt quand l'appli RELIT dans IndexedDB le dossier retenu (« Target
+// page, context or browser has been closed ») : ces tests y étaient ignorés depuis le 17/11, à tort mis sur le compte de l'écriture. Un vrai utilisateur est en profil normal : on en ouvre
+// un, vide, pour chaque test. Même correction que les bancs historiques (`export_integral_test.js`).
+import { test as base, expect } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 import {
   C_AM_F_G, bibliotheque, toast, simulerDossierDeRangement, arbreDuDossier, lireFichierDuDossier, lireOctetsDuDossier, choisirDansMenuFichiers, ouvrirMenuFichiers,
@@ -14,10 +14,17 @@ import {
 const MORCEAU = () => bibliotheque([{ id: 'e2e-1', nom: 'Demo', accords: C_AM_F_G }], 'e2e-1');
 const nomDeFichier = (c: string) => c.split('/').pop()!.replace(/ - \d{4}-\d{2}-\d{2} \d{6}/, '').replace(/ - \d{4}-\d{2}-\d{2} \d{4}/, '');
 
+const test = base.extend({
+  context: async ({ context, playwright }, use, testInfo) => {
+    if (testInfo.project.name !== 'chromium') { await use(context); return; }
+    const normal = await playwright.chromium.launchPersistentContext('');   // taille, langue et adresse de base : celles du projet, que Playwright applique aussi ici
+    await use(normal);
+    await normal.close();
+  },
+});
+
 test.describe('Rangement sur le disque @fichiers @disque @ordinateur', () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    const vmChromium = testInfo.project.name === 'chromium' && !process.env.E2E_DISQUE_CHROMIUM;
-    test.fixme(vmChromium, 'F-04 : le Chromium headless de cette VM meurt à l\'écriture vers le dossier simulé ; tourne sur Edge');
+  test.beforeEach(async ({ page }) => {
     await simulerDossierDeRangement(page);
   });
   // Là où File System Access n'existe pas (Firefox, Safari, iPad), le repli téléchargement est éprouvé par les autres specs ; ici on le constate.

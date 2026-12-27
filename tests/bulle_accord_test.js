@@ -61,7 +61,9 @@ const graine = () => {
     let b = await bulle(p);
     exiger(!!b, 'un clic sur une case ouvre la bulle');
     check(b.nom === 'Am7' && b.degre === 'vi7' && b.ou === 'mes. 2', `elle dit l'accord, son degré et sa place (L6a : « mes. N » seul, la partie est dans le repère) : ${b.nom} · ${b.degre} · ${b.ou}`);
-    check(b.racines === 12 && b.types === 20 && b.basses === 13, `douze fondamentales, les vingt types, treize basses (${b.racines}/${b.types}/${b.basses})`);
+    // 27/12 (lot h) : la liste a grandi (add11, madd9, madd11). On compare aux types de l'appli, dans l'ordre, au lieu d'un nombre qui se périme ; 23 est un plancher : un type ne se perd pas.
+    const types = await p.evaluate(() => ({ liste: [...document.querySelectorAll('#quality option')].map(o => o.value).join(), boutons: [...document.querySelectorAll('#bulle-accord [data-bulle="quality"]')].map(b => b.dataset.valeur).join() }));
+    check(b.racines === 12 && b.types >= 23 && types.boutons === types.liste && b.basses === 13, `douze fondamentales, tous les types de l'appli, treize basses (${b.racines}/${b.types}/${b.basses})`);
     check(JSON.stringify([b.root, b.quality, b.bass]) === JSON.stringify([['A'], ['Min 7'], ['—']]) && b.duree === '1 mesure', `l'accord est coché tel qu'il est : ${b.root} / ${b.quality} / ${b.bass} / ${b.duree}`);
     const cel = await p.evaluate(() => { const c = document.querySelector('#progression-sections .grid-cell[data-index="1"]'); const r = c.getBoundingClientRect(); return { bas: r.bottom, gauche: r.left, bord: getComputedStyle(c).borderTopColor, cls: c.className }; });
     // Lot F (25/12) : à droite de la grille quand l'écran est assez large (1440 px ici), au lieu de « sous la case » (12/11). L'écran étroit est éprouvé par

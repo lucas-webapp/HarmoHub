@@ -89,8 +89,10 @@ async function choisirAccord(p, c, ms = 400) {
     await p.waitForTimeout(ms);
 }
 
-// Poser puis enlever une croche (remplace le crayon, la gomme, la pipette, le déplacement de note) : un clic pose, Ctrl+Z l'enlève.
-async function poserCroche(p, c = 0) {
+// Poser puis enlever une note au clic (remplace le crayon, la gomme, la pipette, le déplacement de note) : un clic pose, Ctrl+Z l'enlève.
+// `n` : la longueur ATTENDUE, en croches. Depuis le 23/12 (EF-07) un clic reprend la longueur de la dernière note tracée ou étirée : une croche au chargement de la page (n = 1), cinq
+// croches après `peindre`, qui en trace cinq. Le banc dit ce qu'il attend ; on ne le relit pas dans l'appli, sinon un défaut de cette longueur se validerait lui-même.
+async function poserCroche(p, c = 0, n = 1) {
     await choisirAccord(p, c); // choisir l'accord visé (Effacer agit sur l'accord choisi)
     await cliquer(p, '#sq-effacer');
     const e0 = await lire(p, c);
@@ -99,8 +101,20 @@ async function poserCroche(p, c = 0) {
     const e1 = await lire(p, c);
     await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
     const e2 = await lire(p, c);
-    const ok = e0.pos.every(x => x === '') && e1.pos[e1.pos.length - 1] === '3' && e2.pos.every(x => x === '');
+    const attendu = Array.from({ length: n }, (_, j) => 3 + j).join(',');
+    const ok = e0.pos.every(x => x === '') && e1.pos[e1.pos.length - 1] === attendu && e2.pos.every(x => x === '');
     return { ok, detail: `vide → aiguë « ${e1.pos[e1.pos.length - 1]} » → Ctrl+Z « ${e2.pos.join('|')} »` };
+}
+
+// Revenir à la croche après une note longue (EF-07) : un court trait DANS une case (10 px, au-delà des 8 qui distinguent un trait d'une main qui tremble) pose une croche et la retient.
+async function retourCroche(p, c = 0) {
+    await choisirAccord(p, c);
+    await cliquer(p, '#sq-effacer');
+    const e0 = await lire(p, c), v = e0.positions[e0.positions.length - 1];
+    const q = await centre(p, `#sq-grille .sq-case[data-c="${c}"][data-v="${v}"][data-k="3"]`);
+    await p.mouse.move(q.x - 5, q.y); await p.mouse.down(); await p.mouse.move(q.x + 5, q.y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(300);
+    const e1 = await lire(p, c);
+    return { ok: e1.pos[e1.pos.length - 1] === '3', detail: `aiguë « ${e1.pos[e1.pos.length - 1]} »` };
 }
 
 // Intensité (remplace le mode studio et la bande d'intensité) : allumée, un clic sur une note la passe en « fort ».
@@ -394,4 +408,19 @@ async function suivantTel(p) {
         detail: `${a.i} → › ${b.i} (accord choisi ${b.choisi}, défilement de ${a.sl} à ${b.sl} px (la grille ne défile que si la partie dépasse la largeur : banc sequenceur_telephone), colonnes ${b.col}) → ‹ ${c.i} (accord choisi ${c.choisi})` };
 }
 
-module.exports = { forcer, choisirAccord, suivantTel, peindreTel, tientTel, effacerTel, outilsTel, teteLectureTel, intensiteTel, fermerRythmeTel, porteTelephoneAbsente, ouvrirRythmeTel, poserCrocheTel, porteInspecteurAbsente, choisirParNom, peindre, reperes, effacerAccord, lignesParVoix, sansLecturePropre, poigneeLignes, centre, cliquer, porteAbsente, ouvrirNouveau, toutePartie, poserCroche, intensite, noteLibre, plageBoucle, teteLecture, couleursRoles, suitSelection, motif, lire };
+// Au téléphone, onglet Rythme ouvert : glisser le NOM de l'accord vers la gauche passe au suivant, vers la droite au précédent (24/12 ; la grille n'y montre qu'un accord, on ne peut donc plus
+// toucher le nom d'un voisin). De vrais évènements tactiles (CDP) : Playwright ne sait pas glisser au doigt.
+async function glisserNomTel(p, dx) {
+    const lu = () => p.evaluate(() => { const z = window.app._bulle, ch = document.querySelector('#sq-grille .sq-nom.choisi'); return { i: z ? z.index : null, rythme: !!(z && z.rythme), choisi: ch ? +ch.dataset.c : null, ouvert: !document.getElementById('panneau-accord').hidden }; });
+    const a = await lu(), q = await centre(p, `#sq-grille .sq-nom[data-c="${a.i}"]`);
+    const cdp = await p.context().newCDPSession(p);
+    const doigt = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: q.y }] });
+    await doigt('touchStart', q.x);
+    for (let j = 1; j <= 8; j++) { await doigt('touchMove', q.x + dx * j / 8); await p.waitForTimeout(16); }
+    await doigt('touchEnd'); await p.waitForTimeout(600);
+    await cdp.detach();
+    const b = await lu();
+    return { ok: b.ouvert && b.rythme && b.i === a.i + (dx < 0 ? 1 : -1) && b.choisi === b.i, detail: `accord ${a.i} → ${b.i} (choisi dans le séquenceur ${b.choisi}, panneau ouvert ${b.ouvert}, sur Rythme ${b.rythme})` };
+}
+
+module.exports = { glisserNomTel, retourCroche, forcer, choisirAccord, suivantTel, peindreTel, tientTel, effacerTel, outilsTel, teteLectureTel, intensiteTel, fermerRythmeTel, porteTelephoneAbsente, ouvrirRythmeTel, poserCrocheTel, porteInspecteurAbsente, choisirParNom, peindre, reperes, effacerAccord, lignesParVoix, sansLecturePropre, poigneeLignes, centre, cliquer, porteAbsente, ouvrirNouveau, toutePartie, poserCroche, intensite, noteLibre, plageBoucle, teteLecture, couleursRoles, suitSelection, motif, lire };

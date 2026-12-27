@@ -16,7 +16,7 @@ const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';;
 // verdicts suivants — sections 2 et 3, sans aucun rapport — n'étaient jamais atteints.
 const { check, exiger, plan, bilan } = require('./_harness')('trois correctifs');
 const R = require('./_retrait_ancien');
-plan(14);
+plan(15);
 
 (async () => {
     const browser = await chromium.launch({
@@ -165,6 +165,9 @@ plan(14);
     await R.ouvrirNouveau(page);
     const peint = await R.peindre(page, 0);
     check(peint.ok, `un glissé peint une note longue (croches soudées), d'une seule annulation — remplace l'étirement par le bord (${peint.detail})`);
+    // 23/12 (EF-07) : après une note longue, un clic en reprend la longueur ; un court trait dans une case ramène à la croche.
+    const court = await R.retourCroche(page, 0);
+    check(court.ok, `un court trait dans une case pose une seule croche (${court.detail})`);
     const pose = await R.poserCroche(page, 0);
     check(pose.ok, `poser une croche sur une case VIDE la remplit bien, Ctrl+Z la retire (${pose.detail})`);
 

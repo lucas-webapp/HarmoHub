@@ -6,14 +6,18 @@
 // RÉÉCRIT AU RETRAIT DE L'ANCIEN SÉQUENCEUR (4b, 12/11, décision « réécriture courte ») : le petit séquenceur de l'inspecteur, où l'on DÉPLAÇAIT une barre en voyant
 // un repère (« G3 », « mes. 1 · temps 2 ») et en l'entendant, a quitté l'ordinateur ; le nouveau séquenceur ne déplace plus les notes (cahier, « Ce qui disparaît »).
 // La demande d'origine — voir exactement la note qu'on pose et l'entendre PENDANT le geste — y est tenue autrement, et c'est ce que le banc éprouve : chaque ligne
-// porte le nom de sa note (toujours visible), la note posée porte son nom, et chaque croche peinte s'entend pendant le glissé, une fois par croche.
+// porte le nom de sa note (toujours visible), la note posée porte son nom.
+//
+// RÉÉCRIT LE 27/12 (lot h). Deux choses ont changé. (1) Depuis le 23/12 le tracé suit la souris au pixel et ne s'écrit qu'au relâché : la note tracée s'entend UNE fois, et non plus à chaque
+// croche. (2) On peut de nouveau DÉPLACER une barre (L2, 14/11) : la demande d'origine se vérifie donc sur ce geste, comme au premier jour. Chaque ligne traversée se fait entendre PENDANT
+// le glissé, à la bonne hauteur, et la note tombe sur la dernière entendue.
 const { chromium } = require('playwright');
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const { check, exiger, plan, bilan } = require('./_harness')('seq_repere_glisse');
 const { estBruitReseau } = require('./_harness');
 const R = require('./_retrait_ancien');
 
-plan(6);
+plan(8);
 
 (async () => {
     const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -45,11 +49,24 @@ plan(6);
     const b = await R.centre(p, `#sq-grille .sq-case[data-c="0"][data-v="${v}"][data-k="3"]`);
     await p.mouse.move(a.x, a.y); await p.mouse.down();
     for (let i = 1; i <= 20; i++) { await p.mouse.move(a.x + (b.x - a.x) * i / 20, a.y); await p.waitForTimeout(12); }
-    const pendant = await p.evaluate(() => window.__entendu.length);
     await p.mouse.up(); await p.waitForTimeout(400);
-    check(pendant === 3, `la note s'entend PENDANT le glissé, une fois par croche peinte (3 croches en 20 mouvements) — ${pendant} écoute(s)`);
+    const tracee = await p.evaluate(() => window.__entendu.slice());
+    const e1 = await R.lire(p, 0);
+    check(e1.pos[e1.pos.length - 1] === '1,2,3' && tracee.length === 1, `une note tracée sur trois croches s'entend une seule fois (croches « ${e1.pos[e1.pos.length - 1]} », ${tracee.length} écoute(s))`);
     const pose = await p.evaluate((v) => { const n = document.querySelector(`#sq-grille .sq-case[data-c="0"][data-v="${v}"][data-k="1"] .sq-note`); return n ? n.textContent.trim() : null; }, v);
     check(!!pose && /^[A-G][#♯b♭]?-?\d+$/.test(pose), `la note posée porte son nom au début de sa barre — « ${pose} »`);
+    // Déplacer la barre de deux lignes vers le grave : les notes entendues AVANT de relâcher sont celles des lignes traversées, dans l'ordre.
+    const midis = await p.evaluate(() => { const e = SequenceurHarmo.lireAccord(loadProgressionSections()[0].chords[0]); return e.info.positions.map(v => e.info.voix[v].midi); });
+    const haut = midis.length - 1, v2 = e1.positions[haut - 2];
+    const prise = await R.centre(p, `#sq-grille .sq-case[data-c="0"][data-v="${v}"][data-k="2"]`), but = await R.centre(p, `#sq-grille .sq-case[data-c="0"][data-v="${v2}"][data-k="2"]`);
+    await p.evaluate(() => { window.__entendu = []; });
+    await p.mouse.move(prise.x, prise.y); await p.mouse.down();
+    for (let i = 1; i <= 20; i++) { await p.mouse.move(prise.x, prise.y + (but.y - prise.y) * i / 20); await p.waitForTimeout(12); }
+    const pendant = await p.evaluate(() => window.__entendu.slice());
+    await p.mouse.up(); await p.waitForTimeout(400);
+    check(pendant.filter(m => m !== midis[haut]).join() === [midis[haut - 1], midis[haut - 2]].join(), `en déplaçant une barre, chaque ligne traversée s'entend PENDANT le glissé, une fois (${pendant.join(', ')} pour ${midis[haut - 1]}, ${midis[haut - 2]})`);
+    const e2 = await R.lire(p, 0);
+    check(e2.pos[haut - 2] === '1,2,3' && e2.pos[haut] === '', `et la note tombe sur la dernière ligne entendue, de la même longueur (« ${e2.pos.join('|')} »)`);
     check(errs.length === 0, `aucune erreur JavaScript (${errs.slice(0, 3).join(' | ') || 'rien'})`);
     await browser.close();
     bilan();

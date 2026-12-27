@@ -19,7 +19,7 @@ const { ajouterAccord } = require('./_ajout');
 const { check, exiger, plan, bilan } = require('./_harness')('barre du haut');
 const { estBruitReseau } = require('./_harness');
 
-plan(71);
+plan(73);
 
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
 const NOM_LONG = 'Ballade en mi bémol pour quatuor à cordes et piano, version longue';
@@ -178,6 +178,15 @@ const graine = ({ src, noms, courant }) => {
     check(!(await ouvertMenu()).ouvert, 'un second clic sur le titre le referme aussi');
 
     console.log('\n--- D2. Chaque entrée appelle le code de l\'ancien bouton ---');
+    // 27/12 (lot h) : l'annulation de la partie C a laissé des modifications, et depuis Z-06 (25/11) l'appli s'en souvient après un rechargement. La fenêtre « modifications non enregistrées »
+    // s'ouvre donc ici, à raison ; avant, elles disparaissaient sans un mot. On le vérifie, puis on enregistre pour éprouver le changement en deux clics.
+    check((await etat(p)).etat === 'modifie', 'après un rechargement, le voyant dit toujours « Non enregistré »');
+    await p.click('#tb-titre');
+    await p.click('#tb-menu .tb-mi-morceau:not(.actif)');
+    await p.waitForTimeout(250);
+    check(await p.evaluate(() => !document.getElementById('unsaved-modal').hidden) && await idCourant(p) === 's1', '…et ouvrir un autre morceau demande d\'abord quoi en faire');
+    await p.click('#unsaved-cancel'); await p.waitForTimeout(200);
+    await p.click('#tb-save'); await p.waitForTimeout(250);
     // CHANGER DE MORCEAU : deux clics.
     await p.click('#tb-titre');
     await p.click('#tb-menu .tb-mi-morceau:nth-child(2)');

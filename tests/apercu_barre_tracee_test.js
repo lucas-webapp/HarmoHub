@@ -37,8 +37,9 @@ plan(5);
     exiger(r.ok, `le séquenceur du bloc « Vues » s'ouvre (${r.detail})`);
     r = await R.peindre(p);
     check(r.ok, `un glissé peint plusieurs croches d'une seule annulation (${r.detail})`);
-    r = await R.poserCroche(p);
-    check(r.ok, `un clic pose une croche, Ctrl+Z la retire (${r.detail})`);
+    // 23/12 (EF-07) : le clic reprend la longueur de la note qu'on vient de tracer, cinq croches ici.
+    r = await R.poserCroche(p, 0, 5);
+    check(r.ok, `un clic pose ensuite la même longueur (cinq croches), Ctrl+Z la retire (${r.detail})`);
     await p.close();
 
     check(errs.length === 0, `aucune erreur JavaScript (${errs.slice(0, 3).join(' | ') || 'rien'})`);

@@ -35,7 +35,7 @@ const seed = () => {
 
 
 (async () => {
-    plan(13);
+    plan(14);
     const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
     const erreurs = [];
 
@@ -75,10 +75,12 @@ const seed = () => {
     rt = await R.suivantTel(m);
     check(rt.ok, `› / ‹ ne referment pas le panneau, le séquenceur suit (${rt.detail})`);
 
-    console.log('\n=== D. Toucher le nom d\'un autre accord ne le referme pas ===');
-    await m.tap('#sq-grille .sq-nom[data-c="2"]'); await m.waitForTimeout(600);
-    check(await m.evaluate(() => !!(window.app._bulle && window.app._bulle.rythme) && window.app._bulle.index === 2 && !document.getElementById('panneau-accord').hidden),
-        'toucher le nom d\'un autre accord dans la grille de croches : le panneau l\'y suit, toujours sur Rythme (13/11 : la grille d\'accords est couverte)');
+    // RÉÉCRIT LE 27/12 (lot h) : la grille de croches ne montre plus qu'un accord au téléphone, il n'y a donc plus de nom voisin à toucher. C'est en GLISSANT le nom qu'on en change (24/12).
+    console.log('\n=== D. Glisser le nom de l\'accord passe au suivant sans le refermer ===');
+    rt = await R.glisserNomTel(m, -90);
+    check(rt.ok, `glisser le nom vers la gauche : l'accord suivant, le panneau l'y suit, toujours sur Rythme (${rt.detail})`);
+    rt = await R.glisserNomTel(m, 90);
+    check(rt.ok, `vers la droite : retour au précédent (${rt.detail})`);
 
     console.log('\n=== E. LA SORTIE : atteignable, et éprouvée par un vrai geste ===');
     rt = await R.fermerRythmeTel(m);

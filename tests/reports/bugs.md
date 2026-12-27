@@ -24,7 +24,7 @@ Gravité : **bloquant** (empêche un parcours principal), **gênant** (contourna
 | F-01 | 17/11 | fichiers | tous | gênant | Exporter en JSON un morceau MODIFIÉ (« Ce morceau », ou « Exporter en JSON et continuer » de la fenêtre « Modifications non enregistrées ») livre la dernière version ENREGISTRÉE : les modifications de l'écran ne sont pas dans le fichier | ouvert |
 | F-02 | 17/11 | fichiers | tous | mineur (à arbitrer) | Supprimer le morceau ouvert (« Mes morceaux ») remet le titre à « Nouveau morceau » mais laisse ses accords affichés dans la grille | ouvert |
 | F-03 | 17/11 | fichiers | Chromium, Edge, Firefox (ordinateur, sans dossier de rangement) | gênant | « Export intégral » sans dossier de rangement : la « Sauvegarde du morceau » (.json) échoue (« 3 fichier(s) exporté(s) · échec : Sauvegarde du morceau ») alors qu'elle est cochée par défaut | ouvert |
-| F-04 | 17/11 | fichiers | Chromium headless de la VM (Edge : non) | environnement (à confirmer) | Avec un dossier de rangement, exporter (MIDI, PDF, intégral) pour un morceau ENREGISTRÉ fait mourir le navigateur de test (« Target page, context or browser has been closed ») ; sans enregistrement ou sous Edge, tout passe | ouvert |
+| F-04 | 17/11 | fichiers | Chromium headless de la VM (Edge : non) | environnement (à confirmer) | Avec un dossier de rangement, exporter (MIDI, PDF, intégral) pour un morceau ENREGISTRÉ fait mourir le navigateur de test (« Target page, context or browser has been closed ») ; sans enregistrement ou sous Edge, tout passe | résolu le 27/12 (tests, pas l’appli) |
 | Y-01 | 17/11 | synchro | tous (vu sur Chromium, WebKit, Firefox) | gênant (affichage trompeur, intermittent) | Après une coupure du réseau SANS rien à envoyer, la pastille reste « Hors ligne » quand le réseau revient (≈ 9 fois sur 10), jusqu'au prochain enregistrement ou à une modification venue d'un autre appareil | corrigé le 25/11 |
 | Y-02 | 17/11 | synchro | tous | mineur (à arbitrer) | Appareil partagé : après « Se déconnecter » puis connexion avec un AUTRE compte, les morceaux du premier compte, restés dans le navigateur, partent dans le cloud du second | décidé le 25/11 (sans changement) |
 | Y-03 | 18/11 | synchro | WebKit, Android, iPhone (rare, sous charge) | mineur (intermittent) | Après une coupure du réseau, la pastille reste « Synchronisé » pendant 20 s ou plus alors que le réseau est coupé (≈ 2 à 3 fois sur 100 coupures) | corrigé le 25/11 |
@@ -70,7 +70,7 @@ S-03 → `sequenceur/notes.spec.ts` « Suppr sans note sélectionnée ne supprim
 F-01 → `fichiers/export-import-json.spec.ts` « « Ce morceau » exporte les modifications non enregistrées de l'écran » et `fichiers/nouveau-enregistrer.spec.ts` « « Exporter en JSON et continuer » télécharge le morceau MODIFIÉ… » ;
 F-02 → `fichiers/liste-morceaux.spec.ts` « F-02 : supprimer le morceau ouvert vide aussi la grille » ;
 F-03 → `fichiers/pdf-export.spec.ts` « l'export intégral livre aussi la sauvegarde JSON du morceau (4 fichiers)… » ;
-F-04 : `fichiers/rangement-disque.spec.ts`, `test.fixme` sur le projet `chromium` seulement (lancer avec `E2E_DISQUE_CHROMIUM=1` pour réessayer) ; Edge exécute les mêmes tests.
+F-04 : `fichiers/rangement-disque.spec.ts` tourne sur Chromium depuis le 27/12, dans un profil normal.
 G-04 : pas de test rouge (le test `« C Am F G » (séparés par des espaces) n'ajoute rien` fige le comportement observé).
 Y-01 → `synchro/reseau.spec.ts` « Y-01 : après une coupure SANS rien à envoyer, la pastille repasse à « Synchronisé »… » en `test.fixme` (INTERMITTENT : un `test.fail` passerait au hasard et ferait échouer la CI) ; retirer le `fixme` (le test devient un test normal) quand le bug est corrigé.
 Y-02 : pas de test rouge ; `synchro/deconnexion.spec.ts` « Y-02 (constat, à arbitrer)… » fige le comportement observé et rougira le jour où il change.
@@ -408,6 +408,7 @@ D-04 → `diagrammes/doigtes.spec.ts` « D-04 : juste après Annuler / Rétablir
 **Trace** : `test-results/fichiers-pdf-export-…-livre-aussi-la-sauvegarde-JSON-…-<projet>/` (test `test.fail`).
 
 ## F-04 — Chromium headless : le navigateur meurt à l'export vers le dossier de rangement (environnement, à confirmer)
+**Résolu le 27/12** : ce n'est ni l'appli ni l'écriture. En profil PRIVÉ (le défaut de Playwright), Chromium meurt quand on RELIT dans IndexedDB la poignée du dossier retenu. En profil normal, celui d'un vrai utilisateur, les 10 tests passent avec les deux Chromium.
 **Étapes** (déterministe dans la VM)
 1. Chromium (projet `chromium`, headless), `showDirectoryPicker` remplacé par un répertoire OPFS. Ouvrir un morceau ENREGISTRÉ, « Choisir un dossier de rangement ».
 2. « Exporter en MIDI » (ou PDF, ou export intégral).

@@ -1,6 +1,6 @@
 // RÉÉCRIT AU RETRAIT DE L'ANCIEN SÉQUENCEUR (4b, 12/11, décision « réécriture courte ») : il éprouvait la DUPLICATION d'une note par Alt+glisser (fantôme calé sur la grille, un seul instantané d'annulation, chevauchement ignoré) et le déplacement d'une note par son corps.
 // Le petit séquenceur de l'inspecteur, qui portait ce geste, a quitté l'ordinateur avec sa porte « Séquenceur » ; le nouveau séquenceur n'a ni déplacement ni duplication de note (« outils crayon / gomme / sélection » disparus, cahier « Ce qui disparaît ») : une note y est faite de croches soudées, qu'on peint.
-// Le banc vérifie désormais que l'ancienne porte n'existe plus ET que le geste du séquenceur du bloc « Vues » qui le remplace fonctionne : un glissé PEINT plusieurs croches d'une seule annulation, un clic pose une croche et Ctrl+Z la retire.
+// Le banc vérifie désormais que l'ancienne porte n'existe plus ET que le geste du séquenceur du bloc « Vues » qui le remplace fonctionne : un glissé PEINT plusieurs croches d'une seule annulation, un clic pose une note et Ctrl+Z la retire.
 // De vrais gestes (souris, clavier) ; window.app sert à relire l'état. Voir tests/_retrait_ancien.js.
 const { chromium } = require('playwright');
 const BASE = process.env.HARMOHUB_URL || 'http://localhost:8934';
@@ -8,7 +8,7 @@ const { check, exiger, plan, bilan } = require('./_harness')('seq_dup_drag');
 const { estBruitReseau } = require('./_harness');
 const R = require('./_retrait_ancien');
 
-plan(5);
+plan(7);
 
 (async () => {
     const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -30,8 +30,13 @@ plan(5);
     exiger(r.ok, `le séquenceur du bloc « Vues » s'ouvre par son bouton (${r.detail})`);
     r = await R.peindre(p, 0);
     check(r.ok, `un glissé peint plusieurs croches, d'une seule annulation (remplace la duplication au glissé) (${r.detail})`);
+    // 23/12 (EF-07) : un clic reprend la longueur de la dernière note tracée, dans un autre accord aussi ; un court trait dans une case ramène à la croche.
+    r = await R.poserCroche(p, 1, 5);
+    check(r.ok, `un clic dans un AUTRE accord reprend la longueur tracée, Ctrl+Z la retire (${r.detail})`);
+    r = await R.retourCroche(p, 1);
+    check(r.ok, `un court trait dans une case pose une seule croche (${r.detail})`);
     r = await R.poserCroche(p, 1);
-    check(r.ok, `un clic pose une croche, Ctrl+Z la retire (remplace le déplacement d'une note) (${r.detail})`);
+    check(r.ok, `et le clic suivant pose de nouveau une croche, Ctrl+Z la retire (remplace le déplacement d'une note) (${r.detail})`);
     check(errs.length === 0, `aucune erreur JavaScript (${errs.slice(0, 3).join(' | ') || 'rien'})`);
     await b.close();
     bilan();

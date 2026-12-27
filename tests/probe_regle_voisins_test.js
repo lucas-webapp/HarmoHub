@@ -45,13 +45,18 @@ async function ouvrir(page) {
     console.log('--- 1. Chaque accord de la partie montre son vrai rythme ---');
     let rr = await R.toutePartie(page);
     check(rr.ok, `toute la partie est à l'écran (${rr.detail})`);
-    const vrais = await page.evaluate(() => loadProgressionSections()[0].chords.map((d, c) => {
-        const e = SequenceurHarmo.lireAccord(d);
-        const attendu = [...e.on].length;
-        const vus = document.querySelectorAll(`#sq-grille .sq-case.on[data-c="${c}"]`).length;
-        return attendu === vus;
-    }));
-    check(vrais.every(Boolean), `chaque accord montre exactement les croches du morceau (${vrais.join(' ')})`);
+    // RÉÉCRIT LE 27/12 (lot h) : le séquenceur montre LA LIGNE de la grille où est l'accord choisi (L1c, 14/11), pas toute la partie. On compare donc les accords montrés, puis on choisit le
+    // dernier accord, sur la ligne d'après, et on recompare : à eux deux, les cinq accords sont vus. Les croches sont comparées UNE À UNE (voix et place), plus seulement leur nombre.
+    const croches = () => page.evaluate(() => {
+        const montres = [...new Set([...document.querySelectorAll('#sq-grille .sq-case[data-r]')].map(x => +x.dataset.c))], chords = loadProgressionSections()[0].chords;
+        return montres.map(c => ({ c, juste: [...SequenceurHarmo.lireAccord(chords[c]).on].sort().join() === [...document.querySelectorAll(`#sq-grille .sq-case.on[data-c="${c}"]`)].map(x => x.dataset.v + ':' + x.dataset.k).sort().join() }));
+    });
+    const ligne1 = await croches();
+    check(ligne1.length === 4 && ligne1.every(x => x.juste), `chaque accord de la ligne montre exactement les croches du morceau (${ligne1.map(x => x.c + ' ' + x.juste).join(', ')})`);
+    await R.choisirAccord(page, 4);
+    const ligne2 = await croches();
+    check(ligne2.length === 1 && ligne2[0].c === 4 && ligne2[0].juste, `et ceux de la ligne suivante, quand on y choisit un accord (${ligne2.map(x => x.c + ' ' + x.juste).join(', ')})`);
+    await R.choisirAccord(page, 1);
     console.log('--- 2. La règle numérote les temps, cohérente sur toute la section ---');
     const regle = await page.evaluate(() => {
         const bpb = window.app.beatsPerBar();
