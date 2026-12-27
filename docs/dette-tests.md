@@ -7192,3 +7192,13 @@ Parti de tests instables sur WebKit en CI (`pause-et-depart` « la frise », `et
 - **Contrôles** : module `sequenceur` 189 verts ; avant-envoi 498 verts et un rouge sans lien (ci-dessous) ; 157 verts sur Firefox, WebKit, Edge, tablette, Android et iPhone (séquenceur) ; 63 bancs ciblés : 58 verts, 4 rouges connus (`seq_dup_drag`, `seq_repere_glisse`,
   `seq_tiroir_flottant`, `sequenceur` « trois sons »), 1 sans verdict (`smoke`).
 - **Test instable corrigé** : `fichiers/dossiers-glisser` « un dossier replié le reste » saisissait la poignée entre la fermeture du dossier et le redessin de la liste. Rejoué en série : 7 rouges sur 8 sur la version d'avant ce lot. Il attend maintenant le redessin : 15 verts sur 15.
+
+## Session du 27/12 (suite) — la CI des bancs disait toujours vert
+
+- **Constat** : la tâche « Bancs historiques » du dimanche finissait en « success » avec 107 bancs rouges sur 288 (112 le 20/12). `bash run_all_fast.sh | tee` rendait le code de `tee`.
+- **Cause des rouges** : en CI, Internet est ouvert. Le vrai SDK Firebase se charge et la fenêtre « Connecte-toi » (`cc-voile`) recouvre la page ; la VM bloque `gstatic`, elle ne la voyait jamais. Reproduit ici en servant le SDK depuis `node_modules` : quatre bancs sur neuf
+  bloqués par cette fenêtre, et avec 700 ms de retard `clic_ecouter` retrouve le compte exact de la CI (22 / 9). L'appli n'est pas en cause.
+- **Conditions communes** : `tests/_sans_internet.js`, un mandataire local qui refuse tout ; `run_all_fast.sh` et `run_cible.sh` le démarrent (localhost n'y passe pas). La vraie connexion reste tenue par les tests de bout en bout.
+- **Verdict** : `tests/rouges-connus.txt`. Un rouge hors liste est rejoué une fois, seul ; encore rouge, il fait échouer le balayage et ses premières lignes d'erreur sont imprimées. `shell: bash` dans le workflow allume `pipefail`. Éprouvé sur une copie de cinq bancs
+  factices : vert, rouge connu, rouge inconnu (code 1), instable (repassé), réseau coupé.
+- **Balayage complet dans la VM** : 268 verts, 16 rouges, 4 sans verdict, tous déjà connus ; les autres bancs de l'ancienne liste sont verts.

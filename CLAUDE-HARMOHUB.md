@@ -16,7 +16,7 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 **Rien de prévu.** Le lot (g), des lignes plus fines dans la vue Piano, est livré le 27/12.
 
-**À lui proposer** : (h) réécrire les bancs encore rouges de la liste « rouges connus » plus bas, en commençant par les gestes de l'ancien séquenceur au doigt.
+**À lui proposer** : (h) réécrire les bancs encore rouges de `tests/rouges-connus.txt`, en commençant par les gestes de l'ancien séquenceur au doigt.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
 - **Vue Piano, 27/12** : lignes de 14 à 20 px (18 à 26 avant), noms en 9 px dans les barres ; si 14 px gêne à la souris, remonter à 16 (`LIGNE_PIANO_MIN`).
@@ -62,13 +62,8 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 - **Un seul gros passage à la fois** : le 26/12, trois passages en même temps (charge 16 à 23 pour 4 cœurs) ont fait rougir une dizaine de tests de lecture pour rien. Pour coder pendant un passage : une copie figée du dépôt, `PORT_APPLI` à part.
 - **Un rouge inattendu** se rejoue sur l'état d'avant (`git archive` dans un dossier temporaire) avant d'être dit « intermittent ».
 
-**Bancs historiques, rouges connus** (tout autre rouge est à examiner) :
-- `probe_regle_voisins`, `seq_tiroir_flottant`, `mobile_scroll`, `sequenceur` (« trois sons »), `grille_l5b`, `ajout_clic`, `barre_haut`, `bulle_accord`, `noms_notes_manche`, `paroles`, `probe_touches_piano` ;
-- vus le 25/12, identiques sur la version d'avant (gestes de l'ancien séquenceur au doigt, à réécrire) : `apercu_barre_tracee`, `seq_dup_drag`, `seq_repere_glisse`, `three_fixes` ;
-- plantages au choix d'un dossier : `export_integral`, `garde_fous_ecrasement`, `mode_simple`, `rangement_fichiers`, `suppression_disque` ;
-- sans verdict : `detune`, `instrument_stress`, `probe_cache_perime`, `smoke` ;
-- intermittents : `historique_versions`, `sequenceur_pendant_lecture`, `verre` ;
-- redevenus verts le 24/12 : `sequenceur_toucher`, `editeur_notes_outils`, `seq_tiroir_barre_outils` ; le 26/12 : `sequenceur_tailles`, `sequenceur_barre`, `synchro_reglages`, `vignettes_guitare`, `zoom`, `structure_feuille`.
+**Bancs historiques, rouges connus** : la liste est dans **`tests/rouges-connus.txt`** (20 noms), et seulement là. `run_all_fast.sh` rejoue seul tout rouge hors liste, puis échoue s'il le reste ; la tâche CI « bancs » (dimanche, ou à la demande) suit ce verdict.
+- les balayages coupent Internet aux navigateurs (`tests/_sans_internet.js`) ; un banc lancé seul par `node` ne l'est pas : sur une machine connectée, la fenêtre « Connecte-toi » peut couvrir la page ;
 - un banc qui touche aux Paramètres passe par `tests/_reglages.js` (`ouvrirReglages(p, 'affichage')`), jamais par `#open-settings` seul.
 
 **Tests e2e intermittents** : `robustesse/deux-onglets`, `lecture/boucle` « tout le morceau » (WebKit), `lecture-stop` « Compteur de mesure » (Chromium), `vitesse-metronome` « à 200 % » et `paroles/parties-options` (iPhone, sous charge), `mobile/gestes` « d'un coup d'épaule » (Android). Lecture Firefox toute rouge = son factice tombé : `bash scripts/setup-tests.sh`.
@@ -97,9 +92,10 @@ Mis à jour le 27/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée) et le lot g du 27/12 (lignes fines de la vue Piano).
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **CI des bancs réparée (27/12)** : elle cachait 107 rouges sous un vert. Balayage complet de la VM : 268 verts, 16 rouges et 4 sans verdict, tous connus.
 - **Lot g (27/12)** : avant-envoi 498 verts et un test instable corrigé (`dossiers-glisser`), 157 verts sur les autres appareils, 63 bancs ciblés sans régression, sept sabotages vus.
 - **Derniers contrôles (26/12, lots c et d)** : avant-envoi 487 verts (lot c), 493 verts et un délai dépassé sous charge, vert rejoué seul (lot d) ; bancs ciblés sans régression ; nouveaux tests verts sur sept appareils. CI de `34125ef` (lot c) et `20c4933` (lot d) vertes.
-  Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI de `e2cc882` verte sur les sept appareils (un seul test repassé au 2e essai : `synchro/structure` « arrive EN DIRECT sur B », iPhone, vu une fois). Dernier balayage complet : 25/12, 262 verts, 22 rouges (dont ces six) et 4 sans verdict, tous connus.
+  Lot e : les six bancs verts, appli inchangée ; `pdf-options` coupé en deux et porté à 90 s (il avait fait rougir la CI de `968b7d7` sur WebKit). Lot f : avant-envoi 497 verts, 39 bancs ciblés sans régression, 87 verts sur les autres appareils ; CI de `e2cc882` verte sur les sept appareils (un seul test repassé au 2e essai : `synchro/structure` « arrive EN DIRECT sur B », iPhone, vu une fois).
 - **Tests plus rapides** : émulateurs et `node scripts/serveur-test.cjs` laissés allumés, puis `npx playwright test … --shard=1/2` et `--shard=2/2` en même temps (`--workers=2`, `--output` distincts) ; sabotages par trois, chacun sur sa copie et son `PORT_APPLI`. Modules touchés sur sept appareils : 48 min, à réserver au code partagé.
 - **TabHub et TrainHub** : `compte-cloud.js` v2 et `synchro-cloud.js` v3 (TabHub) publiés sur leur `main` le 26/11 avec son accord. À corriger un jour chez eux : la pilule de 999 px des toasts. Une autre session pousse sur TrainHub : toujours `git fetch` et fusionner avant de pousser.
 - **Branches distantes anciennes** (`claude/festive-cray-0rlnbw`, `claude/tabhub-app-setup-0plidk`, `sauvegarde/sequenceur-avant-refonte-ux`) : à supprimer seulement sur demande.

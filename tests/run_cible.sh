@@ -58,6 +58,7 @@ if [ "$LISTE" = 1 ]; then echo "$SEL" | sed 's/_test.js$//' | tr '\n' ' '; echo;
 SENSITIVE=$(grep -E '^SENSITIVE=' tests/run_all_fast.sh | sed -E 's/^SENSITIVE="(.*)"/\1/')
 rm -rf /tmp/cible_out; mkdir -p /tmp/cible_out
 cd tests
+. ./_sans_internet.sh   # mêmes conditions que le balayage complet et la CI
 run_one() { f="$1"; d=$(date +%s); node "$f" > "/tmp/cible_out/${f}.log" 2>&1; echo "$(( $(date +%s) - d ))" > "/tmp/cible_out/${f}.sec"; }
 export -f run_one
 SERIE=""; PARALLELE=""

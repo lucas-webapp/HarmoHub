@@ -1,7 +1,7 @@
 # LES BANCS HISTORIQUES (tests/*_test.js : scripts Node qui pilotent Chromium, voir tests/README.md), gardés tels quels, HORS de la CI lancée à chaque envoi.
-# Lancés à la demande et chaque dimanche (3 h UTC). Ils n'utilisent jamais la production Firebase : ils ne se connectent à aucun compte, et
+# Lancés à la demande et chaque dimanche (3 h UTC). Ils n'utilisent jamais la production Firebase : le balayage coupe Internet à leurs navigateurs (tests/_sans_internet.js), et
 # les 8 bancs de synchro remplacent le SDK par un faux (tests/_firebase_faux.js) — vérifié le 16/11, voir tests/PLAN.md.
-# Ligne de base connue (rouges attendus) : CLAUDE-HARMOHUB.md, « Règles de travail en vigueur ».
+# Rouges attendus : tests/rouges-connus.txt. Tout autre rouge fait échouer la tâche.
 name: Bancs historiques
 
 on:
@@ -26,7 +26,10 @@ jobs:
           npx playwright@1.63.0 install --with-deps chromium
       - name: Serveur de l'appli (port 8934)
         run: python3 -m http.server 8934 > /dev/null 2>&1 &
+      # `shell: bash` allume `pipefail` : sans lui, `| tee` rendait la tâche verte quoi qu'il arrive (cent rouges cachés pendant des semaines, constat du 27/12).
+      # Le balayage coupe Internet à ses navigateurs et n'échoue que pour un rouge absent de tests/rouges-connus.txt.
       - name: Balayage complet
+        shell: bash
         run: |
           export NODE_PATH="$(npm root -g)"
           bash tests/run_all_fast.sh 2>&1 | tee balayage.log

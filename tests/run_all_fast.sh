@@ -13,6 +13,7 @@ AUTRES=$(pgrep -fc "headless_shell|chrome-linux|/chromium" 2>/dev/null || true)
 [ "${AUTRES:-0}" -gt 0 ] && echo "!! ATTENTION : ${AUTRES} processus de navigateur déjà en cours. Le balayage sera plus lent et peut donner de faux échecs : ne rien lancer d'autre pendant qu'il tourne."
 rm -rf /tmp/sweep_out
 mkdir -p /tmp/sweep_out
+. ./_sans_internet.sh   # mêmes conditions partout : aucun banc ne voit Internet
 
 # AJOUTS DU 17/09, mesures à l'appui : ces deux-là rendaient 1 et 2 FAIL en parallèle et 0 FAIL
 # lancés seuls. manche_edition_lot6 éprouve la DISPARITION d'un aperçu au départ de la souris, et
@@ -79,22 +80,30 @@ echo
 # joués. Deux cas réels : ajout_modif (plantage ligne 156, compté vert sur ses PASS) et duree_sur_la_ligne_accord (FATAL puis « 16 PASS /
 # 0 FAIL »), tous deux verts au relevé pendant des lots entiers.
 echo "=== RELEVÉ ==="
-verts=0; rouges=0; muets=0
+# L'état d'un journal : « V », ou « R raison », ou « M dernière ligne ».
+etat_de() {
+    local log="$1" bilan; bilan=$(grep -oE "[0-9]+ PASS / [0-9]+ FAIL" "$log" | tail -1)
+    if grep -qE "^FATAL|^Node\.js v[0-9]" "$log"; then echo "R plantage : $(grep -m1 -E "^FATAL|Error|^Node\.js v" "$log" | cut -c1-90)"
+    elif [ -n "$bilan" ]; then [ "${bilan##*/ }" = "0 FAIL" ] && echo V || echo "R $bilan"
+    elif grep -qE "^FAIL|FAIL - |FAIL \\(" "$log"; then echo "R $(grep -cE "^FAIL|FAIL - |FAIL \\(" "$log") FAIL, banc sans bilan"
+    elif grep -q "PASS" "$log"; then echo V
+    else echo "M $(tail -1 "$log" | cut -c1-70)"; fi
+}
+# LE VERDICT COMPARE À LA LISTE DES ROUGES CONNUS (27/12). Sans elle, un balayage était toujours « rouge » : la CI l'ignorait, et cent rouges de trop y sont restés des semaines sans que
+# personne le voie. Un rouge hors liste est rejoué UNE fois, seul (en parallèle, un banc minuté peut rougir pour rien) ; s'il repasse au vert, on le dit, et il ne fait pas échouer.
+connu() { grep -qE "^$1( |$)" rouges-connus.txt; }
+verts=0; rouges=0; muets=0; REPASSES=""; REGRESSIONS=""; A_RETIRER=""
 for log in /tmp/sweep_out/*.log; do
-    nom=$(basename "$log" .log)
-    bilan=$(grep -oE "[0-9]+ PASS / [0-9]+ FAIL" "$log" | tail -1)
-    if grep -qE "^FATAL|^Node\.js v[0-9]" "$log"; then
-        rouges=$((rouges+1)); echo "ROUGE  $nom  (plantage : $(grep -m1 -E "^FATAL|Error|^Node\.js v" "$log" | cut -c1-90))"
-    elif [ -n "$bilan" ]; then
-        echecs=${bilan##*/ }; echecs=${echecs%% FAIL}
-        if [ "$echecs" = "0" ]; then verts=$((verts+1)); else rouges=$((rouges+1)); echo "ROUGE  $nom  ($bilan)"; fi
-    elif grep -qE "^FAIL|FAIL - |FAIL \\(" "$log"; then
-        rouges=$((rouges+1)); echo "ROUGE  $nom  ($(grep -cE "^FAIL|FAIL - |FAIL \\(" "$log") FAIL, banc sans bilan)"
-    elif grep -q "PASS" "$log"; then
-        verts=$((verts+1))
-    else
-        muets=$((muets+1)); echo "SANS VERDICT  $nom  -- $(tail -1 "$log" | cut -c1-70)"
+    f=$(basename "$log" .log); nom=${f%_test.js}; etat=$(etat_de "$log")
+    if [ "$etat" != V ] && ! connu "$nom"; then
+        cp "$log" "$log.1"; run_one "$f"; premier="$etat"; etat=$(etat_de "$log")
+        if [ "$etat" = V ]; then REPASSES="$REPASSES $nom"; echo "REPASSÉ  $nom  (d'abord : ${premier#? })"; else REGRESSIONS="$REGRESSIONS $nom"; fi
     fi
+    case "$etat" in
+        V) verts=$((verts+1)); connu "$nom" && A_RETIRER="$A_RETIRER $nom" ;;
+        R*) rouges=$((rouges+1)); echo "ROUGE$(connu "$nom" && echo ' connu')  $nom  (${etat#R })" ;;
+        M*) muets=$((muets+1)); echo "SANS VERDICT$(connu "$nom" && echo ' connu')  $nom  -- ${etat#M }" ;;
+    esac
 done
 echo
 echo "Les plus lentes (secondes) :"
@@ -104,4 +113,11 @@ echo "Temps cumulé des suites : $(cat /tmp/sweep_out/*.sec | awk '{s+=$1} END {
 echo "Durée réelle du balayage : $(( ($(date +%s) - DEBUT_MUR) / 60 )) min $(( ($(date +%s) - DEBUT_MUR) % 60 )) s (seul, ~15 min ; une heure veut dire qu'autre chose tournait en même temps)"
 echo
 echo "$verts verts, $rouges rouges, $muets sans verdict (sur $((verts+rouges+muets)) suites)"
-[ "$rouges" -eq 0 ] && [ "$muets" -eq 0 ]
+[ -n "$REPASSES" ] && echo "Repassés au vert, rejoués seuls :$REPASSES"
+[ -n "$A_RETIRER" ] && echo "Verts, à retirer de rouges-connus.txt s'ils le restent :$A_RETIRER"
+if [ -n "$REGRESSIONS" ]; then
+    echo "!! HORS LISTE, à examiner :$REGRESSIONS"
+    for nom in $REGRESSIONS; do echo "--- $nom"; grep -E "^FAIL|FAIL - |^FATAL|Error|intercepts" "/tmp/sweep_out/${nom}_test.js.log" | head -6 | cut -c1-260; done
+    exit 1
+fi
+echo "Aucun rouge hors de la liste connue (rouges-connus.txt)."
