@@ -8682,3 +8682,15 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 @media (max-width: 899px) {
     .partie-rep-seg .partie-champ { font-size: 16px; } /* en dessous de 16 px, l'iPhone zoome sur le champ qu'on touche */
 }
+
+/* Capodastre (28/12, lot 6 de la revue) : la forme à jouer sous le diagramme, et en petit à côté du degré dans la grille. */
+.rr-puce[hidden] { display: none !important; }
+.guitar-capo-ligne { margin-top: 3px; font-size: var(--fs-xs); color: var(--text-main); text-align: center; white-space: nowrap; line-height: 1.2; }
+/* Case étroite : c'est le degré qui se coupe, jamais la forme à jouer. */
+.row-roman.avec-forme { display: flex; align-items: baseline; gap: 5px; }
+.row-roman.avec-forme .row-degre { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; }
+.row-forme { flex: none; color: var(--text-main); font-weight: 600; }
+.print-chord-forme { font-size: var(--fs-xs); font-weight: 700; color: #333; }
+@media (max-width: 899px) {
+    #tel-reglages-cases #rr-capo { grid-column: 1 / -1; } /* cinquième case : la largeur entière plutôt qu'un trou à sa droite */
+}

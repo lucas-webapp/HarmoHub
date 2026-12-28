@@ -7362,3 +7362,21 @@ Constat de la revue, retenu par l'utilisateur : un pont à 3/4 ou un couplet plu
 - **Contrôles** : avant-envoi 522 verts et sept rouges ; les six de la plage corrigés puis verts, le septième (`synchro/reseau`) vert rejoué seul : un autre passage utilisait les mêmes émulateurs.
   158 bancs ciblés, deux rouges (les deux ci-dessus), verts depuis.
   Avant-envoi rejoué sur le code final : 529 verts. Autres appareils : 349 verts (Edge, Android, iPhone, tablette) ; Firefox et WebKit, 395 essais joués sans un rouge, passage arrêté tout près de la fin de WebKit.
+
+## Session du 28/12 (suite 4) — lot 6 de la revue : capodastre
+
+Constat de la revue, retenu par l'utilisateur : un guitariste qui joue avec un capo ne pouvait pas le dire à l'appli, qui lui montrait des barrés là où il joue des accords ouverts.
+
+- **La règle** (décidé) : la grille, le piano et le son restent en NOTES RÉELLES ; seule la guitare change. Bm avec le capo en 2 se joue comme un Am : le diagramme montre cette forme, « Capo 2 · forme Am » s'écrit dessous, et le nom de la
+  forme se lit à côté du degré dans la grille, tant que la guitare est affichée.
+- **Où** : puce « Capo » à côté de « Son », de « Sans » à 9. Elle n'est là que guitare affichée, ou quand le morceau a un capo. C'est un réglage du morceau : enregistré avec lui, dans l'annulation, l'historique et la comparaison.
+- **Les cases gardent leur vrai numéro**, celui des repères du manche qu'on a sous les yeux ; le capo tient lieu de sillet, et se voit sur le manche à dessiner (« à vide » y sonne à sa case).
+- **Orthographe** : la forme s'écrit dans la tonalité que la main joue (en fa, capo en 3 : D, G, Em7, F#7/A#).
+- **Doigté fixé** : un doigté injouable derrière le capo attend, et revient avec « Sans » ; « Mes doigtés » retient la forme, qui ressert pour le même accord d'un autre ton.
+- **PDF** : « Capo 2 » avec la tonalité, forme au-dessus des cases et sous les diagrammes ; rien de tel en « piano seul ».
+- **Tests** : `diagrammes/capo.spec.ts` (10 cas).
+- **Sabotages** : vingt-deux. Quatre avaient échappé : trois tests durcis (doigt à plat compté derrière le capo, capo sur le manche vide, puce qui repart avec la guitare). Le dernier, le capo dans la
+  clé du cache du diagramme, ne se voit pas : changer de capo ou de morceau vide déjà ce cache. Gardé, sans coût.
+- **Leçon** : un sabotage non vu ne prouve pas qu'une ligne est inutile. J'avais retiré celle qui règle la puce quand on allume la guitare, la croyant en double ; l'avant-envoi a rougi trois fois, elle est revenue avec son test.
+- **Bancs adaptés** : `popover_morceau_dense`, `rangee_reglages`, `telephone_reglages`, `voicing_popover` comptaient aussi la puce cachée ; ils comptent maintenant ce qui se voit.
+- **Contrôles** : avant-envoi 532 verts ; 470 verts sur les six autres appareils ; 66 bancs ciblés, quatre rouges (les quatre ci-dessus), verts depuis.

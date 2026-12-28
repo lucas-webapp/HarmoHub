@@ -36,7 +36,7 @@ const graine = () => {
         await p.waitForTimeout(900);
         return p;
     };
-    const puces = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#rangee-reglages .rr-puce')].map(b => [b.dataset.puce, b.querySelector('.rr-val').textContent])));
+    const puces = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#rangee-reglages .rr-puce:not([hidden])')].map(b => [b.dataset.puce, b.querySelector('.rr-val').textContent])));
     const popOuvert = (p) => p.evaluate(() => !document.getElementById('rr-pop').hidden);
     const ouvrirPuce = async (p, id) => { await p.click(`#rangee-reglages .rr-puce[data-puce="${id}"]`); await p.waitForTimeout(150); };
     const modifie = (p) => p.evaluate(() => hasUnsavedChanges);
@@ -48,7 +48,7 @@ const graine = () => {
     let p = await ouvrir({ width: 1440, height: 900 });
     const geo = await p.evaluate(() => {
         const r = document.getElementById('rangee-reglages').getBoundingClientRect(), g = document.querySelector('#progression-sections').getBoundingClientRect();
-        const b = [...document.querySelectorAll('#rangee-reglages .rr-puce, #rangee-reglages .rr-seg')].map(x => x.getBoundingClientRect());
+        const b = [...document.querySelectorAll('#rangee-reglages .rr-puce:not([hidden]), #rangee-reglages .rr-seg')].map(x => x.getBoundingClientRect());   // « Capo » (28/12) n'est là que guitare affichée
         return { dessus: r.bottom <= g.top, hauteurs: b.map(x => Math.round(x.height)), uneLigne: new Set(b.map(x => Math.round(x.top))).size === 1,
             carteMorceau: document.getElementById('song-card').getBoundingClientRect().height };
     });

@@ -34,7 +34,7 @@ const lirePopover = () => {
     const boite = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.width), h: Math.round(b.height), t: Math.round(b.top), g: Math.round(b.left), d: Math.round(b.right) }; };
     return {
         hauteur: Math.round(r.height),
-        noms: [...pan.querySelectorAll('.rr-nom')].map(h => h.textContent.trim()),
+        noms: [...pan.querySelectorAll('.rr-puce:not([hidden]) .rr-nom')].map(h => h.textContent.trim()),
         taillesNoms: [...pan.querySelectorAll('.rr-nom')].map(px),
         taillesValeurs: [...pan.querySelectorAll('.rr-val')].map(px),
         titres: [...pan.querySelectorAll('h2')].map(h => h.textContent.trim()),

@@ -111,7 +111,7 @@ const pincer = (p, ecart) => p.evaluate((ecart) => {
         // ===== B. LES QUATRE CASES ===================================================================================================
         const grilleAvant = await boite(p, '#progression-sections .grid-cell');
         await toucher(p, '#song-summary');
-        const cases = await p.evaluate(() => [...document.querySelectorAll('#tel-reglages-cases .rr-puce')].map(b => {
+        const cases = await p.evaluate(() => [...document.querySelectorAll('#tel-reglages-cases .rr-puce:not([hidden])')].map(b => {      // « Capo » (28/12) n'est là que guitare affichée
             const r = b.getBoundingClientRect();
             return { id: b.id, nom: b.querySelector('.rr-nom').textContent, val: b.querySelector('.rr-val').textContent, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
         }));

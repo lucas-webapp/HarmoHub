@@ -1741,6 +1741,7 @@ function comparerMorceaux(a, b, parolesDifferent = false) {
     dire('mesure', (a && a.timeSig) || '4/4', (b && b.timeSig) || '4/4');
     if (((a && a.groove) || 'straight') !== ((b && b.groove) || 'straight')) reglages.push('swing');
     if ((a && a.instrumentMorceau || '') !== (b && b.instrumentMorceau || '')) reglages.push('son');
+    dire('capo', (a && a.capo) || 'aucun', (b && b.capo) || 'aucun');
     const plan = (m) => JSON.stringify(sansVides(Array.isArray(m && m.structure) ? m.structure : null) || null);
     if (plan(a) !== plan(b)) reglages.push('structure');
     if (autrement) reglages.push(`voicing ou rythme de ${autrement} accord${autrement > 1 ? 's' : ''}`);
@@ -3101,6 +3102,29 @@ function guitarMesDoigtes(chord) {
 // enregistrées), mais la vue live le passe explicitement (this.guitarLock) puisque son Chord est
 // reconstruit à chaque frappe depuis les contrôles du panneau, sans jamais porter ce champ-là.
 function guitarFingeringsForChord(chord, lockedShape = chord.guitarLock) {
+    const capo = capoGuitare();
+    if (!capo || chord.quality === 'nc') return guitarDoigtesSansCapo(chord, lockedShape);
+    // Un doigté verrouillé s'écrit en cases RÉELLES du manche : celui qui passe derrière le capo ne se pose plus, il attend qu'on l'enlève.
+    const verrou = lockedShape && lockedShape.every(f => f == null || f >= capo) ? lockedShape.map(f => (f == null ? null : f - capo)) : null;
+    return guitarDoigtesSansCapo(accordDerriereCapo(chord, capo), verrou).map(forme => {
+        const reelle = shapeToByString(forme.map(e => (e ? e.fret + capo : null)), chord.root, chord.quality);
+        if (forme.mesDoigtesId) reelle.mesDoigtesId = forme.mesDoigtesId;
+        reelle.capo = capo;
+        return reelle;
+    });
+}
+// CAPODASTRE (28/12, revue « musicien professionnel »). C'est un réglage du MORCEAU : la grille, le piano et le son restent en notes réelles, seule la guitare change. Bm avec un capo en 2 se joue
+// comme un Am : on cherche les doigtés de Am, et on les remonte de deux cases.
+function capoGuitare() {
+    const el = document.getElementById('capo');
+    return el ? parseInt(el.value, 10) || 0 : 0;
+}
+function accordDerriereCapo(chord, capo = capoGuitare()) {
+    const d = transposeChordData({ root: chord.root, bass: chord.bass, extraNotes: chord.extraNotes }, -capo);
+    const octave = chord.octave - (NOTES.indexOf(d.root) > NOTES.indexOf(chord.root) ? 1 : 0);   // C moins deux demi-tons = B♭ de l'octave du dessous
+    return new Chord(d.root, chord.quality, chord.beats, chord.inversion, chord.drop, octave, d.bass, null, d.extraNotes);
+}
+function guitarDoigtesSansCapo(chord, lockedShape) {
     if (chord.quality === 'nc') return []; // « N.C. » : rien à poser sur le manche
     // '#drop' vaut littéralement "none" par défaut (pas "" ni null) quand aucun drop n'est choisi.
     const hasDrop = chord.drop === 'drop2' || chord.drop === 'drop3';
@@ -5238,7 +5262,7 @@ class HarmoHubApp {
         // commitGlobalSettingUndo() clôt le geste : un seul instantané par geste (curseur tenu puis
         // relâché ne doit produire qu'UNE entrée, pas une par pixel glissé), et rien du tout si la
         // valeur est en fait revenue à l'identique.
-        const armes = ['global-root', 'global-mode', 'bpm', 'bpm-val', 'time-sig', 'groove'];
+        const armes = ['global-root', 'global-mode', 'bpm', 'bpm-val', 'time-sig', 'groove', 'capo'];
         armes.forEach(id => {
             const el = document.getElementById(id);
             el.addEventListener('pointerdown', () => this.armGlobalSettingUndo());
@@ -5291,6 +5315,11 @@ class HarmoHubApp {
         // comme dans la plupart des séquenceurs/DAW : seul l'instant réel de chaque case se décale à
         // la lecture/l'export) — pas de re-rendu à déclencher ici, juste la sauvegarde du réglage, et
         // le redémarrage en direct d'une lecture en cours (voir liveRestartForGlobalChange).
+        document.getElementById('capo').onchange = () => {
+            this.commitGlobalSettingUndo();
+            marquerModifie();
+            this.redessinerPourCapo();
+        };
         document.getElementById('groove').onchange = () => {
             this.commitGlobalSettingUndo();
             marquerModifie();
@@ -6582,6 +6611,15 @@ class HarmoHubApp {
     // corrigé : le cadenas semblait « ne plus se bloquer » dès qu'on refermait l'édition et qu'on se
     // contentait d'écouter l'accord, cf. #guitar-lock-btn resté désaccordé de l'accord réellement
     // affiché).
+    // Le nom que la main donne à l'accord derrière le capo (« Am » pour un Bm, capo en 2), écrit dans la tonalité qu'elle joue. Vide sans capo, ou sans accord à jouer.
+    formeCapo(data) {
+        const capo = capoGuitare(), joue = data && (data.guitarOverride || data);
+        if (!capo || !joue || joue.quality === 'nc' || data.unnamed) return '';
+        const d = transposeChordData({ root: joue.root, quality: joue.quality, bass: joue.bass || null }, -capo);
+        const mode = document.getElementById('global-mode').value, ton = (NOTES.indexOf(document.getElementById('global-root').value) - capo + 12) % 12;
+        return chordSymbolForData(d, useFlatsForChordRoot(NOTES.indexOf(d.root), ton, mode, useFlatsForKey(ton, mode)));
+    }
+
     ensureGuitarDiagram(chord, useLiveLock = true) {
         // Racine et qualité de l'accord affiché : pour les degrés écrits sur le clavier et la guitare (etiquetteNote), même guitare masquée.
         this.guitarChordRootPc = NOTES.indexOf(chord.root); this.guitarChordQuality = chord.quality;
@@ -6610,9 +6648,11 @@ class HarmoHubApp {
         // Le verrou effectif fait partie de la clé : deux accords de mêmes notes mais verrouillés
         // différemment (ou un aperçu en lecture seule juste après une édition en direct) ne doivent pas
         // se retrouver à tort avec le même diagramme figé en cache.
-        const key = `${chord.root}:${chord.quality}:${chord.getMidiNotes().join(',')}:${useLiveLock ? 'L' : 'D'}:${JSON.stringify(lockedShape)}`;
+        const key = `${chord.root}:${chord.quality}:${chord.getMidiNotes().join(',')}:${useLiveLock ? 'L' : 'D'}:${JSON.stringify(lockedShape)}:${capoGuitare()}`;
         if (this.guitarKey === key) return;
         this.guitarKey = key;
+        const ligneCapo = document.getElementById('guitar-capo-ligne'), forme = this.formeCapo(chord);
+        if (ligneCapo) { ligneCapo.hidden = !forme; ligneCapo.textContent = forme ? `Capo ${capoGuitare()} · forme ${flatTight(forme)}` : ''; }
         this.guitarDisplayLock = lockedShape; // voir updateGuitarLockButton : reflète TOUJOURS le diagramme réellement affiché
         this.guitarFingerings = guitarFingeringsForChord(chord, lockedShape);
         this.guitarEtiqAccord = { root: chord.root, quality: chord.quality }; // pour les étiquettes courtes de la popover (guitarEtiquetteDoigte)
@@ -6623,6 +6663,16 @@ class HarmoHubApp {
         // sur CE Chord précis par guitarChordFor (chord._guitarOverrideInfo) — jamais this.guitarOverride
         // ici, qui ne concerne que le panneau live, sans rapport avec un accord juste écouté/joué.
         this.renderGuitarOverrideRow(useLiveLock ? this.guitarOverride : (chord._guitarOverrideInfo || null));
+    }
+
+    // Le capo a changé : le diagramme affiché, le manche de dessin s'il est ouvert, et les noms de formes de la grille.
+    redessinerPourCapo() {
+        const d = this._dernierAccordGuitare;
+        this.guitarKey = null;
+        if (d) this.ensureGuitarDiagram(d.chord, d.useLiveLock);
+        if (this.guitarEditTab === 'draw') this.renderGuitarDrawNeck();
+        this.rafraichirRangeeReglages();
+        this.loadProgression();
     }
 
     renderGuitarDiagram() {
@@ -6741,6 +6791,7 @@ class HarmoHubApp {
         const wideViz = document.getElementById('guitar-edit-neck');
         if (!wideViz) return;
         const byString = this.guitarDrawShape.map((fret, s) => (fret == null ? null : { fret, midi: GUITAR_OPEN_MIDI[s] + fret, role: 'neutral' }));
+        byString.capo = capoGuitare();
         wideViz.innerHTML = this.buildGuitarDiagramSVG(byString, false, true);
         this.renderGuitarDrawOverlay(wideViz); // notes fantômes posées + aperçu au survol (Lot 6)
         const hasGhosts = this.guitarDrawGhostStrings.some(f => f != null);
@@ -6774,7 +6825,7 @@ class HarmoHubApp {
             const bemols = useFlatsForKey(NOTES.indexOf(document.getElementById('global-root').value), document.getElementById('global-mode').value);
             const survol = this.guitarDrawHoverPos;
             for (let s = 0; s < 6; s++) {
-                for (let fret = 0; fret <= GUITAR_NECK_DISPLAY_FRETS; fret++) {
+                for (let fret = capoGuitare(); fret <= GUITAR_NECK_DISPLAY_FRETS; fret++) {
                     if (this.guitarDrawShape[s] === fret || this.guitarDrawGhostStrings[s] === fret) continue;
                     if (survol && survol.string === s && survol.fret === fret) continue;
                     extra += `<text class="guitar-neck-nom" x="${xFor(fret)}" y="${stringY(s) + 3}" text-anchor="middle">${noteNameForPc((GUITAR_OPEN_MIDI[s] + fret) % 12, bemolsPourFondamentale((GUITAR_OPEN_MIDI[s] + fret) % 12, bemols))}</text>`;
@@ -6843,7 +6894,7 @@ class HarmoHubApp {
         const fret = Math.round((x - marginLeft) / fretGap + 0.5);
         if (string < 0 || string > 5) return null;
         if (fret < 0 || fret > GUITAR_NECK_DISPLAY_FRETS) return null;
-        return { string, fret: Math.max(0, fret) };
+        return { string, fret: Math.max(capoGuitare(), fret) };   // derrière le capo, la corde sonne à sa case
     }
 
     // Clic/tap (bouton gauche) sur le manche large, actif UNIQUEMENT sur l'onglet « Dessiner » (voir
@@ -7327,6 +7378,13 @@ class HarmoHubApp {
     // que le verrou est posé et le diagramme redessiné : l'abonnement (rafraichirDoigtesMiens) recalcule alors la liste avec lui en tête.
     memoriserDoigte(accord, forme) {
         if (typeof MesDoigtes === 'undefined' || !accord || !forme) return;
+        // Derrière un capo, c'est la FORME qui se retient (Am, x-0-2-2-1-0) et non ses cases réelles : elle ressert ainsi dans tous les tons, avec ou sans capo.
+        const capo = capoGuitare();
+        if (capo && forme.every(f => f == null || f >= capo)) {
+            const d = transposeChordData({ root: accord.root, bass: accord.bass || null }, -capo);
+            MesDoigtes.memoriser(d.root, accord.quality, d.bass || '', forme.map(f => (f == null ? null : f - capo)));
+            return;
+        }
         MesDoigtes.memoriser(accord.root, accord.quality, accord.bass || '', forme);
     }
 
@@ -7634,6 +7692,13 @@ class HarmoHubApp {
         if (pianoEl) pianoEl.style.display = showPiano ? '' : 'none';
         if (pianoCol) pianoCol.style.display = showPiano ? 'flex' : 'none';
         if (guitarWrap) guitarWrap.style.display = showGuitar ? 'flex' : 'none';
+        // Allumer ou éteindre la guitare ne redessine pas la rangée des réglages : sa puce « Capo » se règle donc aussi ici.
+        const puceCapo = document.getElementById('rr-capo');
+        if (puceCapo) puceCapo.hidden = !showGuitar && !capoGuitare();
+        // Les noms de formes de la grille suivent la guitare : on l'allume, ils viennent ; on l'éteint, ils partent.
+        const avant = this._formesGuitareVues;
+        this._formesGuitareVues = showGuitar;
+        if (avant != null && avant !== showGuitar && capoGuitare()) this.loadProgression();
         // La légende de couleurs sous les diagrammes a été retirée d'ici (retour utilisateur, voir
         // index.html) — .piano-legend ne désigne plus QUE .voice-leading-legend (panneau Conduite de
         // voix, sans rapport avec l'affichage piano/guitare) : la cibler ici l'aurait masquée/affichée
@@ -9388,7 +9453,8 @@ class HarmoHubApp {
                 const showFunction = this.showChordFunction;
                 // Degrés et fonction harmonique partagent la MÊME ligne dédiée (voir plus bas) : une
                 // ligne de plus à réserver dès que l'UN des deux est actif, pas une par réglage.
-                const showExtraRow = showRoman || showFunction;
+                const showForme = capoGuitare() > 0 && this.showGuitarViz() && (window.matchMedia('(min-width: 900px)').matches ? this.grilleDensite !== 'compact' : this.densiteTelephone().degres);
+                const showExtraRow = showRoman || showFunction || showForme;
                 const rowsPerGroup = showExtraRow ? 3 : 2;
                 const chordRowOffset = showExtraRow ? 2 : 1;
                 this._rowsPerGroupParPartie[si] = rowsPerGroup;
@@ -9643,8 +9709,10 @@ class HarmoHubApp {
                         funcPart = `<span class="row-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}" title="${fn ? 'Fonction harmonique' : 'Fonction harmonique incertaine (accord chromatique/degré ambigu)'}">${fn || '?'}</span>`;
                     }
                     const sep = (romanPart && funcPart) ? '<span class="row-extra-sep">·</span>' : '';
+                    const forme = showForme ? this.formeCapo(h) : '';
+                    const formePart = forme ? `<span class="row-forme" title="La forme à jouer à la guitare, capo en ${capoGuitare()}">${flatTight(escapeHtml(forme))}</span>` : '';
                     return `
-                    <div class="row-roman" style="grid-column: ${s.col + 1} / span ${s.span}; grid-row: ${s.row * rowsPerGroup + 1};">${romanPart ? `<span class="row-degre" data-section="${si}" data-index="${s.index}">${romanPart}</span>` : ''}${sep}${funcPart}</div>`;
+                    <div class="row-roman${forme ? ' avec-forme' : ''}" style="grid-column: ${s.col + 1} / span ${s.span}; grid-row: ${s.row * rowsPerGroup + 1};">${romanPart ? `<span class="row-degre" data-section="${si}" data-index="${s.index}">${romanPart}</span>` : ''}${sep}${funcPart}${formePart}</div>`;
                 }).join('') : '') + cells.filter(s => s.barStart).map(s => `
                     <div class="row-measure${resizeReachedBar === s.barNumber ? ' row-measure-reached' : ''}" style="grid-column: ${s.col + 1} / span 1; grid-row: ${s.row * rowsPerGroup + rowsPerGroup};">${s.barNumber}</div>`
                 ).join('') + cells.flatMap(s => s.innerBars.map(ib => `
@@ -11513,7 +11581,11 @@ class HarmoHubApp {
             mesure: (document.getElementById('time-sig') || {}).value || '',
             swing: SWING[groove] || texte('groove'),
             son: texte('instrument'),
+            capo: texte('capo'),
         };
+        // Le capo ne dit rien à qui ne regarde pas la guitare : sa puce n'est là que guitare affichée, ou quand le morceau en a un.
+        const puceCapo = document.getElementById('rr-capo');
+        if (puceCapo) puceCapo.hidden = !this.showGuitarViz() && !capoGuitare();
         // L5a : à l'ordinateur la puce de tonalité dit « Am » et non « A mineur » (le nom complet passe en infobulle) ; au téléphone, rien ne change.
         const bureau = window.matchMedia('(min-width: 900px)').matches;
         host.querySelectorAll('.rr-puce').forEach(b => {
@@ -11619,6 +11691,7 @@ class HarmoHubApp {
             pop.setAttribute('role', 'listbox');
             if (id === 'mesure') { pop.setAttribute('aria-label', 'Mesure'); html = listeDe('time-sig'); }
             else if (id === 'son') { pop.setAttribute('aria-label', 'Son du morceau'); html = listeDe('instrument'); }
+            else if (id === 'capo') { pop.setAttribute('aria-label', 'Capo'); html = listeDe('capo'); }
             else if (id === 'swing') {
                 pop.setAttribute('aria-label', 'Swing');
                 const g = document.getElementById('groove').value;
@@ -11664,7 +11737,7 @@ class HarmoHubApp {
             this.revealComplexModeIfNeeded(b.dataset.rrValeur);
             regler('global-mode', b.dataset.rrValeur); this.remplirPuceReglage(); return;
         }
-        const SEL = { mesure: 'time-sig', swing: 'groove', son: 'instrument' };
+        const SEL = { mesure: 'time-sig', swing: 'groove', son: 'instrument', capo: 'capo' };
         if (SEL[id] && b.dataset.rrValeur != null) {
             regler(SEL[id], b.dataset.rrValeur);
             this.fermerPuceReglage(true);
@@ -12207,6 +12280,7 @@ class HarmoHubApp {
             groove: document.getElementById('groove').value,
             bpm: parseInt(document.getElementById('bpm').value),
             instrumentMorceau: this.songInstrument,
+            capo: capoGuitare() || null,
             sections: loadProgressionSections(),
             structure: loadStructureBrute(),   // l'arrangement voyage avec le morceau
             ...this.zoomSettingsForSong(),
@@ -13118,6 +13192,7 @@ class HarmoHubApp {
             groove: document.getElementById('groove').value,
             bpm: parseInt(document.getElementById('bpm').value),
             instrumentMorceau: this.songInstrument,
+            capo: capoGuitare() || null,
             ...this.zoomSettingsForSong(),
         };
     }
@@ -13133,7 +13208,7 @@ class HarmoHubApp {
                 songId = morceau.id; songName = morceau.name;
                 charge = {
                     sections: JSON.parse(JSON.stringify(morceau.sections || [])), structure: Array.isArray(morceau.structure) ? JSON.parse(JSON.stringify(morceau.structure)) : null,
-                    root: morceau.root, mode: morceau.mode, timeSig: morceau.timeSig, groove: morceau.groove, bpm: morceau.bpm, instrumentMorceau: morceau.instrumentMorceau,
+                    root: morceau.root, mode: morceau.mode, timeSig: morceau.timeSig, groove: morceau.groove, bpm: morceau.bpm, instrumentMorceau: morceau.instrumentMorceau, capo: morceau.capo || null,
                     classicGridZoomLevelX: morceau.classicGridZoomLevelX, classicGridZoomLevelY: morceau.classicGridZoomLevelY,
                     seqZoomLevelX: morceau.seqZoomLevelX, seqZoomLevelY: morceau.seqZoomLevelY, seqInlineZoomLevelX: morceau.seqInlineZoomLevelX,
                     grilleDensite: morceau.grilleDensite, grilleLargeur: morceau.grilleLargeur,
@@ -13540,6 +13615,7 @@ class HarmoHubApp {
         document.getElementById('global-mode').value = 'maj';
         document.getElementById('time-sig').value = '4/4';
         document.getElementById('groove').value = 'straight';
+        document.getElementById('capo').value = '0';
         document.getElementById('bpm').value = 120;
         document.getElementById('bpm-val').value = '120';
         saveProgressionSections([{ title: '', chords: [] }], false, null); // nouveau tampon vierge, rien à enregistrer, structure comprise
@@ -13630,6 +13706,9 @@ class HarmoHubApp {
         document.getElementById('global-mode').value = song.mode || 'maj';
         document.getElementById('time-sig').value = song.timeSig || '4/4';
         document.getElementById('groove').value = song.groove || 'straight';
+        const capo = document.getElementById('capo');
+        capo.value = String(song.capo || 0);
+        if (capo.selectedIndex < 0) capo.value = '0';   // une valeur que l'appli ne connaît pas
         document.getElementById('bpm').value = song.bpm || 120;
         document.getElementById('bpm-val').value = String(song.bpm || 120);
         // LE SON DU MORCEAU. Un morceau enregistré depuis ce changement porte instrumentMorceau et
@@ -14632,7 +14711,7 @@ class HarmoHubApp {
         const ton = [choix('global-root'), choix('global-mode')].filter(Boolean).join(' ');
         const sig = document.getElementById('time-sig')?.value || '';
         const groove = document.getElementById('groove')?.value && document.getElementById('groove').value !== 'straight' ? choix('groove') : '';
-        const meta = [ton, sig, `${this.tempoDe()} BPM`, groove, `${fmt(totalMesures)} mesures`, duree].filter(Boolean)
+        const meta = [ton, sig, `${this.tempoDe()} BPM`, groove, capoGuitare() ? `Capo ${capoGuitare()}` : '', `${fmt(totalMesures)} mesures`, duree].filter(Boolean)
             .map(t => `<span>${escapeHtml(t)}</span>`).join('<i>·</i>');
         // Les accords du morceau, sans doublon, dans l'ordre où ils apparaissent : le « vocabulaire » à
         // avoir sous les doigts avant de jouer.
@@ -17177,7 +17256,9 @@ class HarmoHubApp {
         // l'index de corde à l'envers.
         const stringY = s => MARGIN_TOP + (5 - s) * STRING_GAP;
 
-        const fretted = byString.filter(e => e && e.fret > 0);
+        // Le capo tient lieu de sillet : une corde « à vide » sonne à sa case. Les cases, elles, gardent leur vrai numéro, celui des repères du manche qu'on a sous les yeux.
+        const capo = byString.capo || 0;
+        const fretted = byString.filter(e => e && e.fret > capo);
         const maxFret = fretted.length ? Math.max(...fretted.map(e => e.fret)) : 0;
         const minFret = fretted.length ? Math.min(...fretted.map(e => e.fret)) : 0;
         // Le sillet ne s'affiche que s'il y a une vraie corde à vide ET que le reste de la forme
@@ -17188,9 +17269,9 @@ class HarmoHubApp {
         // (les notes réellement jouées deviendraient invisibles, hors fenêtre). En vue large, la
         // fenêtre part TOUJOURS du sillet (case 0) : il n'y a rien à faire défiler, tout le manche
         // est déjà affiché.
-        const hasOpenString = byString.some(e => e && e.fret === 0);
-        const showNut = wide || fretted.length === 0 || (hasOpenString && maxFret <= FRET_WINDOW);
-        const baseFret = showNut ? 0 : (minFret - 1); // n° de case juste avant la 1ère colonne dessinée
+        const hasOpenString = byString.some(e => e && e.fret === capo);
+        const showNut = wide || fretted.length === 0 || (hasOpenString && maxFret - capo <= FRET_WINDOW);
+        const baseFret = wide ? 0 : showNut ? capo : (minFret - 1); // n° de case juste avant la 1ère colonne dessinée
 
         const stringsSpan = STRING_GAP * 5;
         const width = MARGIN_LEFT + FRET_GAP * FRET_WINDOW + 8;
@@ -17239,11 +17320,13 @@ class HarmoHubApp {
             const y = stringY(s);
             svg += `<line x1="${MARGIN_LEFT}" y1="${y}" x2="${MARGIN_LEFT + FRET_GAP * FRET_WINDOW}" y2="${y}" stroke="${lineColor}" stroke-width="1"/>`;
         }
+        // Manche entier : le capo est posé à sa case, les notes qu'il fait sonner par-dessus.
+        if (wide && capo) svg += `<rect class="manche-capo" x="${MARGIN_LEFT + (capo - 0.5) * FRET_GAP - 5}" y="${MARGIN_TOP - 6}" width="10" height="${stringsSpan + 12}" rx="4" fill="#5a616c" stroke="#9aa1ab" stroke-width="1"/>`;
         // Barré (un seul doigt à plat sur plusieurs cordes à la même case) : fond semi-transparent sur
         // toute la largeur de la case, entre les deux cordes extrêmes couvertes — matérialise qu'il
         // faut appuyer avec TOUT le doigt à plat à cet endroit, pas juste du bout du doigt comme les
         // autres cases. Sous les repères/points de doigté dessinés ensuite (ordre du document SVG).
-        doigtsAPlat(byString).filter(barre => barre.fret - baseFret >= 1 && barre.fret - baseFret <= FRET_WINDOW).forEach(barre => {
+        doigtsAPlat(capo ? byString.map(e => e && { ...e, fret: e.fret - capo }) : byString).map(barre => ({ ...barre, fret: barre.fret + capo })).filter(barre => barre.fret - baseFret >= 1 && barre.fret - baseFret <= FRET_WINDOW).forEach(barre => {
             const col = barre.fret - baseFret;
             const barreInset = 4; // légèrement moins large que la case de la frette, pour ne pas la toucher
             const bx = MARGIN_LEFT + (col - 1) * FRET_GAP + barreInset;
@@ -17278,7 +17361,7 @@ class HarmoHubApp {
             const ox = MARGIN_LEFT - 10;
             // Les X des cordes étouffées : 12 (9 avant), « agrandir légèrement les X des ghost notes ».
             if (!e) { svg += `<text x="${ox}" y="${y + 1}" font-size="12" font-weight="700" fill="#e53922" text-anchor="middle">X</text>`; return; }
-            if (e.fret !== 0) return;
+            if (e.fret !== (wide ? 0 : capo)) return;
             // Corde à vide jouée : même pastille de rôle que les cases frettées, en plus petit (hors
             // manche) — le "O" reste lisible par-dessus grâce à son propre contour sombre (paint-order),
             // quelle que soit la couleur de rôle en dessous.
@@ -17298,7 +17381,7 @@ class HarmoHubApp {
             if (texteOuvert) svg += `<text x="${ox}" y="${oy + 3.4}" font-size="${forPrint ? 9 : 10}" font-weight="700" fill="${forPrint ? openColor : '#fff'}" stroke="${forPrint ? '#fff' : 'rgba(0,0,0,.5)'}" stroke-width="${forPrint ? 0.6 : 0.8}" paint-order="stroke" text-anchor="middle">${texteOuvert}</text>`;
         });
         byString.forEach((e, s) => {
-            if (!e || e.fret === 0) return;
+            if (!e || e.fret === (wide ? 0 : capo)) return;
             const col = e.fret - baseFret;
             const x = MARGIN_LEFT + (col - 0.5) * FRET_GAP;
             const y = stringY(s);
@@ -17334,7 +17417,7 @@ class HarmoHubApp {
         // qui mesure chaque bloc séparément pour décider s'ils tiennent ensemble sur une seule page
         // avant de les envelopper) — gridInner/voicingsInner, jamais page1/page2 directement.
         let gridInner = `<h1 class="print-title">${escapeHtml(songName)}</h1>
-            <div class="print-meta">Tonalité : ${noteNameForPc(NOTES.indexOf(gRoot), useFlats)} ${MODE_LABELS[gMode] || 'majeur'} · ${timeSig} · ${bpm} BPM</div>`;
+            <div class="print-meta">Tonalité : ${noteNameForPc(NOTES.indexOf(gRoot), useFlats)} ${MODE_LABELS[gMode] || 'majeur'} · ${timeSig} · ${bpm} BPM${capoGuitare() ? ` · Capo ${capoGuitare()}` : ''}</div>`;
 
         // Même découpage en lignes/mesures que la grille à l'écran (layoutProgression) : chaque ligne
         // imprimée correspond ainsi à un nombre entier de mesures, avec leur numéro, plutôt qu'un
@@ -17387,9 +17470,11 @@ class HarmoHubApp {
                     const romanEl = roman ? `<span class="print-chord-roman">${roman}</span>` : '';
                     const voicingEl = voicingBadge ? `<span class="print-chord-voicing-badge">${voicingBadge}</span>` : '';
                     const functionEl = (this.showChordFunction && data.quality !== 'nc') ? `<span class="print-chord-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}">${fn || '?'}</span>` : '';
-                    const aboveParts = [romanEl, voicingEl, functionEl].filter(Boolean);
+                    const forme = s.isFirst && this.pdfInstruments !== 'piano' ? this.formeCapo({ ...data, guitarOverride: null }) : '';
+                    const formeEl = forme ? `<span class="print-chord-forme">${flatTight(escapeHtml(forme))}</span>` : '';
+                    const aboveParts = [romanEl, formeEl, voicingEl, functionEl].filter(Boolean);
                     const aboveHtml = aboveParts.join('<span class="print-chord-above-sep">·</span>');
-                    if (s.isFirst && data.quality !== 'nc') allChords.push({ chord, sym, guitare: guitarChordFor(chord, null, data) }); // un « N.C. » n'a pas de diagramme
+                    if (s.isFirst && data.quality !== 'nc') allChords.push({ chord, sym, guitare: guitarChordFor(chord, null, data), forme: this.formeCapo({ ...data, guitarOverride: null }) }); // un « N.C. » n'a pas de diagramme
                     return { sym, aboveHtml };
                 };
                 // Les accords d'une même MESURE se rangent dans UN rectangle, séparés par un trait fin (retour
@@ -17501,16 +17586,17 @@ class HarmoHubApp {
         let voicingsInner = '';
         if ((showPiano || showGuitar) && uniqueChords.length) {
             voicingsInner = `<h1 class="print-title">Voicings</h1><div class="print-piano-grid">`;
-            uniqueChords.forEach(({ chord, sym, guitare }) => {
+            uniqueChords.forEach(({ chord, sym, guitare, forme }) => {
                 const diagrams = [];
                 if (showPiano) diagrams.push(echelleSvg(this.buildPianoDiagramSVG(chord), kDiag));
                 if (showGuitar) {
                     const fingerings = guitarFingeringsForChord(guitare);
                     // « Si je n'ai pas choisi moi-même les accords guitare, je veux que tu le précises (accords guitare par défaut) » : un doigté verrouillé au cadenas ou pris dans
                     // Mes doigtés est celui de l'utilisateur ; tout autre est celui que l'appli propose d'office.
-                    const choisi = !!(chord.guitarLock || (fingerings[0] && fingerings[0].mesDoigtesId));
+                    const premier = fingerings[0], verrou = !!(chord.guitarLock && premier && chord.guitarLock.every((f, s) => f === (premier[s] ? premier[s].fret : null)));   // un verrou que le capo empêche de poser n'est pas dessiné
+                    const choisi = !!(verrou || (premier && premier.mesDoigtesId));
                     diagrams.push(fingerings.length
-                        ? `<div class="print-guitar-bloc">${echelleSvg(this.buildGuitarDiagramSVG(fingerings[0], true), kDiag)}<div class="print-guitar-origine">${choisi ? 'Mon doigté' : 'Doigté par défaut'}</div></div>`
+                        ? `<div class="print-guitar-bloc">${echelleSvg(this.buildGuitarDiagramSVG(fingerings[0], true), kDiag)}<div class="print-guitar-origine">${forme ? `Capo ${capoGuitare()} · forme ${flatTight(escapeHtml(forme))}<br>` : ''}${choisi ? 'Mon doigté' : 'Doigté par défaut'}</div></div>`
                         : `<div class="print-guitar-unplayable">Non jouable<br>à la guitare</div>`);
                 }
                 // Voicing (même notation compacte que la grille, voir plus haut) à côté du nom de
@@ -23223,6 +23309,7 @@ class HarmoHubApp {
             bpm: document.getElementById('bpm').value,
             timeSig: document.getElementById('time-sig').value,
             groove: document.getElementById('groove').value,
+            capo: document.getElementById('capo').value,
             songId,
             songName: song ? song.name : null,
         };
@@ -23247,6 +23334,8 @@ class HarmoHubApp {
         if (snap.timeSig && snap.timeSig !== timeSigSel.value) { timeSigSel.value = snap.timeSig; toucheMesure = true; }
         const grooveSel = document.getElementById('groove');
         if (snap.groove && snap.groove !== grooveSel.value) { grooveSel.value = snap.groove; toucheAutre = true; }
+        const capoSel = document.getElementById('capo');
+        if (snap.capo != null && snap.capo !== capoSel.value) { capoSel.value = snap.capo; marquerModifie(); this.redessinerPourCapo(); }   // rien à relancer : le capo ne s'entend pas
 
         if (toucheCle) this.updateKeyLabels();
         if (toucheMesure) this.updateDurationOptions();
@@ -23586,7 +23675,7 @@ class HarmoHubApp {
             // texte tapable (on y saisit un nombre au clavier) : il garde le garde-fou complet, comme
             // #quick-add-input non vide.
             const surReglageGlobal = document.activeElement
-                && ['global-root', 'global-mode', 'bpm', 'time-sig', 'groove'].includes(document.activeElement.id);
+                && ['global-root', 'global-mode', 'bpm', 'time-sig', 'groove', 'capo'].includes(document.activeElement.id);
             const bloqueAnnulation = typing && !ajoutRapideVide && !surReglageGlobal;
 
             // Même table que le clic-à-côté (voir this._popups) : les deux façons de renoncer à un

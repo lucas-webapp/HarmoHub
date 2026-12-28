@@ -247,7 +247,7 @@ const TEL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: t
     const tel = await p.evaluate(() => {
         const b = document.getElementById('voicing-btn'), pop = document.getElementById('voicing-pop');
         const rangee = document.querySelector('#tel-reglages-cases .rangee-reglages') || document.getElementById('rangee-reglages');
-        return { affiche: getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0, popCachee: pop.hidden, enfants: rangee ? rangee.children.length : -1,
+        return { affiche: getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0, popCachee: pop.hidden, enfants: rangee ? [...rangee.children].filter(e => !e.hidden).length : -1,      // la puce « Capo » (28/12) reste cachée sans guitare
             enRangee: !!b.closest('.rangee-reglages'), panneaux: document.querySelectorAll('.voice-leading-panel').length };
     });
     check(!tel.affiche && tel.popCachee && tel.panneaux === 0, 'au téléphone le bouton n\'est pas affiché et la popover reste fermée');

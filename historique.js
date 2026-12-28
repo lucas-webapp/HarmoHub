@@ -278,7 +278,7 @@ function creerHistorique({ nomBase, empreinteDe, resumeDe }) {
 // Les MORCEAUX : l'empreinte porte sur le contenu musical (pas le zoom), le résumé compte accords et parties.
 const HistoriqueVersions = creerHistorique({
     nomBase: 'harmohub-historique',
-    empreinteDe: (charge) => [charge.sections, charge.structure || null, charge.root, charge.mode, charge.timeSig, charge.groove, charge.bpm, charge.instrumentMorceau || null],
+    empreinteDe: (charge) => [charge.sections, charge.structure || null, charge.root, charge.mode, charge.timeSig, charge.groove, charge.bpm, charge.instrumentMorceau || null, ...(charge.capo ? [charge.capo] : [])],   // le capo seulement s'il y en a un : les versions déjà gardées restent reconnues
     resumeDe: (charge) => {
         const sections = Array.isArray(charge.sections) ? charge.sections : [];
         return { parties: sections.length, accords: sections.reduce((n, s) => n + (s && Array.isArray(s.chords) ? s.chords.length : 0), 0) };
