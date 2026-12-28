@@ -28,6 +28,7 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     const page = await ouvrirAppli({ reglages: morceauDeuxAm7() });
     await boutonGuitare(page).click();
     await selectionner(page, 0, 0);
+    const { total } = await position(page);
     const sig = await fixerLeTroisieme(page);
     expect(await entrees(page)).toHaveLength(1);
     // l'autre Am7 (partie « Refrain ») : même doigté en tête, mais la case n'est pas verrouillée
@@ -35,14 +36,14 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     await expect(cadenas(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(pastilleCase(page, 1, 1)).toHaveCount(0);
     await expect(suivant(page)).toBeEnabled();
-    await expect(compteur(page)).toHaveText('1/4');
+    await expect(compteur(page)).toHaveText(`1/${total}`);
     expect(await signature(page)).toBe(sig);
     await compteur(page).click();
     await expect(monDoigte(page)).toHaveCount(1);
     await expect(doigteDeLaListe(page, 1)).toContainText('Mon doigté');
     await expect(doigteDeLaListe(page, 1)).toHaveAttribute('aria-pressed', 'true');
     await expect(retirer(page)).toHaveCount(1);
-    await expect(listeDoigtes(page).getByRole('button', { name: /^Doigté \d sur 4/ })).toHaveCount(4);   // il remplace le doublon de la liste, il n'ajoute pas un 5ᵉ
+    await expect(listeDoigtes(page).getByRole('button', { name: /^Doigté \d sur \d/ })).toHaveCount(total);   // il remplace le doublon de la liste, il n'en ajoute pas un
   });
 
   test('« Mes doigtés » est propre à chaque accord : Dm7 ou G7 ne reçoivent pas le doigté d\'Am7', async ({ ouvrirAppli }) => {
@@ -94,6 +95,7 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     const page = await ouvrirAppli({ reglages: morceauDeuxAm7() });
     await boutonGuitare(page).click();
     await selectionner(page, 0, 0);
+    const { total } = await position(page);
     await fixerLeTroisieme(page);
     await selectionner(page, 1, 1);
     await compteur(page).click();
@@ -107,7 +109,7 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     await expect(retirer(page)).toHaveCount(0);
     expect(await entrees(page)).toHaveLength(0);
     expect(await supprimes(page)).toHaveLength(1);            // la suppression est mémorisée (elle doit atteindre les autres appareils)
-    await expect(listeDoigtes(page).getByRole('button', { name: /^Doigté \d sur 4/ })).toHaveCount(4);
+    await expect(listeDoigtes(page).getByRole('button', { name: /^Doigté \d sur \d/ })).toHaveCount(total);
   });
 
   test('armer « Retirer ? » puis fermer la liste ne retire rien', async ({ ouvrirAppli }) => {
@@ -136,7 +138,7 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     await selectionner(page, 1, 1);
     await expect(cadenas(page)).toHaveAttribute('aria-pressed', 'false');
     expect(await signature(page)).toBe(sig);
-    await expect(compteur(page)).toHaveText('1/4');
+    await expect(compteur(page)).toHaveText(/^1\/\d$/);
     expect(await entrees(page)).toHaveLength(1);
   });
 
@@ -182,6 +184,6 @@ test.describe('Mes doigtés @diagrammes @ordinateur', () => {
     await expect.poll(async () => ((await documentCloud(uid, 'harmohub-doigtes'))?.entrees ?? []).length, { timeout: 20_000 }).toBe(1);
     expect(await entrees(page)).toHaveLength(1);
     await selectionner(page, 1, 1);
-    await expect(compteur(page)).toHaveText('1/4');
+    await expect(compteur(page)).toHaveText(/^1\/\d$/);
   });
 });

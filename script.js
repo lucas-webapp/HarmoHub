@@ -629,7 +629,7 @@ function chordSymbolForData(data, useFlats) {
     let sym = nomAccord(data.root, data.quality, useFlats);
     if (data.quality === 'nc') return sym; // ni fondamentale ni basse à dire
     // Une basse égale à la fondamentale n'est pas un renversement : « Am », pas « Am/A » (bug A-02).
-    if (data.bass && data.bass !== data.root) sym += '/' + noteNameForPc(NOTES.indexOf(data.bass), bemolsPourFondamentale(NOTES.indexOf(data.bass), useFlats));
+    if (data.bass && data.bass !== data.root) sym += '/' + nomBasse(data.root, data.quality, data.bass, useFlats);
     return sym;
 }
 
@@ -734,6 +734,14 @@ function bemolsPourFondamentale(pc, parDefaut) {
     if (!r || !m || pc < 0) return parDefaut;
     const kp = NOTES.indexOf(r.value);
     return useFlatsForChordRoot(pc, kp, m.value, useFlatsForKey(kp, m.value));
+}
+// Nom de la BASSE d'un accord. Une basse qui est une note de l'accord s'écrit d'après lui (28/12) : en do majeur, la grille disait « D/G♭ », « A/D♭ » et « E/A♭ » là où tout le monde lit
+// D/F#, A/C#, E/G# (et où le panneau, lui, écrivait juste). Une basse étrangère à l'accord (C/E♭) garde l'orthographe d'une fondamentale dans la tonalité.
+function nomBasse(root, quality, bass, useFlats) {
+    const pc = NOTES.indexOf(bass), rootPc = NOTES.indexOf(root);
+    const iv = (CHORD_INTERVALS[quality] || []).find(i => (rootPc + i.semi) % 12 === pc);
+    const dit = iv && spellByDegree(parseNoteSpelling(noteNameForPc(rootPc, useFlats)).letter, iv.degree, pc);
+    return dit && Math.abs(dit.accidental) <= 1 ? dit.name : noteNameForPc(pc, bemolsPourFondamentale(pc, useFlats));
 }
 function useFlatsForChordRoot(chordRootPc, keyRootPc, keyMode, songUseFlats) {
     const diff = ((chordRootPc - keyRootPc) % 12 + 12) % 12;
@@ -2385,7 +2393,7 @@ class Chord {
     // (qui vit sur les données de la case, pas sur l'accord lui-même).
     getBareLabel(useFlats = false) {
         let sym = nomAccord(this.root, this.quality, useFlats);
-        if (this.bass) sym += '/' + noteNameForPc(NOTES.indexOf(this.bass), useFlats);
+        if (this.bass) sym += '/' + nomBasse(this.root, this.quality, this.bass, useFlats);
         return sym;
     }
 
@@ -2422,21 +2430,6 @@ const ROLE_GRADIENT_STOPS = {
 };
 let guitarSvgIdSeq = 0; // suffixe unique par diagramme, pour ne jamais dupliquer un id de <radialGradient> quand plusieurs schémas cohabitent dans la page (ex. export PDF, plusieurs doigtés)
 
-// Détecte un barré POUR L'AFFICHAGE (un doigt à plat sur plusieurs cordes à la case la plus basse
-// de la forme). Un barré n'est réellement la façon la plus commune de jouer une forme QUE lorsqu'il
-// est nécessaire, c'est-à-dire quand il y a plus de cases différentes à tenir que de doigts
-// disponibles (4) : en-dessous de ce seuil, un guitariste pose un doigt par corde, même si 2-3 cordes
-// se retrouvent par coïncidence à la même case (ex. La ouvert x02220 : Ré/Sol/Si à la case 2, joués
-// avec 3 doigts séparés, jamais un mini-barré ; Ré ouvert xx0232 : Sol et Mi aigu à la case 2 avec un
-// 3e doigt sur Si à la case 3 entre les deux, jamais un barré non plus). Ce seuil ne concerne QUE cet
-// affichage — voir fingersNeeded (dans solveGuitarFingerings) qui, lui, préfère déjà un barré dès que
-// c'est possible pour évaluer la difficulté d'un doigté, une hypothèse plus prudente utile au tri mais
-// trop permissive pour décider si on DESSINE un barré. Une fois le barré jugé nécessaire, la
-// compatibilité géométrique reste la même : seule une corde à VIDE entre les deux cordes extrêmes du
-// groupe à la case la plus basse est réellement incompatible avec un barré continu à cet endroit
-// (d'autres doigts peuvent presser PAR-DESSUS à une case plus haute sur des cordes intermédiaires,
-// cas réel du Fa en forme de Mi). Fonction autonome, jamais utilisée par le solveur de doigtés
-// lui-même. Renvoie {fret, loString, hiString} ou null.
 // Chemin SVG d'un rectangle aux coins du BAS arrondis, coins du haut carrés (voir buildPianoDiagramSVG) :
 // un simple <rect rx> arrondirait les 4 coins, donnant à chaque touche un air de pastille plutôt que
 // de sortir du clavier — exactement ce qu'évite .key.white/.key.black (border-radius: 0 0 Xpx Xpx)
@@ -2445,20 +2438,22 @@ function roundedBottomRectPath(x, y, w, h, r) {
     return `M${x},${y} H${x + w} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x + r} Q${x},${y + h} ${x},${y + h - r} Z`;
 }
 
-function detectBarre(byString) {
-    const fretted = [];
-    byString.forEach((e, s) => { if (e && e.fret > 0) fretted.push({ s, fret: e.fret }); });
-    if (fretted.length <= GUITAR_MAX_FINGERS) return null; // jouable un doigt par case, barré pas nécessaire
-    const minFret = Math.min(...fretted.map(f => f.fret));
-    const atMin = fretted.filter(f => f.fret === minFret);
-    if (atMin.length < 2) return null;
-    const strs = atMin.map(f => f.s);
-    const loString = Math.min(...strs), hiString = Math.max(...strs);
-    for (let s = loString; s <= hiString; s++) {
-        const e = byString[s];
-        if (e && e.fret === 0) return null; // corde à vide entre les deux : pas de vrai barré ici
-    }
-    return { fret: minFret, loString, hiString };
+// Les doigts À PLAT à dessiner (un doigt sur plusieurs cordes de la même case). On ne les montre que lorsqu'il en faut : en dessous de cinq cases tenues, un guitariste pose un
+// doigt par corde, même si deux ou trois tombent à la même case (Ré ouvert x-x-0-2-3-2 n'a pas de barré) ; sauf quatre cordes d'un coup, qui ne se tiennent qu'à plat.
+// Au-delà, l'index d'abord, puis (28/12) les autres doigts, du plus large au moins large, tant qu'il en faudrait plus de quatre : C9 x-3-2-3-3-3 montrait cinq pastilles et aucun barré.
+// Renvoie [{ fret, loString, hiString }], vide le plus souvent.
+function doigtsAPlat(byString) {
+    const tenues = byString.filter(e => e && e.fret > 0).length;
+    const cordes = d => byString.slice(d.de, d.a + 1).filter(e => e && e.fret === d.fret).length;
+    const plats = guitarDoigts(byString).filter(d => d.a > d.de);
+    const casesTenues = byString.filter(e => e && e.fret > 0).map(e => e.fret), index = Math.min(...casesTenues, 99);
+    plats.sort((x, y) => (y.fret === index) - (x.fret === index) || cordes(y) - cordes(x));
+    let besoin = tenues;
+    return plats.filter(d => {
+        if (besoin <= GUITAR_MAX_FINGERS && cordes(d) < 4) return false;
+        besoin -= cordes(d) - 1;
+        return true;
+    }).map(d => ({ fret: d.fret, loString: d.de, hiString: d.a }));
 }
 
 // Accordage standard, du 6e (Mi grave) au 1er (Mi aigu), en numéros MIDI
@@ -2477,50 +2472,46 @@ const GUITAR_MAX_SPAN = 4;    // écart max (en cases) entre la case la plus bas
 const GUITAR_MAX_FINGERS = 4; // 4 doigts disponibles ; une case commune à plusieurs cordes ne compte
                                // que pour un seul doigt (barré)
 
-// Deux mesures partagees par les deux chercheurs de doigtes (solveGuitarFingerings, qui reproduit
-// une voix EXACTE, et solveGuitarVoicings, qui cherche des positions jouables de l'accord) : le
-// nombre de doigts qu'une forme reclame, et sa "note de facilite". Sorties du corps du premier
-// pour que le second juge exactement de la meme facon, sans dupliquer la regle du barre.
-// Nombre de doigts requis pour tenir une forme (barré compris). Un barré n'est physiquement
-// possible qu'à la case la PLUS BASSE de la forme (technique réelle : l'index à plat) ET
-// seulement si aucune corde utilisée entre les deux cordes extrêmes du barré n'est prise à une
-// case différente (sinon le doigt à plat changerait aussi sa hauteur) — les cordes étouffées ou
-// à vide dans cet intervalle ne posent pas de problème. Toute autre case partagée par plusieurs
-// cordes (rare) est traitée prudemment comme des doigts séparés plutôt que comme un 2e barré.
-// `large` (27/12) : accepte aussi une corde tenue PLUS HAUT entre les deux bouts du barré — l'index à plat ne la gêne pas, un autre doigt la presse devant lui (C7♭9♭13 : x-3-2-3-2-4).
-// Réservé aux accords enrichis, qui restaient sans aucun diagramme ; les types d'origine gardent exactement leurs propositions.
-function guitarFingersNeeded(byString, large = false) {
-    const fretted = [];
-    byString.forEach((e, s) => { if (e && e.fret > 0) fretted.push({ s, fret: e.fret }); });
-    if (!fretted.length) return 0;
-    const minFret = Math.min(...fretted.map(f => f.fret));
-    const atMin = fretted.filter(f => f.fret === minFret);
-    let barreOk = false;
-    if (atMin.length >= 2) {
-        const strs = atMin.map(f => f.s);
-        const loS = Math.min(...strs), hiS = Math.max(...strs);
-        barreOk = true;
-        for (let s = loS; s <= hiS; s++) {
-            const e = byString[s];
-            if (e && e.fret !== minFret && (large ? e.fret === 0 : e.fret > 0)) { barreOk = false; break; }
-        }
+// LA MAIN, telle qu'un guitariste la pose (28/12, « bien vérifier les diagrammes à la guitare, et proposer les plus logiques en nombre suffisant et adéquat »). L'ancienne règle
+// comptait un doigt par corde et refusait un barré dès qu'un autre doigt se pose devant l'index : presque tous les barrés de recueil (Csus4 x-3-5-5-6-3, Cm9 8-10-8-8-8-10,
+// C9 x-3-2-3-3-3) étaient donc écartés. Ici :
+//   - l'index couvre la case la plus basse d'un bout à l'autre, s'il n'y a pas de corde à vide dessous ;
+//   - jamais de doigt à plat SOUS une corde à vide plus aiguë : sa base la couvrirait (La x-0-2-2-2-0 se joue à trois doigts, pas à un) ;
+//   - un même doigt tient deux cordes voisines à la même case ; trois ou plus seulement si rien ne sonne au-dessus (l'annulaire à plat de x-3-5-5-5-5 étoufferait la suivante).
+// Renvoie la liste des doigts posés ({ fret, de, a }, cordes de la plus grave à la plus aiguë) : le dessin s'en sert pour montrer les doigts à plat (doigtsAPlat).
+function guitarDoigts(byString) {
+    const tenues = byString.map((e, i) => (e && e.fret > 0 ? { i, fret: e.fret } : null)).filter(Boolean);
+    if (!tenues.length) return [];
+    const bas = Math.min(...tenues.map(t => t.fret)), enBas = tenues.filter(t => t.fret === bas);
+    const de = enBas[0].i, a = enBas[enBas.length - 1].i, doigts = [], videAuDessus = (corde) => byString.slice(corde + 1).some(e => e && e.fret === 0);
+    if (enBas.length > 1 && !videAuDessus(a) && byString.slice(de, a + 1).every(e => !e || e.fret > 0)) doigts.push({ fret: bas, de, a });
+    else enBas.forEach(t => doigts.push({ fret: bas, de: t.i, a: t.i }));
+    const derniere = byString.reduce((d, e, i) => (e ? i : d), 0);
+    for (let i = 0; i < 6; i++) {
+        const fret = byString[i] ? byString[i].fret : 0;
+        if (fret <= bas) continue;
+        let fin = i;
+        while (byString[fin + 1] && byString[fin + 1].fret === fret) fin++;
+        if (fin > i && !videAuDessus(fin) && (fin - i === 1 || fin === derniere)) doigts.push({ fret, de: i, a: fin });
+        else for (let k = i; k <= fin; k++) doigts.push({ fret, de: k, a: k });
+        i = fin;
     }
-    const barreFingers = barreOk ? 1 : atMin.length;
-    // En lecture large, DEUX cordes voisines tenues à la même case ne prennent qu'un doigt (le petit barré de l'annulaire ou de l'auriculaire). Trois ou quatre, non : à plat
-    // au-dessus de l'index, ce doigt étoufferait ses voisins.
-    const meme = (s, fret) => !!(byString[s] && byString[s].fret === fret);
-    const others = fretted.filter(f => f.fret !== minFret && !(large && meme(f.s - 1, f.fret) && !meme(f.s - 2, f.fret) && !meme(f.s + 1, f.fret))).length;
-    return barreFingers + others;
+    return doigts;
 }
 
-function guitarShapeScore(byString, large = false) {
-    const fretted = byString.filter(e => e && e.fret > 0);
-    const openCount = byString.filter(e => e && e.fret === 0).length;
-    if (!fretted.length) return { fingers: 0, span: 0, position: 0, openCount, valid: true };
-    const frets = fretted.map(e => e.fret);
-    const position = Math.min(...frets);
-    const span = Math.max(...frets) - position;
-    const fingers = guitarFingersNeeded(byString, large);
+// Écartement RÉEL de la main, en millimètres, sur un diapason de 650 mm : quatre cases en bas du manche (1 à 5 : 126 mm) ne se tiennent pas, les mêmes quatre cases plus haut
+// (8 à 12 : 84 mm) si. Compter en cases mettait les deux à égalité.
+function guitarEcartMm(byString) {
+    const f = byString.filter(e => e && e.fret > 0).map(e => e.fret);
+    return f.length ? 650 * (Math.pow(2, -Math.min(...f) / 12) - Math.pow(2, -Math.max(...f) / 12)) : 0;
+}
+const GUITAR_ECART_MAX_MM = 100;
+
+// Mesures d'une forme : doigts, écart et position en cases, cordes à vide ; `valid` = quatre doigts et cinq cases au plus.
+function guitarShapeScore(byString) {
+    const cases = byString.filter(e => e && e.fret > 0).map(e => e.fret), openCount = byString.filter(e => e && e.fret === 0).length;
+    if (!cases.length) return { fingers: 0, span: 0, position: 0, openCount, valid: true };
+    const position = Math.min(...cases), span = Math.max(...cases) - position, fingers = guitarDoigts(byString).length;
     return { fingers, span, position, openCount, valid: fingers <= GUITAR_MAX_FINGERS && span <= GUITAR_MAX_SPAN };
 }
 
@@ -2589,8 +2580,10 @@ function solveGuitarFingerings(voiced, limit = 4) {
 
 // Clé d'une POSITION de manche : la case la plus basse tenue ET la corde la plus grave jouée (14/11, moteur des doigtés : « une forme par position ET par jeu de cordes »). La même
 // main posée sur A-D-G-B et sur D-G-B-e est deux propositions, pas deux cousines ; en revanche x-3-5-4-5-3 et x-3-5-4-5-x (une corde aiguë de plus ou de moins) restent UNE proposition.
+// Une corde à vide dit que la main est au sillet, quelle que soit la case tenue (28/12) : x-3-0-0-3-3 et le barré x-3-5-5-3-3 sont deux positions de Csus2, pas une.
 function guitarClePosition(byString) {
-    return guitarShapeScore(byString).position + '|' + byString.findIndex(e => e);
+    const f = byString.filter(e => e).map(e => e.fret);
+    return (f.length ? Math.min(...f) : 0) + '|' + byString.findIndex(e => e);
 }
 
 // Cordes jouées d'un doigté « de voicing » : voisines, ou voisines avec UNE seule corde sautée juste au-dessus de la basse (le drop 3 : basse, corde étouffée, puis trois voix
@@ -2603,22 +2596,26 @@ function guitarCordesVoisines(byString) {
     return trous === 0 || (trous === 1 && jouees.length >= 3 && jouees[1] - jouees[0] === 2);
 }
 
+// Une forme qui se pose telle qu'elle se lit : cordes voisines (une seule sautée au-dessus de la basse), quatre doigts, une main qui tient, et pas de corde à vide sous une main haute.
+function guitarFormeLogique(byString) {
+    const cases = byString.filter(e => e && e.fret > 0).map(e => e.fret);
+    if (byString.some(e => e && e.fret === 0) && cases.length && Math.max(...cases) > GUITAR_MAX_SPAN) return false;
+    if (cases.length && Math.max(...cases) > GUITAR_VOICING_MAX_FRET) return false;
+    return guitarCordesVoisines(byString) && guitarDoigts(byString).length <= GUITAR_MAX_FINGERS && guitarEcartMm(byString) <= GUITAR_ECART_MAX_MM;
+}
+
 // Les VRAIS doigtés d'un renversement ou d'un drop (décision du 13/11, « toutes tes idées sont bonnes ») : la MÊME forme — mêmes voix, même ordre, mêmes écarts entre les notes —
 // jouée n'importe où sur le manche, c'est-à-dire la voix exacte transposée d'une ou deux octaves. Un drop 2 de Cmaj7 se tient sur quatre cordes voisines à l'octave 3 comme à
 // l'octave 4 : seul le chercheur exact, qui ne connaissait que l'octave 3, n'en trouvait presque jamais (98 renversements sur 240 n'avaient aucun doigté). Les doigtés exacts
-// (décalage 0) restent EN TÊTE sans autre condition — c'est le choix délibéré de l'utilisateur ; les décalés doivent tenir sur des cordes voisines (guitarCordesVoisines) et
-// sont classés comme partout (position, doigts, écart, cordes à vide), une seule proposition par position et par jeu de cordes.
+// (décalage 0) restent EN TÊTE — c'est le choix délibéré de l'utilisateur. Tous doivent se poser pour de vrai (guitarFormeLogique, 28/12) et sont classés comme partout (position, doigts, écart, cordes à vide), une seule proposition par position et par jeu de cordes.
 function solveGuitarMemeForme(voiced, limit = GUITAR_MAX_SUGGESTIONS) {
-    const exacts = solveGuitarFingerings(voiced, 99);
+    const exacts = solveGuitarFingerings(voiced, 99).filter(guitarFormeLogique);
     const vus = new Set(exacts.map(fingeringShapeKey));
     const decales = [];
     for (const d of [-12, 12, -24, 24]) {
         const decale = voiced.map(v => Object.assign({}, v, { midi: v.midi + d }));
         for (const f of solveGuitarFingerings(decale, 99)) {
-            if (!guitarCordesVoisines(f) || !guitarFormeTenable(f)) continue;
-            // Même règle que solveGuitarVoicings : une corde à vide veut dire main au sillet, pas à la case 15 ; et une octave de manche suffit.
-            const frettees = f.filter(e => e && e.fret > 0).map(e => e.fret);
-            if (frettees.length && (Math.max(...frettees) > GUITAR_VOICING_MAX_FRET || (f.some(e => e && e.fret === 0) && Math.max(...frettees) > GUITAR_MAX_SPAN))) continue;
+            if (!guitarFormeLogique(f)) continue;
             const cle = fingeringShapeKey(f);
             if (vus.has(cle)) continue;
             vus.add(cle);
@@ -2678,8 +2675,8 @@ function guitarOrdreDesClasses(notes) {
 const GUITAR_MIN_STRINGS = 4;      // en dessous de quatre cordes, ce n'est plus un accord mais un fragment
 const GUITAR_MAX_KEY = 'harmohubMaxDoigtes';
 // Nombre de doigtés de guitare proposés au plus (réglable dans la roue des diagrammes, 14/11 : « régler le nombre d'accords qui me seront proposés pour la guitare »).
-// 4 par défaut : ce que le navigateur « 1/4 » sous le manche présentait d'abord ; la popover des doigtés en montre jusqu'à 8.
-let GUITAR_MAX_SUGGESTIONS = (() => { try { const n = parseInt(localStorage.getItem(GUITAR_MAX_KEY), 10); return n >= 2 && n <= 8 ? n : 4; } catch (e) { return 4; } })();
+// 6 au plus par défaut (4 avant le 28/12 : « en nombre suffisant et adéquat ») ; la plupart des accords en ont 4 ou 5, parce qu'on ne complète plus la liste avec ce qui se joue mal.
+let GUITAR_MAX_SUGGESTIONS = (() => { try { const n = parseInt(localStorage.getItem(GUITAR_MAX_KEY), 10); return n >= 2 && n <= 8 ? n : 6; } catch (e) { return 6; } })();
 // Une octave de manche suffit : au-delà de la 12e case, toute forme est le décalque exact de la même
 // forme une octave plus bas. Chercher jusqu'à GUITAR_MAX_FRET (15) revenait à proposer x-15-0-0-0-0
 // à côté de x-3-0-0-0-0 — deux fois le même doigté, dont un injouable, au lieu de deux positions.
@@ -2708,29 +2705,6 @@ function guitarChordPcs(root, quality) {
     return { rootPc, toutes, essentielles };
 }
 
-// Une corde à vide placée SOUS un barré ne sonne pas : le doigt à plat la touche au passage. Le premier
-// chercheur ne s'en préoccupait pas (il ne pouvait pas produire ce cas, ses hauteurs étant imposées) ;
-// celui-ci, qui compose librement, le rencontrerait sans arrêt. Renvoie true si la forme est réellement
-// tenable : nombre de doigts, écart, et cette corde à vide impossible.
-function guitarFormeTenable(byString, large = false) {
-    const s = guitarShapeScore(byString, large);
-    if (!s.valid) return false;
-    if (large) return true; // une corde à vide sous le barré a déjà fait compter des doigts séparés (guitarFingersNeeded)
-    const fretted = [];
-    byString.forEach((e, i) => { if (e && e.fret > 0) fretted.push({ i, fret: e.fret }); });
-    if (!fretted.length) return true;
-    const minFret = Math.min(...fretted.map(f => f.fret));
-    const atMin = fretted.filter(f => f.fret === minFret);
-    if (atMin.length < 2) return true;                       // pas de barré, rien ne couvre les voisines
-    const cordes = atMin.map(f => f.i);
-    const lo = Math.min(...cordes), hi = Math.max(...cordes);
-    for (let i = lo; i <= hi; i++) {
-        const e = byString[i];
-        if (e && e.fret === 0) return false;                  // corde à vide sous l'index à plat
-    }
-    return true;
-}
-
 // Comparaison lexicographique de deux critères de classement (le premier qui diffère tranche) —
 // écrite une fois plutôt qu'en chaîne de `||` illisible à cinq critères.
 function comparerRangs(a, b) {
@@ -2747,7 +2721,8 @@ function comparerRangs(a, b) {
 // basse) ou une basse différente (Fm7/D). RETOUR UTILISATEUR : « Pourquoi cet accord n'est-il pas jouable à la guitare ? C'est un accord commun » (un Fm7), « cela peut se jouer sur 4 ou
 // 5 cordes, pas obligatoirement les 6 ». La note grave est ce que l'oreille attend d'un renversement ou d'une basse ; les autres notes se répartissent librement, comme pour un accord
 // en position fondamentale. La note de basse, même étrangère à l'accord, est admise sur les cordes.
-function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basPc = null, ordreClasses = null, large = false) {
+// `ecartMax` : la main la plus ouverte qu'on accepte ; élargi en dernier recours pour les rares accords altérés qui ne tiennent pas autrement.
+function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basPc = null, ordreClasses = null, ecartMax = GUITAR_ECART_MAX_MM) {
     const { rootPc, toutes, essentielles } = guitarChordPcs(root, quality);
     if (!toutes.size) return [];
     const basse = basPc == null ? rootPc : (((basPc % 12) + 12) % 12);
@@ -2770,36 +2745,36 @@ function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basP
 
     const trouvees = [];
     const courant = new Array(6).fill(null);
-    // `etat` : 0 = on n'a encore touché aucune corde, 1 = on est dans le bloc de cordes jouées, 2 = le
-    // bloc est refermé. Les cordes jouées doivent rester CONTIGUËS : une corde étouffée au milieu se
-    // joue en l'assourdissant du doigt, une technique qu'on ne peut pas lire sur un diagramme et qu'un
-    // débutant ne devine pas — on ne propose que des formes qui se posent telles qu'elles se lisent.
+    // `etat` : 0 = on n'a encore touché aucune corde, 1 = on est dans le bloc de cordes jouées, 2 = le bloc est refermé, 3 = une corde sautée juste au-dessus de la basse.
+    // Les cordes jouées restent VOISINES, sauf cette seule corde (28/12) : 8-x-8-9-10-x est LA forme d'un C13, le doigt de la basse étouffe la corde d'à côté sans y penser et tous les
+    // recueils l'écrivent ainsi. Une corde étouffée plus loin, au milieu du bloc, reste refusée : elle ne se pose pas telle qu'elle se lit.
     (function poser(corde, etat, jouees, minF, maxF) {
         if (corde === 6) {
-            if (jouees < minCordes) return;
+            if (jouees < minCordes || etat === 3) return;
             const byString = courant.map((fret, i) => (fret == null ? null : { fret, midi: GUITAR_OPEN_MIDI[i] + fret }));
             // La note la plus GRAVE, pas la corde la plus grave : une corde à vide plus haut placée peut
             // très bien sonner plus bas que la corde d'en dessous frettée (mi grave case 8 = do3, mais
             // la corde de la à vide donne un la2, plus grave). Chercher la basse par numéro de corde
             // laissait passer des renversements déguisés — 8-0-0-9-11-0 pour un C13, basse la2.
-            const grave = Math.min(...byString.filter(e => e).map(e => e.midi));
+            const sons = byString.filter(e => e);
+            const grave = Math.min(...sons.map(e => e.midi));
             if ((((grave % 12) + 12) % 12) !== basse) return;   // la basse voulue : la fondamentale (voicing non renversé) ou, si on l'a demandé, une autre note
-            const pcs = new Set(byString.filter(e => e).map(e => (((e.midi % 12) + 12) % 12)));
+            const pcs = new Set(sons.map(e => (((e.midi % 12) + 12) % 12)));
             for (const pc of essentielles) if (!pcs.has(pc)) return;
-            if (basseEtrangere && byString.filter(e => e && (((e.midi % 12) + 12) % 12) === basse).length !== 1) return;
+            if (basseEtrangere && sons.filter(e => (((e.midi % 12) + 12) % 12) === basse).length !== 1) return;
             // Une corde à vide veut dire que la main est au SILLET. Elle ne coûte aucun doigt et
             // n'entre donc dans aucun écartement — c'est justement le piège : sans cette règle, un do
             // à la case 8 accompagné de quatre cordes à vide passait pour la forme la plus facile de
             // toutes, avec « un seul doigt ». Mêler cordes à vide et main haut sur le manche, ça existe
             // (les bourdons), mais aucun recueil d'accords n'en fait une position de référence.
-            const casesFrettees = byString.filter(e => e && e.fret > 0).map(e => e.fret);
-            const aVide = byString.some(e => e && e.fret === 0);
+            const casesFrettees = sons.filter(e => e.fret > 0).map(e => e.fret);
+            const aVide = sons.some(e => e.fret === 0);
             if (aVide && casesFrettees.length && Math.max(...casesFrettees) > GUITAR_MAX_SPAN) return;
-            if (!guitarFormeTenable(byString, large)) return;
-            trouvees.push(courant.slice());
+            if (guitarDoigts(byString).length > GUITAR_MAX_FINGERS || guitarEcartMm(byString) > ecartMax) return;
+            trouvees.push({ forme: courant.slice(), byString });
             return;
         }
-        poser(corde + 1, etat === 1 ? 2 : etat, jouees, minF, maxF);   // corde étouffée
+        if (etat !== 3) poser(corde + 1, etat === 1 ? (jouees === 1 ? 3 : 2) : etat, jouees, minF, maxF);   // corde étouffée
         if (etat === 2) return;                                        // le bloc est refermé, plus rien après
         for (const fret of parCorde[corde]) {
             // Une corde à vide ne demande aucun doigt : elle ne compte pas dans l'écart de la main.
@@ -2812,126 +2787,167 @@ function solveGuitarVoicings(root, quality, limit = GUITAR_MAX_SUGGESTIONS, basP
         }
     })(0, 0, 0, null, null);
 
-    // UNE forme par position de manche, la plus confortable : un recueil d'accords ne montre pas les
-    // quarante variantes de la case 3, il en montre une, et passe à la case suivante. Sans ce filtre,
-    // les quatre diagrammes proposés seraient quatre cousines de la même position — exactement ce que
-    // l'utilisateur reproche (« un seul diagramme »), en pire, puisque déguisé en choix.
-    //
-    // ORDRE : de la plus facile à la plus difficile, PAS de la case la plus basse à la plus haute. Un
-    // recueil imprimé range par position parce qu'on voit la page entière d'un coup ; ici le navigateur
-    // sous le manche n'en montre qu'UNE à la fois (« 1/4 »), et c'est la première qui fait office de
-    // proposition par défaut. Elle doit donc être celle qu'on tend spontanément — pour Cmaj9,
-    // x-3-0-0-0-0, un seul doigt, et non un écartement de quatre cases en première position.
-    const meilleureParPosition = new Map();
-    for (const forme of trouvees) {
-        const byString = forme.map((fret, i) => (fret == null ? null : { fret, midi: GUITAR_OPEN_MIDI[i] + fret }));
-        const s = guitarShapeScore(byString, large);
-        const cordes = forme.filter(f => f != null).length;
-        // Difficulté d'abord (doigts, puis écartement), qualité sonore ensuite (cordes qui sonnent,
-        // cordes à vide), position la plus basse pour départager deux formes équivalentes.
-        const rang = [s.fingers, s.span, -cordes, -s.openCount, s.position];
-        // Quand on cherche les « plus proches » d'un renversement (ordreClasses), garder le même ordre des voix au-dessus de la basse passe avant la facilité.
+    // UNE forme par position de manche : un recueil d'accords ne montre pas les quarante variantes de la case 3, il en montre une, et passe à la case suivante. La meilleure est la plus
+    // LOGIQUE à jouer (guitarCout), plus seulement celle qui demande le moins de doigts : à ce compte-là, trois cordes passaient avant l'accord entier.
+    const meilleures = new Map();
+    for (const { forme, byString } of trouvees) {
+        const rang = [guitarCout(byString, rootPc, toutes)];
+        // Quand on cherche les « plus proches » d'un renversement (ordreClasses), garder le même ordre des voix au-dessus de la basse passe avant tout le reste.
         if (ordreClasses) {
             const presentes = new Set(byString.filter(e => e).map(e => (((e.midi % 12) + 12) % 12)));
             const attendu = ordreClasses.filter(pc => presentes.has(pc)).join(',');
             rang.unshift(guitarOrdreDesClasses(byString).join(',') === attendu ? 0 : 1);
         }
-        const cle = guitarClePosition(byString);
-        const dejaLa = meilleureParPosition.get(cle);
-        if (!dejaLa || comparerRangs(rang, dejaLa.rang) < 0) meilleureParPosition.set(cle, { forme, rang });
+        const cle = guitarClePosition(byString), dejaLa = meilleures.get(cle);
+        if (!dejaLa || comparerRangs(rang, dejaLa.rang) < 0) meilleures.set(cle, { forme, rang });
     }
-    return [...meilleureParPosition.values()]
+    return [...meilleures.values()]
         .sort((a, b) => comparerRangs(a.rang, b.rang))
         .slice(0, limit)
         .map(v => v.forme);
 }
 
-// Formes ouvertes standard (celles apprises en tout premier, "école de musique") pour les tons qui
-// ont une forme dédiée bien connue — D, G et C n'ont pas de forme mobile simple (contrairement à
-// E/A ci-dessous), donc consignées telles quelles. E/A eux-mêmes n'ont pas besoin d'entrée ici : leur
-// forme ouverte est simplement leur gabarit de barré (voir BARRE_TEMPLATES) posé à la case 0.
-// Case par corde (grave -> aigu), `null` = corde étouffée. Vérifiées note à note contre les
-// intervalles de l'accord (voir les commentaires de dérivation dans la conversation de conception).
-const OPEN_SHAPES = {
-    'D:maj':   [null, null, 0, 2, 3, 2],
-    'D:min':   [null, null, 0, 2, 3, 1],
-    'D:dom7':  [null, null, 0, 2, 1, 2],
-    'G:maj':   [3, 2, 0, 0, 0, 3],
-    'G:dom7':  [3, 2, 0, 0, 0, 1],
-    'C:maj':   [null, 3, 2, 0, 1, 0],
-    'C:dom7':  [null, 3, 2, 3, 1, 0],
-};
+// Réglé sur 8 (« Nb diagrammes »), on a demandé à tout voir : la liste se remplit aussi avec ce qui se joue moins bien.
+const guitarPlancher = () => (GUITAR_MAX_SUGGESTIONS >= 8 ? GUITAR_MAX_SUGGESTIONS : Math.min(3, GUITAR_MAX_SUGGESTIONS));
+// Repères de guitarCout : une forme ouverte à 3,5 ou moins se joue tout de suite ; au-delà de 6,6, elle demande une contorsion qu'aucun recueil ne montrerait.
+const GUITAR_DE_BASE = new Set(['maj', 'min', 'dom7', 'maj7', 'min7', '6', 'm6']);
+const GUITAR_COUT_FACILE = 3.5, GUITAR_COUT_MAX = 6.6;
 
-// Gabarits de barré mobiles (les deux formes enseignées en premier pour jouer N'IMPORTE QUEL ton) :
-// forme E (fondamentale à la 6e corde) et forme A (fondamentale à la 5e corde), décalage de case
-// (barré) déduit de la tonique demandée. `null` = corde étouffée, nombre = décalage depuis le barré
-// (0 = à la hauteur du barré). Dérivées directement des accords ouverts E/Em/E7/Emaj7/Em7 et
-// A/Am/A7/Amaj7/Am7 (mêmes décalages, vérifiés note à note), donc fiables pour n'importe quel ton.
-//
-// 6/m6/dom9 ajoutés (retour utilisateur : « aucun accord n'est proposé pour Am6, il est bien jouable
-// à la guitare ») : le solveur exact (solveGuitarFingerings, seul recours pour une qualité absente
-// d'ici) exige la voix EXACTE que produit le voicing par défaut (empilement de tierces à l'octave 3),
-// et cette voix précise n'a tout simplement pas de doigté tenable (GUITAR_MAX_SPAN/GUITAR_MAX_FINGERS)
-// pour une bonne moitié des tons — pas un accord réellement injouable, juste CETTE disposition précise
-// des notes qui l'est. Les formes ci-dessous sont les vraies formes de barré enseignées pour ces
-// accords (Em6/Am6/E6/A6 « à vide » archi-connues ; E9 = la forme funk classique) : mêmes notes,
-// vérifiées une à une contre CHORD_INTERVALS (root/tierce/quinte/6e ou 9e), juste redistribuées sur
-// le manche pour rester jouables. Pas de forme A pour dom9 : aucune forme simple et fiable à
-// proposer sans risquer d'omettre la tierce (qui donne son caractère « dominant » à l'accord) — mieux
-// vaut laisser le solveur exact tenter sa chance que proposer une forme fausse.
-const BARRE_TEMPLATES = {
-    E: {
-        openPc: NOTES.indexOf('E'),
-        maj:  [0, 2, 2, 1, 0, 0],
-        min:  [0, 2, 2, 0, 0, 0],
-        dom7: [0, 2, 0, 1, 0, 0],
-        maj7: [0, 2, 1, 1, 0, 0],
-        min7: [0, 2, 0, 0, 0, 0],
-        '6':  [0, 2, 2, 1, 2, 0],
-        m6:   [0, 2, 2, 0, 2, 0],
-        dom9: [0, 2, 0, 1, 0, 2],
-        power: [0, 2, 2, null, null, null],
-        dom7sus4: [0, 2, 0, 2, 0, 0],
-    },
-    A: {
-        openPc: NOTES.indexOf('A'),
-        maj:  [null, 0, 2, 2, 2, 0],
-        min:  [null, 0, 2, 2, 1, 0],
-        dom7: [null, 0, 2, 0, 2, 0],
-        maj7: [null, 0, 2, 1, 2, 0],
-        min7: [null, 0, 2, 0, 1, 0],
-        '6':  [null, 0, 2, 2, 2, 2],
-        m6:   [null, 0, 2, 2, 1, 2],
-        power: [null, 0, 2, 2, null, null],
-        dom7sus4: [null, 0, 2, 0, 3, 0],
+// Ce que « logique » veut dire, en un nombre (plus petit = mieux) : peu de doigts, une main peu écartée, assez de cordes qui sonnent, toutes les notes de l'accord, le bas du manche.
+// Les poids ont été réglés en relisant à la main les propositions des 52 types d'accords, dans plusieurs tons, face aux formes des recueils.
+function guitarCout(byString, rootPc, toutes) {
+    const sons = byString.filter(e => e), midis = sons.map(e => e.midi).sort((a, b) => a - b), pcs = midis.map(m => ((m % 12) + 12) % 12);
+    const cases = sons.filter(e => e.fret > 0).map(e => e.fret), doigts = guitarDoigts(byString);
+    let cout = doigts.length + Math.max(0, guitarEcartMm(byString) - 60) / 14;
+    if (doigts.some(d => d.a > d.de + 1)) cout += 0.6;                                     // un vrai barré se paie, sans valoir un doigt de plus
+    cout += (cases.length ? Math.min(...cases) : 0) * 0.13;                                // le bas du manche d'abord
+    const aVide = sons.some(e => e.fret === 0), decalage = byString.find(e => e).fret - (cases.length ? Math.min(...cases) : 0);
+    if (!aVide && decalage > 1) cout += (decalage - 1) * 0.6;                              // la basse au petit doigt, l'index à plat deux cases plus bas (8-x-5-5-5-7) : une main à l'envers
+    cout += [3.3, 1.1][Math.max(3, sons.length) - 3] || 0;                                 // quatre cordes, un peu ; trois ne remplacent pas l'accord entier
+    cout -= Math.min(2, sons.filter(e => e.fret === 0).length) * 0.35;
+    cout += [...toutes].filter(pc => !pcs.includes(pc)).length * 0.9;                      // une note qui manque (quinte, neuvième sous la treizième)
+    const jouees = byString.map((e, i) => (e ? i : -1)).filter(i => i >= 0);
+    if (jouees[1] - jouees[0] > 1) cout += 1.2;                                            // la corde sautée au-dessus de la basse
+    for (let k = 1; k < midis.length; k++) {
+        const ecart = midis[k] - midis[k - 1];
+        if (ecart === 0) cout += 1.2;                                                      // la même note deux fois : une corde pour rien
+        else if (ecart === 1) cout += 1.5;                                                 // un frottement d'un demi-ton
+        else if (ecart === 2 && midis[k - 1] < 55) cout += 0.8;                            // deux notes serrées dans le grave : de la boue
+        else if (ecart > 12) cout += 0.8;
     }
-};
-const BARRE_QUALITIES = ['maj', 'min', 'dom7', 'maj7', 'min7', '6', 'm6', 'dom9', 'power', 'dom7sus4'];
+    // Doubler la fondamentale ou la quinte va de soi ; doubler une tierce, une septième ou une couleur alourdit.
+    toutes.forEach(pc => { if (pc !== rootPc && pc !== (rootPc + 7) % 12) cout += Math.max(0, pcs.filter(x => x === pc).length - 1) * 0.45; });
+    return cout;
+}
 
-// Formes « communément enseignées » pour un ton/qualité donné (ouverte quand elle existe, puis
-// gabarits de barré E et A décalés) — triées de la plus courante (position la plus basse) à la plus
-// rare. Tableau vide si la qualité n'a pas de forme standard répandue (accords étendus/rares) :
-// c'est alors le solveur exact (solveGuitarFingerings) qui prend le relais, voir guitarFingeringsForChord.
+// LE RECUEIL (28/12). Les formes que tout guitariste attend, consignées plutôt que devinées : elles ouvrent la liste, le chercheur ne fait que la compléter. Avant, seuls dix types
+// d'accords en avaient ; un C9 ne proposait pas x-3-2-3-3-3, un C13 pas 8-x-8-9-10-x, un Csus4 aucun de ses deux barrés.
+//
+// FORMES MOBILES, jouables dans tous les tons : la corde de la fondamentale (E = 6e, A = 5e, D = 4e), puis case par corde l'écart avec la fondamentale (x = corde étouffée).
+// « A x 0 -1 0 0 0 » posée sur do donne x-3-2-3-3-3. Chaque forme est vérifiée note à note par le banc `recueil_guitare` : que des notes de l'accord, la fondamentale en bas, rien
+// d'important qui manque, quatre doigts au plus.
+const GUITAR_FORMES = {
+    '6': ['E 0 x -1 1 0 x', 'A x 0 2 2 2 2', 'A x 0 -1 -1 -2 x', 'D x x 0 2 0 2'],
+    maj: ['E 0 2 2 1 0 0', 'A x 0 2 2 2 0', 'D x x 0 2 3 2'],
+    min: ['E 0 2 2 0 0 0', 'A x 0 2 2 1 0', 'D x x 0 2 3 1'],
+    dom7: ['E 0 2 0 1 0 0', 'A x 0 2 0 2 0', 'D x x 0 2 1 2', 'A x 0 -1 0 -2 x'],
+    maj7: ['E 0 x 1 1 0 x', 'A x 0 2 1 2 0', 'D x x 0 2 2 2'],
+    min7: ['E 0 2 0 0 0 0', 'A x 0 2 0 1 0', 'D x x 0 2 1 1'],
+    m6: ['E 0 x -1 0 0 x', 'A x 0 2 2 1 2', 'A x 0 -2 -1 -2 0', 'D x x 0 2 0 1'],
+    sus2: ['A x 0 2 2 0 0', 'D x x 0 2 3 0'],
+    sus4: ['E 0 2 2 2 0 0', 'A x 0 2 2 3 0', 'D x x 0 2 3 3'],
+    dim: ['A x 0 1 2 1 x', 'E 0 1 2 0 x x', 'D x x 0 1 3 1'],
+    dim7: ['A x 0 1 -1 1 x', 'E 0 x -1 0 -1 x', 'D x x 0 1 0 1'],
+    m7b5: ['A x 0 1 0 1 x', 'E 0 x 0 0 -1 x', 'D x x 0 1 1 1'],
+    aug: ['A x 0 -1 -2 -2 x', 'E 0 x 2 1 1 x', 'D x x 0 -1 -1 -2'],
+    add9: ['A x 0 -1 -3 0 x', 'D x x 0 -1 -2 0', 'E 0 2 2 1 0 2'],
+    madd9: ['D x x 0 -2 -2 0', 'E 0 2 2 0 0 2', 'A x 0 -2 -3 0 x'],
+    add11: ['A x 0 0 2 2 0', 'E 0 0 2 1 0 0'],
+    madd11: ['A x 0 0 2 1 0', 'E 0 0 2 0 0 0'],
+    maj9: ['A x 0 -1 1 0 x', 'D x x 0 -1 2 0', 'E 0 x 1 1 0 2', 'E 0 -1 1 -1 x x'],
+    m9: ['A x 0 -2 0 0 x', 'E 0 2 0 0 0 2', 'D x x 0 -2 1 0'],
+    dom9: ['A x 0 -1 0 0 0', 'E 0 2 0 1 0 2', 'D x x 0 -1 1 0'],
+    dom11: ['A x 0 0 0 0 0', 'E 0 x 0 -1 -2 -2', 'E 0 2 0 2 0 2', 'D x x 0 0 1 0'],
+    dom9sus4: ['A x 0 0 0 0 0', 'E 0 x 0 -1 -2 -2', 'E 0 2 0 2 0 2', 'D x x 0 0 1 0'],
+    dom13: ['E 0 x 0 1 2 x', 'A x 0 -1 0 2 2', 'A x 0 -1 0 0 2'],
+    maj13: ['E 0 x 1 1 2 x', 'A x 0 2 1 2 2', 'A x 0 -1 1 2 2'],
+    m13: ['E 0 x 0 0 2 x', 'A x 0 2 0 1 2'],
+    m11: ['E 0 x 0 0 -2 x', 'A x 0 0 0 1 0', 'E 0 0 0 0 0 0'],
+    m9b5: ['A x 0 -2 0 0 -1', 'E 0 x 0 0 -1 2'],
+    mmaj7: ['A x 0 2 1 1 0', 'E 0 2 1 0 0 0', 'D x x 0 2 2 1'],
+    mmaj9: ['A x 0 -2 1 0 x', 'E 0 2 1 0 0 2'],
+    dom7b9: ['A x 0 -1 0 -1 x', 'E 0 2 0 1 0 1', 'D x x 0 -1 1 -1'],
+    dom7s9: ['A x 0 -1 0 1 x', 'E 0 2 0 1 0 3', 'D x x 0 -1 1 1'],
+    dom7s11: ['A x 0 1 0 2 x', 'E 0 x 0 1 -1 x', 'D x x 0 1 1 2'],
+    dom7b5: ['A x 0 1 0 2 x', 'E 0 x 0 1 -1 x', 'D x x 0 1 1 2'],
+    dom7s5: ['E 0 x 0 1 1 x', 'A x 0 x 0 2 1', 'D x x 0 3 1 2'],
+    dom7b13: ['E 0 x 0 1 1 x', 'A x 0 x 0 2 1', 'D x x 0 3 1 2'],
+    dom7b9b13: ['A x 0 -1 0 -1 1', 'E 0 x 0 1 1 1'],
+    dom7alt: ['A x 0 -1 0 1 1', 'E 0 x 0 1 1 3'],
+    dom9s5: ['A x 0 -1 0 0 1', 'E 0 x 0 1 1 2'],
+    dom7b9s11: ['A x 0 -1 0 -1 -1'],
+    dom7s9s11: ['A x 0 -1 0 1 -1', 'E 0 -1 0 0 -1 x'],
+    dom9s11: ['A x 0 -1 0 0 -1', 'E 0 -1 0 -1 -1 x'],
+    dom13b9: ['E 0 x 0 1 2 1', 'A x 0 -1 0 -1 2'],
+    dom13s9: ['E 0 x 0 1 2 3'],
+    dom13s11: ['A x 0 1 0 2 2', 'E 0 1 0 1 2 0'],
+    dom7sus4: ['E 0 2 0 2 0 0', 'A x 0 2 0 3 0', 'D x x 0 2 1 3'],
+    dom7b9sus4: ['A x 0 0 0 -1 x', 'E 0 2 0 2 0 1'],
+    dom13sus4: ['A x 0 0 0 0 2', 'E 0 x 0 2 2 2'],
+    six9: ['A x 0 -1 -1 0 0', 'E 0 -1 -1 -1 0 0', 'D x x 0 -1 0 0'],
+    m69: ['A x 0 -2 -1 0 0', 'D x x 0 -2 0 0', 'E 0 -2 -1 -1 0 0'],
+    maj7s11: ['A x 0 1 1 2 x', 'E 0 x 1 1 -1 x', 'D x x 0 1 2 2'],
+    maj9s11: ['A x 0 -1 1 0 -1'],
+    maj7s5: ['E 0 x 1 1 1 x', 'A x 0 3 1 2 x', 'D x x 0 3 2 2'],
+    power: ['E 0 2 2 x x x', 'A x 0 2 2 x x', 'D x x 0 2 3 x'],
+};
+
+// FORMES OUVERTES, propres à un ton : celles qu'on apprend en premier. Un barré posé au sillet (E, A, Em, Am7…) n'a pas besoin d'y être, sa forme mobile y tombe toute seule.
+const GUITAR_FORMES_OUVERTES = {
+    'C:maj': 'x 3 2 0 1 0', 'G:maj': '3 2 0 0 0 3', 'D:maj': 'x x 0 2 3 2', 'D:min': 'x x 0 2 3 1', 'C:dom7': 'x 3 2 3 1 0', 'G:dom7': '3 2 0 0 0 1',
+    'D:dom7': 'x x 0 2 1 2', 'B:dom7': 'x 2 1 2 0 2', 'C:maj7': 'x 3 2 0 0 0', 'G:maj7': '3 2 0 0 0 2', 'F:maj7': 'x x 3 2 1 0', 'D:maj7': 'x x 0 2 2 2',
+    'E:maj7': '0 2 1 1 0 0', 'D:min7': 'x x 0 2 1 1', 'B:min7': 'x 2 0 2 0 2', 'C:6': 'x 3 2 2 1 0', 'G:6': '3 2 0 0 0 0', 'E:6': '0 2 2 1 2 0', 'D:6': 'x x 0 2 0 2',
+    'E:m6': '0 2 2 0 2 0', 'C:sus2': 'x 3 0 0 3 3', 'G:sus2': '3 0 0 0 3 3', 'D:sus2': 'x x 0 2 3 0', 'F:sus2': 'x x 3 0 1 1', 'E:sus2': '0 2 4 4 0 0',
+    'C:sus4': 'x 3 3 0 1 1', 'G:sus4': '3 3 0 0 1 3', 'D:sus4': 'x x 0 2 3 3', 'C:aug': 'x 3 2 1 1 0', 'E:aug': '0 3 2 1 1 0', 'G:aug': '3 2 1 0 0 3',
+    'C:add9': 'x 3 2 0 3 0', 'G:add9': '3 0 0 2 0 3', 'E:add9': '0 2 2 1 0 2', 'A:add9': 'x 0 2 4 2 0', 'F:add9': 'x x 3 2 1 3', 'A:madd9': 'x 0 2 4 1 0',
+    'E:madd9': '0 2 4 0 0 0', 'C:add11': 'x 3 3 0 1 0', 'G:add11': '3 2 0 0 1 3', 'C:maj9': 'x 3 0 0 0 0', 'E:m9': '0 2 0 0 0 2', 'A:m9': 'x 0 2 4 1 3',
+    'G:maj9': '3 0 0 2 0 2', 'A:maj9': 'x 0 2 4 2 4', 'A:dom9': 'x 0 2 4 2 3', 'E:dom9': '0 2 0 1 0 2', 'E:m7b5': '0 1 2 0 3 0', 'G:dom13': '3 2 3 0 0 0',
+    'A:dom13': 'x 0 2 0 2 2', 'E:dom13': '0 2 0 1 2 0', 'A:dom7b9': 'x 0 2 3 2 3', 'G:dom7sus4': '3 3 0 0 1 1', 'E:m11': '0 0 0 0 0 0', 'E:mmaj7': '0 2 1 0 0 0',
+    'G:six9': '3 0 0 0 0 0', 'E:six9': '0 2 2 1 2 2', 'A:six9': 'x 0 2 4 2 2', 'C:maj/E': '0 3 2 0 1 0', 'C:maj/G': '3 3 2 0 1 0', 'C:maj/B': 'x 2 2 0 1 0',
+    'C:maj/D': 'x x 0 0 1 0', 'C:maj/A#': 'x 1 2 0 1 0', 'G:maj/B': 'x 2 0 0 3 3', 'G:maj/D': 'x x 0 0 0 3', 'G:maj/F#': '2 x 0 0 0 3', 'G:maj/F': '1 x 0 0 0 3',
+    'G:maj/A': 'x 0 0 0 0 3', 'D:maj/F#': '2 0 0 2 3 2', 'D:maj/A': 'x 0 0 2 3 2', 'D:maj/C': 'x 3 0 2 3 2', 'D:maj/E': '0 x 0 2 3 2', 'D:maj/G': '3 x 0 2 3 2',
+    'A:maj/C#': 'x 4 2 2 2 0', 'A:maj/E': '0 0 2 2 2 0', 'A:maj/G': '3 0 2 2 2 0', 'A:maj/F#': '2 0 2 2 2 0', 'A:maj/B': 'x 2 2 2 2 0', 'A:maj/D': 'x x 0 2 2 0',
+    'E:maj/G#': '4 2 2 1 0 0', 'E:maj/B': 'x 2 2 1 0 0', 'E:maj/D': 'x x 0 1 0 0', 'E:maj/A': 'x 0 2 1 0 0', 'F:maj/A': 'x 0 3 2 1 1', 'F:maj/C': 'x 3 3 2 1 1',
+    'F:maj/G': '3 x 3 2 1 1', 'F:maj/E': '0 x 3 2 1 1', 'A:min/G': '3 0 2 2 1 0', 'A:min/F#': '2 0 2 2 1 0', 'A:min/E': '0 0 2 2 1 0', 'A:min/C': 'x 3 2 2 1 0',
+    'A:min/D': 'x x 0 2 1 0', 'A:min/F': 'x x 3 2 1 0', 'E:min/D': 'x x 0 0 0 0', 'E:min/B': 'x 2 2 0 0 0', 'E:min/G': '3 2 2 0 0 0', 'E:min/F#': '2 2 2 0 0 0',
+    'E:min/C': 'x 3 2 0 0 0', 'E:min/A': 'x 0 2 0 0 0', 'D:min/C': 'x 3 0 2 3 1', 'D:min/A': 'x 0 0 2 3 1', 'D:min/F': '1 x 0 2 3 1', 'D:min/B': 'x 2 0 2 3 1',
+    'D:min/G': '3 x 0 2 3 1', 'D:min/E': '0 x 0 2 3 1', 'G:dom7/B': 'x 2 0 0 0 1', 'D:dom7/F#': '2 x 0 2 1 2', 'C:dom7/E': '0 3 2 3 1 0', 'C:dom7/G': '3 x 2 3 1 0',
+    'A:min7/G': '3 0 2 0 1 0', 'A:min7/E': '0 0 2 0 1 0', 'C:maj7/B': 'x 2 2 0 1 0',
+};
+
+// Au-delà de la 14e case, une forme mobile n'est plus proposée (la même existe une octave plus bas ou sur une autre corde).
+const GUITAR_FORME_MAX_FRET = 14;
+
+// Formes « communément enseignées » pour un ton/qualité donné, dans l'ordre où on les essaie : l'ouverte quand elle existe, puis les formes mobiles, du bas du manche vers le haut. Tableau vide si le type n'en a pas : le chercheur prend alors tout le relais, voir guitarFingeringsForChord.
 function commonGuitarShapes(root, quality) {
     const rootPc = NOTES.indexOf(root);
-    const results = [];
-
-    const openShape = OPEN_SHAPES[`${root}:${quality}`];
-    if (openShape) results.push({ shape: openShape, pos: 0 });
-
-    if (BARRE_QUALITIES.includes(quality)) {
-        ['E', 'A'].forEach(name => {
-            const tpl = BARRE_TEMPLATES[name][quality];
-            if (!tpl) return;
-            const barreFret = ((rootPc - BARRE_TEMPLATES[name].openPc) % 12 + 12) % 12;
-            const shape = tpl.map(f => (f === null ? null : f + barreFret));
-            const key = shape.join(',');
-            if (results.some(r => r.shape.join(',') === key)) return; // déjà couvert (barreFret 0 == forme ouverte)
-            results.push({ shape, pos: barreFret });
-        });
-    }
-
-    return results.sort((a, b) => a.pos - b.pos).map(r => r.shape);
+    const { toutes } = guitarChordPcs(root, quality);
+    const lire = (texte) => texte.split(' ').map(c => (c === 'x' ? null : +c));
+    const vues = new Set(), mobiles = [];
+    const ouverte = GUITAR_FORMES_OUVERTES[`${root}:${quality}`] ? lire(GUITAR_FORMES_OUVERTES[`${root}:${quality}`]) : null;
+    if (ouverte) vues.add(ouverte.join(','));
+    (GUITAR_FORMES[quality] || []).forEach(ligne => {
+        const ecarts = lire(ligne.slice(2)), corde = 'EAD'.indexOf(ligne[0]);
+        let base = (((rootPc - GUITAR_OPEN_MIDI[corde]) % 12) + 12) % 12;
+        if (Math.min(...ecarts.filter(e => e !== null)) + base < 0) base += 12;
+        const forme = ecarts.map(e => (e === null ? null : e + base));
+        if (Math.max(...forme.filter(f => f !== null)) > GUITAR_FORME_MAX_FRET || vues.has(forme.join(','))) return;
+        vues.add(forme.join(','));
+        mobiles.push({ forme, pos: Math.min(...forme.filter(f => f)), cout: guitarCout(shapeToByString(forme, root, quality), rootPc, toutes) });
+    });
+    // Du bas du manche vers le haut, comme on les apprend ; à la même case, la plus facile.
+    mobiles.sort((a, b) => a.pos - b.pos || a.cout - b.cout);
+    return [...(ouverte ? [ouverte] : []), ...mobiles.map(m => m.forme)];
 }
 
 // Convertit une forme (case par corde, `null` = étouffée) en doigté { fret, midi, role } par corde,
@@ -2945,8 +2961,26 @@ function shapeToByString(shape, root, quality) {
         const midi = GUITAR_OPEN_MIDI[s] + fret;
         const pc = ((midi % 12) + 12) % 12;
         const match = intervals.find(iv => (((rootPc + iv.semi) % 12) + 12) % 12 === pc);
-        return { fret, midi, role: match ? match.role : 'ext' };
+        // La quinte juste qu'un 13 ou un m11 n'écrit pas (La 13 : x-0-2-0-2-2) reste une quinte, pas une couleur ajoutée.
+        return { fret, midi, role: match ? match.role : (pc === (rootPc + 7) % 12 ? 'fifth' : 'ext') };
     });
+}
+
+// Deux propositions qui se valent : la même position de manche (guitarClePosition), ou la même main sur la même corde grave à UNE corde aiguë près (x-3-2-0-x-x n'apprend rien à qui a
+// déjà x-3-2-0-1-0). Une liste de cousines n'est pas un choix.
+function guitarCousines(a, b) {
+    if (guitarClePosition(a) === guitarClePosition(b)) return true;
+    if (a.findIndex(e => e) !== b.findIndex(e => e)) return false;
+    const communes = a.map((e, i) => (e && b[i] ? e.fret === b[i].fret : null)).filter(v => v !== null);
+    return communes.every(Boolean) || a.filter((e, i) => (e ? e.fret : -1) !== (b[i] ? b[i].fret : -1)).length <= 1;
+}
+// Ajoute à `liste` les formes de `suite` qui ne font pas double emploi, jusqu'à `limite`.
+function guitarCompleter(liste, suite, limite) {
+    for (const f of suite) {
+        if (liste.length >= limite) break;
+        if (!liste.some(g => guitarCousines(f, g))) liste.push(f);
+    }
+    return liste;
 }
 
 // Clé de comparaison d'un doigté (case par corde, sous forme { fret } ou null) — sert à repérer si
@@ -3017,57 +3051,47 @@ function guitarFingeringsForChord(chord, lockedShape = chord.guitarLock) {
     const isPlainVoicing = chord.getEffectiveInversion() === 0 && !hasDrop && !chord.bass;
     let list;
     if (isPlainVoicing) {
-        // Les formes enseignées d'abord — ce sont celles qu'on apprend, et l'ordre d'un cours de
-        // guitare vaut mieux que n'importe quel classement calculé. Puis, pour compléter jusqu'aux
-        // quatre diagrammes que le navigateur sous le manche sait présenter, les positions que
-        // solveGuitarVoicings trouve ailleurs sur le manche : c'est exactement ce complément qui
-        // manquait (« un seul diagramme proposé […] alors qu'il est facilement jouable »), et pour
-        // les qualités sans forme enseignée — 9e, 11e, 13e, dim7, m7b5 — c'est la seule source.
-        const communes = commonGuitarShapes(chord.root, chord.quality)
-            .map(shape => shapeToByString(shape, chord.root, chord.quality));
-        // Écarter aussi les positions DÉJÀ occupées par une forme enseignée, pas seulement les doigtés
-        // identiques : sans cela, un Cmaj7 proposait x-3-5-4-5-3 puis x-3-5-4-5-x — la même forme à
-        // une corde près, comptée comme un deuxième choix. Une position de manche, une proposition.
-        const dejaLa = new Set(communes.map(fingeringShapeKey));
-        const dejaPris = new Set(communes.map(guitarClePosition));
-        const ailleurs = solveGuitarVoicings(chord.root, chord.quality)
-            .map(shape => shapeToByString(shape, chord.root, chord.quality))
-            .filter(f => !dejaLa.has(fingeringShapeKey(f)) && !dejaPris.has(guitarClePosition(f)));
-        list = [...communes, ...ailleurs].slice(0, GUITAR_MAX_SUGGESTIONS);
-        // Accords enrichis : cinq notes dont aucune ne peut partir, la plupart ne tiennent qu'avec un vrai barré (un doigt posé plus haut entre ses deux bouts, voir guitarFingersNeeded).
-        if (QUALITES_ENRICHIES.has(chord.quality) && list.length < GUITAR_MAX_SUGGESTIONS) {
-            const prises = new Set(list.map(guitarClePosition));
-            list = [...list, ...solveGuitarVoicings(chord.root, chord.quality, GUITAR_MAX_SUGGESTIONS, null, null, true)
-                .map(shape => shapeToByString(shape, chord.root, chord.quality)).filter(f => !prises.has(guitarClePosition(f)))].slice(0, GUITAR_MAX_SUGGESTIONS);
-        }
+        // Les formes du recueil d'abord — ce sont celles qu'on apprend, et l'ordre d'un cours de guitare vaut mieux que n'importe quel classement calculé. Puis le chercheur complète avec
+        // d'autres positions du manche, tant qu'elles n'en répètent pas une. `plancher` : jusqu'où l'on accepte aussi ce qui se joue moins bien.
+        const forme = f => shapeToByString(f, chord.root, chord.quality);
+        const plancher = guitarPlancher();
+        const recueil = commonGuitarShapes(chord.root, chord.quality).map(forme);
+        const ailleurs = chord.quality === 'power' ? [] : solveGuitarVoicings(chord.root, chord.quality, 24).map(forme);   // un accord de puissance, ce sont ses deux ou trois formes, rien d'autre
+        // Une forme ouverte vraiment facile, quand le recueil n'en a pas pour ce ton, prend la tête (Cmaj13 : x-3-0-2-0-0, deux doigts). Pas pour les accords de base : on y attend le barré.
+        const { rootPc, toutes } = guitarChordPcs(chord.root, chord.quality), cout = f => guitarCout(f, rootPc, toutes);
+        const auSillet = f => f.some(e => e && e.fret === 0);
+        const facile = recueil.some(auSillet) || GUITAR_DE_BASE.has(chord.quality) ? null : ailleurs.find(f => auSillet(f) && guitarDoigts(f).length <= 2 && cout(f) <= GUITAR_COUT_FACILE);
+        list = guitarCompleter(facile ? [facile] : [], recueil, GUITAR_MAX_SUGGESTIONS);
+        // « En nombre suffisant et adéquat » : on complète avec ce qui se joue bien ; le reste ne sert qu'à ne pas laisser un accord rare avec un ou deux diagrammes.
+        guitarCompleter(list, ailleurs.filter(f => cout(f) <= GUITAR_COUT_MAX), GUITAR_MAX_SUGGESTIONS);
+        guitarCompleter(list, ailleurs, plancher);
+        if (list.length < 2) guitarCompleter(list, solveGuitarVoicings(chord.root, chord.quality, 24, null, null, GUITAR_ECART_MAX_MM * 1.3).map(forme), 2);
         // Dernier recours : une qualité si particulière que même la recherche par classes de hauteur
         // ne trouve rien de tenable. Le solveur exact a encore sa chance — mieux vaut un doigté serré
         // que pas de diagramme du tout.
         if (!list.length) list = solveGuitarFingerings(chord.getVoiced());
     } else {
-        // Voicing PERSONNALISÉ (renversement, drop, basse imposée) : les doigtés EXACTS, à la note près, passent en premier — c'est le choix délibéré de l'utilisateur.
-        list = solveGuitarMemeForme(chord.getVoiced(), GUITAR_MAX_SUGGESTIONS);
-        // Mais exiger l'octave exacte de chaque note ne laisse presque rien à une main : 98 renversements sur 240, 283 accords sur basse sur 660 n'avaient AUCUN doigté
-        // (« Non jouable à la guitare » sur un Fm7 renversé). On complète donc avec des positions qui gardent la NOTE LA PLUS GRAVE et répartissent les autres librement
-        // (quatre à six cordes, la quinte juste pouvant manquer) — pour un drop, seulement quand il n'y a aucun doigté exact : sa disposition des voix est justement ce
-        // qu'il définit, on ne la noie pas dans des positions qui n'en ont que la basse.
-        const voix = chord.getVoiced();
-        if (voix.length && (hasDrop ? list.length === 0 : list.length < GUITAR_MAX_SUGGESTIONS)) {
-            // La basse est lue sur l'accord SANS ses notes libres : une note ajoutée au séquenceur plus bas que lui ne doit pas devenir la basse des doigtés.
-            const nu = new Chord(chord.root, chord.quality, chord.beats, chord.inversion, chord.drop, chord.octave, chord.bass, null, []);
-            const grave = nu.getVoiced()[0].midi;
-            const dejaLa = new Set(list.map(fingeringShapeKey));
-            const dejaPris = new Set(list.map(guitarClePosition));
-            const complement = solveGuitarVoicings(chord.root, chord.quality, GUITAR_MAX_SUGGESTIONS, grave, guitarOrdreDesClasses(nu.getVoiced()))
-                .map(shape => shapeToByString(shape, chord.root, chord.quality))
-                .filter(f => !dejaLa.has(fingeringShapeKey(f)) && !dejaPris.has(guitarClePosition(f)));
-            list = [...list, ...complement].slice(0, GUITAR_MAX_SUGGESTIONS);
-            // Accords enrichis renversés ou en drop : même complément que plus haut (vrai barré), quand il n'y a rien d'autre.
-            if (!list.length && QUALITES_ENRICHIES.has(chord.quality)) {
-                list = solveGuitarVoicings(chord.root, chord.quality, GUITAR_MAX_SUGGESTIONS, grave, guitarOrdreDesClasses(nu.getVoiced()), true)
-                    .map(shape => shapeToByString(shape, chord.root, chord.quality));
-            }
-        }
+        const nu = new Chord(chord.root, chord.quality, chord.beats, chord.inversion, chord.drop, chord.octave, chord.bass, null, []);
+        const grave = nu.getVoiced()[0].midi;   // lue sur l'accord SANS ses notes libres : une note ajoutée au séquenceur plus bas que lui ne doit pas devenir la basse des doigtés
+        const forme = f => shapeToByString(f, chord.root, chord.quality);
+        const { rootPc, toutes } = guitarChordPcs(chord.root, chord.quality), cout = f => guitarCout(f, rootPc, toutes);
+        // Un ACCORD SUR BASSE (C/E, D/F#, G/B) ne choisit que sa note grave, pas l'ordre des voix : la forme ouverte que tout le monde joue, puis les positions les plus logiques qui
+        // gardent cette basse (28/12 ; 0-3-2-0-1-0 et 2-0-0-2-3-2 arrivaient derrière des fragments). Un RENVERSEMENT ou un DROP est un choix de voix : ses doigtés exacts passent devant,
+        // comme décidé le 13/11, mais seulement ceux qui se posent vraiment (x-7-10-0-x-x, une corde à vide sous une main à la 10e case, ne se joue pas).
+        const plancher = guitarPlancher();
+        const surBasse = !!chord.bass && !hasDrop;
+        const connue = GUITAR_FORMES_OUVERTES[`${chord.root}:${chord.quality}/${NOTES[((grave % 12) + 12) % 12]}`];
+        const ouverte = connue && !hasDrop ? [forme(connue.split(' ').map(c => (c === 'x' ? null : +c)))] : [];
+        // Le fragment exact (x-2-0-0-x-x) s'efface devant la forme ouverte entière qui le contient (x-2-0-0-3-3).
+        const exacts = surBasse ? [] : solveGuitarMemeForme(chord.getVoiced(), 24).filter(f => !ouverte.some(o => guitarCousines(o, f)));
+        const libres = hasDrop && exacts.length ? [] : solveGuitarVoicings(chord.root, chord.quality, 24, grave, surBasse ? null : guitarOrdreDesClasses(nu.getVoiced())).map(forme);
+        list = guitarCompleter(surBasse ? ouverte : [], exacts, hasDrop ? GUITAR_MAX_SUGGESTIONS : Math.ceil(GUITAR_MAX_SUGGESTIONS / 2));
+        guitarCompleter(list, ouverte, GUITAR_MAX_SUGGESTIONS);
+        guitarCompleter(list, libres.filter(f => cout(f) <= GUITAR_COUT_MAX), GUITAR_MAX_SUGGESTIONS);
+        guitarCompleter(list, [...exacts, ...libres], plancher);
+        // Quelques accords altérés renversés (G9#11 sur sa quinte) ne tiennent que la main grande ouverte : plutôt cela qu'un diagramme vide.
+        if (!list.length) guitarCompleter(list, solveGuitarVoicings(chord.root, chord.quality, 24, grave, null, GUITAR_ECART_MAX_MM * 1.3).map(forme), 2);
+        if (!list.length) list = solveGuitarFingerings(chord.getVoiced());
     }
     // Mes doigtés avant les doigtés calculés ; le cadenas (ci-dessous) passe toujours avant eux (« le cadenas reste tel quel »). Un doigté déjà dans la liste n'y est pas compté deux fois.
     const miens = guitarMesDoigtes(chord);
@@ -15214,7 +15238,7 @@ class HarmoHubApp {
             <h3 class="settings-group-title">Diagrammes</h3>
             <div class="settings-select-row"><label title="Ce qu'on écrit sur les touches actives du clavier : le nom de la note ou son degré dans l'accord">Affichage piano</label>${seg('vues-mode-piano', 'mode', [['rien', 'Rien'], ['notes', 'Notes'], ['degres', 'Degrés']], this.pianoLabelMode)}</div>
             <div class="settings-select-row"><label title="Ce qu'on écrit dans les pastilles de la guitare : le nom de la note ou son degré dans l'accord">Affichage guitare</label>${seg('vues-mode-guitare', 'mode', [['rien', 'Rien'], ['notes', 'Notes'], ['degres', 'Degrés']], this.guitarLabelMode)}</div>
-            <div class="settings-select-row"><label title="Nombre de diagrammes de guitare proposés au plus pour un accord (le compteur « 1/4 » sous le manche)">Nb diagrammes</label>${seg('vues-max-doigtes', 'max', [[2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']], GUITAR_MAX_SUGGESTIONS)}</div>`;
+            <div class="settings-select-row"><label title="Nombre de diagrammes de guitare proposés au plus pour un accord (le compteur « 1/5 » sous le manche)">Nb diagrammes</label>${seg('vues-max-doigtes', 'max', [[2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']], GUITAR_MAX_SUGGESTIONS)}</div>`;
         pop.querySelectorAll('#vues-mode-piano [data-mode]').forEach(b => { b.onclick = () => this.setPianoLabelMode(b.dataset.mode); });
         pop.querySelectorAll('#vues-mode-guitare [data-mode]').forEach(b => { b.onclick = () => this.setGuitarLabelMode(b.dataset.mode); });
         pop.querySelectorAll('[data-max]').forEach(b => { b.onclick = () => this.setGuitarMax(+b.dataset.max); });
@@ -15225,7 +15249,7 @@ class HarmoHubApp {
     }
 
     setGuitarMax(n) {
-        GUITAR_MAX_SUGGESTIONS = n >= 2 && n <= 8 ? n : 4;
+        GUITAR_MAX_SUGGESTIONS = n >= 2 && n <= 8 ? n : 6;
         try { localStorage.setItem(GUITAR_MAX_KEY, String(GUITAR_MAX_SUGGESTIONS)); } catch (e) { /* stockage plein : vaut pour la session */ }
         document.querySelectorAll('#vues-max-doigtes [data-max]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.max === GUITAR_MAX_SUGGESTIONS)));
         // Recalcule la liste pour l'accord affiché.
@@ -16996,8 +17020,7 @@ class HarmoHubApp {
         // toute la largeur de la case, entre les deux cordes extrêmes couvertes — matérialise qu'il
         // faut appuyer avec TOUT le doigt à plat à cet endroit, pas juste du bout du doigt comme les
         // autres cases. Sous les repères/points de doigté dessinés ensuite (ordre du document SVG).
-        const barre = detectBarre(byString);
-        if (barre && barre.fret - baseFret >= 1 && barre.fret - baseFret <= FRET_WINDOW) {
+        doigtsAPlat(byString).filter(barre => barre.fret - baseFret >= 1 && barre.fret - baseFret <= FRET_WINDOW).forEach(barre => {
             const col = barre.fret - baseFret;
             const barreInset = 4; // légèrement moins large que la case de la frette, pour ne pas la toucher
             const bx = MARGIN_LEFT + (col - 1) * FRET_GAP + barreInset;
@@ -17006,13 +17029,14 @@ class HarmoHubApp {
             const barreFill = forPrint ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.14)';
             const barreStroke = forPrint ? 'rgba(0, 0, 0, 0.25)' : 'rgba(255, 255, 255, 0.3)';
             svg += `<rect x="${bx}" y="${byTop}" width="${FRET_GAP - barreInset * 2}" height="${byBottom - byTop}" rx="6" fill="${barreFill}" stroke="${barreStroke}" stroke-width="1"/>`;
-        }
+        });
         // Points de repère du manche (incrustations réelles d'une guitare), centrés dans la hauteur du
         // diagramme — un seul point pour les cases usuelles, deux pour l'octave (case 12/24) — avec le
         // numéro de case en dessous du manche, UNIQUEMENT là où il y a un point (pas de repère générique
         // de position, moins lisible et redondant).
         const midY = MARGIN_TOP + stringsSpan / 2;
-        const labelY = MARGIN_TOP + stringsSpan + 11;
+        // Le numéro passe SOUS la pastille de la corde grave (28/12) : à 11 px, un doigt posé là le cachait à moitié (« 3 » de G6/9, « 7 » de B7). À 16, il tient encore dans le dessin.
+        const labelY = MARGIN_TOP + stringsSpan + (forPrint ? 11 : 16);
         SINGLE_MARKERS.forEach(marker => {
             if (marker < baseFret + 1 || marker > baseFret + FRET_WINDOW) return;
             const x = MARGIN_LEFT + (marker - baseFret - 0.5) * FRET_GAP;

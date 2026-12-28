@@ -73,7 +73,7 @@ plan(ROOTS.length * QUALITIES.length * 3 + 2);
                         return intervals.some(iv => (((rootPc + iv.semi) % 12) + 12) % 12 === pc);
                     });
                     const rolesPresent = new Set(byString.filter(e => e).map(e => e.role));
-                    const hasAllEssentials = [...expectedRoles].every(r => rolesPresent.has(r));
+                    const hasAllEssentials = [...expectedRoles].every(r => r === 'fifth' || rolesPresent.has(r));   // 28/12 : la quinte juste peut tomber (A6 en x-12-11-11-10-x), jamais le reste
                     return { allMatch, hasAllEssentials };
                 });
                 return { nShapes: shapes.length, allMatch: perShape.every(p => p.allMatch), allEssentials: perShape.every(p => p.hasAllEssentials) };

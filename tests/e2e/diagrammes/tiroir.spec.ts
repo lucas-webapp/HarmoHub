@@ -146,20 +146,22 @@ test.describe('Tiroir clavier / guitare @diagrammes @ordinateur', () => {
     const page = await ouvrirAppli({ reglages: morceauDeux() });
     await boutonGuitare(page).click();
     await selectionner(page, 0, 1);
-    await expect.poll(async () => (await position(page)).total).toBe(4);
+    await expect.poll(async () => (await position(page)).total).toBeGreaterThanOrEqual(3);
+    const depart = (await position(page)).total;
+    expect(depart).toBeLessThanOrEqual(6);
     await reglagesDiagrammes(page).click();
     const nb = page.locator('#vues-max-doigtes');
-    await expect(nb.getByRole('radio', { name: '4' })).toBeChecked();
+    await expect(nb.getByRole('radio', { name: '6' })).toBeChecked();   // six au plus au départ (28/12)
     await nb.getByRole('radio', { name: '2' }).click();
     await expect(nb.getByRole('radio', { name: '2' })).toBeChecked();
     await expect(compteur(page)).toHaveText('1/2');
     await nb.getByRole('radio', { name: '8' }).click();
-    await expect.poll(async () => (await position(page)).total).toBeGreaterThan(4);
+    await expect.poll(async () => (await position(page)).total).toBeGreaterThan(depart);
     expect((await position(page)).total).toBeLessThanOrEqual(8);
     // le réglage survit à un rechargement
     await page.reload();
     await selectionner(page, 0, 1);
-    await expect.poll(async () => (await position(page)).total).toBeGreaterThan(4);
+    await expect.poll(async () => (await position(page)).total).toBeGreaterThan(depart);
   });
 
   test('la poignée du haut agrandit les diagrammes (jamais plus de 60 % de l\'écran), les réduit, et un double-clic rend la taille d\'origine', async ({ ouvrirAppli }) => {

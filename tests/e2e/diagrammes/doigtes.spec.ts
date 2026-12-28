@@ -10,19 +10,23 @@ const annuler = (page: import('@playwright/test').Page) => page.getByRole('butto
 const retablir = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Rétablir' }).first();
 
 test.describe('Doigtés de la guitare @diagrammes @ordinateur', () => {
-  test('le manche montre un doigté de l\'accord choisi et un compteur « 1/4 » ; Am7 et Dm7 n\'ont pas le même dessin @critique', async ({ ouvrirAppli }) => {
+  test('le manche montre un doigté de l\'accord choisi et un compteur « 1/n » ; Am7 et Dm7 n\'ont pas le même dessin @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: morceauDeux() });
     await boutonGuitare(page).click();
     await selectionner(page, 0, 1);
     await expect(guitare(page)).toBeVisible();
     await expect(nomAccord(page)).toHaveText('Am7');
-    expect(await position(page)).toEqual({ rang: 1, total: 4 });
+    // De trois à six propositions (28/12 : « en nombre suffisant et adéquat ») : les tests lisent le total au lieu de le supposer.
+    const am7 = await position(page);
+    expect(am7.rang).toBe(1);
+    expect(am7.total).toBeGreaterThanOrEqual(3);
+    expect(am7.total).toBeLessThanOrEqual(6);
     const d = await doigteDuManche(page);
     expect(d.notes.length).toBeGreaterThanOrEqual(3);
     const sigAm7 = await signature(page);
     await selectionner(page, 0, 2);
     await expect(nomAccord(page)).toHaveText('Dm7');
-    expect(await position(page)).toEqual({ rang: 1, total: 4 });
+    expect((await position(page)).rang).toBe(1);
     expect(await signature(page)).not.toBe(sigAm7);
   });
 
@@ -32,22 +36,22 @@ test.describe('Doigtés de la guitare @diagrammes @ordinateur', () => {
     await selectionner(page, 0, 1);
     await expect(precedent(page)).toBeEnabled();
     await expect(suivant(page)).toBeEnabled();
-    const vus: string[] = [await signature(page)];
-    for (let n = 2; n <= 4; n++) {
+    const vus: string[] = [await signature(page)], { total } = await position(page);
+    for (let n = 2; n <= total; n++) {
       await suivant(page).click();
-      await expect(compteur(page)).toHaveText(`${n}/4`);
+      await expect(compteur(page)).toHaveText(`${n}/${total}`);
       vus.push(await signature(page));
     }
-    expect(new Set(vus).size).toBe(4);                       // quatre doigtés différents
+    expect(new Set(vus).size).toBe(total);                   // tous différents
     await suivant(page).click();                              // après le dernier : le premier
-    await expect(compteur(page)).toHaveText('1/4');
+    await expect(compteur(page)).toHaveText(`1/${total}`);
     expect(await signature(page)).toBe(vus[0]);
     await precedent(page).click();                            // avant le premier : le dernier
-    await expect(compteur(page)).toHaveText('4/4');
-    expect(await signature(page)).toBe(vus[3]);
+    await expect(compteur(page)).toHaveText(`${total}/${total}`);
+    expect(await signature(page)).toBe(vus[total - 1]);
     await precedent(page).click();
-    await expect(compteur(page)).toHaveText('3/4');
-    expect(await signature(page)).toBe(vus[2]);
+    await expect(compteur(page)).toHaveText(`${total - 1}/${total}`);
+    expect(await signature(page)).toBe(vus[total - 2]);
   });
 
   test('changer de doigté ne touche pas au morceau : ni accord modifié, ni étape d\'annulation, ni case marquée', async ({ ouvrirAppli }) => {
@@ -55,7 +59,7 @@ test.describe('Doigtés de la guitare @diagrammes @ordinateur', () => {
     await boutonGuitare(page).click();
     await selectionner(page, 0, 1);
     await suivant(page).click();
-    await expect(compteur(page)).toHaveText('2/4');
+    await expect(compteur(page)).toHaveText(/^2\//);
     await expect(annuler(page)).toBeDisabled();
     await expect(pastilleCase(page, 0, 1)).toHaveCount(0);
     await expect(nomAccord(page)).toHaveText('Am7');
@@ -71,24 +75,29 @@ test.describe('Doigtés de la guitare @diagrammes @ordinateur', () => {
     await expect(listeDoigtes(page)).toBeVisible();
     await expect(compteur(page)).toHaveAttribute('aria-expanded', 'true');
     const boutons = listeDoigtes(page).getByRole('button');
-    await expect(boutons).toHaveCount(4);
+    const { total } = await position(page);
+    await expect(boutons).toHaveCount(total);
     await expect(doigteDeLaListe(page, 1)).toHaveAttribute('aria-pressed', 'true');
     await expect(doigteDeLaListe(page, 2)).toHaveAttribute('aria-pressed', 'false');
-    // les doigtés incomplets le disent
-    await expect(listeDoigtes(page).getByRole('button', { name: /sans quinte/ })).toHaveCount(2);
     const sig0 = await signature(page);
     await doigteDeLaListe(page, 3).click();
     await expect(listeDoigtes(page)).toBeHidden();
-    await expect(compteur(page)).toHaveText('3/4');
+    await expect(compteur(page)).toHaveText(`3/${total}`);
     expect(await signature(page)).not.toBe(sig0);
     // le doigté choisi est celui de la liste : on le retrouve avec les flèches
     const sig3 = await signature(page);
-    await suivant(page).click(); await suivant(page).click();      // 4, puis 1
-    await expect(compteur(page)).toHaveText('1/4');
+    for (let n = 3; n <= total; n++) await suivant(page).click();   // jusqu'au dernier, puis le premier
+    await expect(compteur(page)).toHaveText(`1/${total}`);
     expect(await signature(page)).toBe(sig0);
     await compteur(page).click();
     await doigteDeLaListe(page, 3).click();
     expect(await signature(page)).toBe(sig3);
+    // les doigtés incomplets le disent : le G7 sur quatre cordes (x-10-9-10-8-x) laisse tomber sa quinte
+    await selectionner(page, 0, 3);
+    await expect(nomAccord(page)).toHaveText('G7');
+    await compteur(page).click();
+    await expect(listeDoigtes(page).getByRole('button', { name: /sans quinte/ })).not.toHaveCount(0);
+    await expect(doigteDeLaListe(page, 1)).not.toHaveAccessibleName(/sans quinte/);
   });
 
   test('la liste des doigtés se ferme avec Échap, par un clic à côté, et un clic sur un autre accord de la grille', async ({ ouvrirAppli }) => {
@@ -279,6 +288,6 @@ test.describe('Doigtés de la guitare @diagrammes @ordinateur', () => {
     await page.keyboard.press('Escape');
     await expect(e).toBeHidden();
     expect(await signature(page)).toBe(sig);
-    await expect(compteur(page)).toHaveText('2/4');
+    await expect(compteur(page)).toHaveText(/^2\//);
   });
 });

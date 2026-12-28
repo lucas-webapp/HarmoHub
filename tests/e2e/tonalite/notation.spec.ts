@@ -56,6 +56,12 @@ test.describe('Notation : dièses et bémols selon la tonalité @tonalite', () =
     await expect.poll(() => noms(page)).toEqual(['D', 'C/E♭', 'E♭']);
   });
 
+  test('une basse qui est une note de l\'accord s\'écrit d\'après lui : D/F#, A/C#, E/G# en do majeur, jamais D/G♭ @critique', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ accords: [{ root: 'D', quality: 'maj' }] });
+    await taper(page, 'D/F#//A/C#//E/G#//Fm/Ab//G/B');
+    await expect.poll(() => noms(page)).toEqual(['D', 'D/F#', 'A/C#', 'E/G#', 'Fm/A♭', 'G/B']);
+  });
+
   test('T-03 : en mi majeur, la basse « F# » s\'écrit comme la fondamentale F# (« D/F# »), pas D/G♭', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ accords: [{ root: 'D', quality: '' }] });
     await choisir(page, 'E');

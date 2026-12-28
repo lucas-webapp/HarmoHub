@@ -7306,3 +7306,25 @@ Demandes : « expliquer degrés au survol (à paramétrer si besoin) » ; « rem
   grille (attrapé par `place-de-la-fenetre` au premier avant-envoi). Redimensionner la fenêtre du navigateur recalcule ; une largeur réglée à la poignée n'est pas touchée.
 - **Tests** : banc `degres_expliques`, `grille/degres-expliques.spec.ts` (9 cas) ; `affichage_grille` et `rythme_cases` adaptés aux nouvelles largeurs. **Sabotages** : onze, tous vus.
 - **Contrôles** : avant-envoi 520 verts, 69 bancs ciblés sans rouge. Un avant-envoi précédent a été perdu (112 « ERR_CONNECTION_REFUSED ») : les émulateurs s'étaient arrêtés en cours de route, rejoué en entier.
+
+## Session du 28/12 (suite) — les diagrammes de guitare, vérifiés
+
+Demande : « Prends le temps de bien vérifier les diagrammes à la guitare, et de proposer les plus logiques en nombre suffisant et adéquat ».
+
+- **Ce que le relevé montrait** (636 accords) : le chercheur comptait un doigt par corde et refusait qu'un doigt se pose devant l'index, donc écartait presque tous les barrés de recueil (Csus4 `x-3-5-5-6-3`, C9
+  `x-3-2-3-3-3`) ; des fragments de trois cordes passaient devant l'accord entier ; C/E n'ouvrait pas sur `0-3-2-0-1-0` ; un renversement pouvait commencer par une forme injouable (`x-7-10-0-x-x`).
+- **Un recueil** (`GUITAR_FORMES`, `GUITAR_FORMES_OUVERTES`) : au moins une forme mobile pour les 53 types, 112 formes ouvertes, dont les accords sur basse courants. Relu note à note dans les douze tons ; cela a
+  attrapé trois formes fausses de la première table (Amaj9 sans tierce, un maj13 à cinq doigts, Cmaj7/B sans son do).
+- **La main** (`guitarDoigts`, `guitarFormeLogique`) : l'index à plat, un autre doigt à plat sur deux cordes voisines ou en bout de forme, jamais sous une corde à vide ; l'écart se mesure en millimètres (100 au plus),
+  quatre cases ne se valant pas en bas et en haut du manche ; une corde étouffée seulement juste au-dessus de la basse.
+- **L'ordre** : la forme ouverte, puis le recueil du bas vers le haut du manche, puis d'autres positions tant qu'elles se jouent bien (`guitarCout`) et ne répètent pas une main déjà proposée.
+- **Le nombre** (décidé) : 6 au plus au départ (4 avant), en pratique 3 à 6, 4,6 en moyenne pour les accords courants ; 12 accords altérés rares n'en ont que deux ; un accord de puissance se limite à trois. Réglé sur 8,
+  l'appli montre aussi ce qui se joue moins bien.
+- **Accord sur basse** : la forme que tout le monde joue d'abord. **Renversement ou drop** : ses doigtés exacts passent toujours devant (décision du 13/11), mais seulement ceux qui se posent.
+- **Le dessin** : tous les doigts à plat se voient, plus seulement l'index ; Ré ouvert ne montre pas de barré ; le numéro de case n'est plus caché par la pastille de la corde grave.
+- **Trouvé en route** : en do majeur, la grille écrivait « D/G♭ », « A/D♭ », « E/A♭ » (le panneau écrivait juste). Une basse qui est une note de l'accord s'écrit maintenant d'après lui (`nomBasse`) : D/F#, A/C#, E/G#.
+  C/E♭ reste C/E♭.
+- **Tests** : banc `recueil_guitare` (23 vérifications) ; `diagrammes/formes-guitare.spec.ts` (3 cas) ; un cas dans `tonalite/notation` ; `accords_complexes_guitare`, `guitar_barre_shapes_6_9`, `moteur_doigtes` et cinq fichiers de
+  `diagrammes` réécrits (ils supposaient « 4 » propositions). Piège : un test marqué `@ordinateur @mobile` ne tourne NULLE PART ; pour tous les appareils, aucune étiquette.
+- **Sabotages** : seize, tous vus.
+- **Contrôles** : avant-envoi 522 verts ; 66 bancs ciblés, aucun rouge ; 172 verts sur les six autres appareils.

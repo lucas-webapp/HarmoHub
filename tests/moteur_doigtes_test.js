@@ -46,7 +46,7 @@ const graine = () => {
         const cas = (root, q, inv, drop) => {
             const c = new Chord(root, q, 4, inv, drop, 3, null, null, []);
             const voix = c.getVoiced();
-            const exacts = solveGuitarFingerings(voix, 99);
+            const exacts = solveGuitarFingerings(voix, 99).filter(guitarFormeLogique);   // 28/12 : exacts ET jouables (x-7-10-0-x-x ne l'est pas)
             const liste = guitarFingeringsForChord(c, null);
             const suite = liste.slice(exacts.length);
             const jouees = (f) => f.map((e, i) => (e ? i : -1)).filter(i => i >= 0);
@@ -72,7 +72,7 @@ const graine = () => {
             if (inv >= c.getIntervals().length) return;
             total++;
             if (!guitarFingeringsForChord(c, null).length) vides++;
-            if (solveGuitarMemeForme(c.getVoiced(), 8).length > solveGuitarFingerings(c.getVoiced(), 99).length) decales++;
+            if (solveGuitarMemeForme(c.getVoiced(), 8).length > solveGuitarFingerings(c.getVoiced(), 99).filter(guitarFormeLogique).length) decales++;
         })));
         return { total, vides, decales };
     });

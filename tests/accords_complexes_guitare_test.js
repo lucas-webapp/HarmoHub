@@ -44,20 +44,21 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
     const audit = await page.evaluate(() => {
         const defauts = [];
         const compte = {};
-        // 27/12 (accords enrichis) : ces accords de cinq notes ne tiennent qu'avec un vrai barré (d'autres doigts posés plus haut ENTRE ses deux bouts) ou un doigt à plat sur DEUX
+        // 27/12 pour les accords enrichis, 28/12 pour tous (« bien vérifier les diagrammes à la guitare ») : la plupart ne tiennent qu'avec un vrai barré (d'autres doigts posés plus haut ENTRE ses deux bouts) ou un doigt à plat sur DEUX
         // cordes voisines. La règle est réécrite ici, sans appeler l'appli : l'index couvre la case la plus basse d'un bout à l'autre s'il n'y a pas de corde à vide dessous.
         const doigtsVraiBarre = (forme) => {
             const f = forme.map((e, i) => ({ i, c: e ? e.fret : null })).filter(x => x.c > 0);
             if (!f.length) return 0;
             const bas = Math.min(...f.map(x => x.c)), enBas = f.filter(x => x.c === bas), de = enBas[0].i, a = enBas[enBas.length - 1].i;
-            const barre = enBas.length > 1 && forme.slice(de, a + 1).every(e => !e || e.fret > 0);
+            const barre = enBas.length > 1 && forme.slice(de).every(e => !e || e.fret > 0);
             let n = barre ? 1 : enBas.length;
             for (let i = 0; i < 6; i++) {
                 const c = forme[i] ? forme[i].fret : null;
                 if (!(c > bas)) continue;
                 let long = 1;
                 while (forme[i + long] && forme[i + long].fret === c) long++;
-                n += long === 2 ? 1 : long;   // deux cordes voisines : un doigt ; trois ou plus : un doigt chacune
+                const enBout = !forme.slice(i + long).some(e => e), vide = forme.slice(i + long).some(e => e && e.fret === 0);
+                n += long > 1 && !vide && (long === 2 || enBout) ? 1 : long;   // deux cordes voisines, ou trois et plus si rien ne sonne au-dessus : un doigt à plat
                 i += long - 1;
             }
             return n;
@@ -69,11 +70,14 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
             const rootPc = NOTES.indexOf(root);
             const ivs = CHORD_INTERVALS[qualite];
             const pcsAccord = new Set(ivs.map(iv => (((rootPc + iv.semi) % 12) + 12) % 12));
+            const admises = new Set(pcsAccord);   // 28/12 : la quinte juste qu'un 13 ou un m11 n'écrit pas y est sous-entendue (La 13 : x-0-2-0-2-2)
+            if (!ivs.some(iv => [6, 7, 8, 18, 20].includes(iv.semi))) admises.add((rootPc + 7) % 12);
             // Mêmes dispenses que guitarChordPcs, réécrites ici exprès : si le banc appelait la
             // fonction qu'il éprouve, il ne vérifierait plus rien (une règle fausse resterait verte).
             const essentiels = new Set(pcsAccord);
             if (pcsAccord.size >= 4 && ivs.some(iv => (((iv.semi % 12) + 12) % 12) === 7)) essentiels.delete((((rootPc + 7) % 12) + 12) % 12);
-            if (ivs.some(iv => iv.semi === 21) && ivs.some(iv => iv.semi === 14)) essentiels.delete((((rootPc + 2) % 12) + 12) % 12);
+            // La 9e tombe sous une 13e, et (28/12) sous une 11e mineure : Cm11 se joue x-3-3-3-4-3 ou 8-x-8-8-6-x.
+            if (ivs.some(iv => iv.semi === 21 || iv.semi === 17) && ivs.some(iv => iv.semi === 14)) essentiels.delete((((rootPc + 2) % 12) + 12) % 12);
             // Les formes enseignées (commonGuitarShapes) ne passent pas par le chercheur et ne sont
             // donc pas soumises à ses règles de main : on les identifie pour ne juger que les autres.
             const enseignees = new Set(commonGuitarShapes(root, qualite).map(f => f.map(x => (x == null ? 'x' : x)).join(',')));
@@ -82,18 +86,20 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
                 const jouees = forme.filter(e => e);
                 const pcs = new Set(jouees.map(e => (((e.midi % 12) + 12) % 12)));
                 const ou = `${root}${qualite} [${cle}]`;
-                if ([...pcs].some(pc => !pcsAccord.has(pc))) defauts.push(`${ou} note étrangère à l'accord`);
+                if ([...pcs].some(pc => !admises.has(pc))) defauts.push(`${ou} note étrangère à l'accord`);
                 if ([...essentiels].some(pc => !pcs.has(pc))) defauts.push(`${ou} degré essentiel absent`);
                 if ((((Math.min(...jouees.map(e => e.midi)) % 12) + 12) % 12) !== rootPc) defauts.push(`${ou} basse ≠ fondamentale`);
                 // Triade sur trois cordes, tétrade sur quatre (moteur du 14/11) : le plancher est le nombre de notes essentielles, au plus quatre.
                 if (jouees.length < Math.min(4, essentiels.size)) defauts.push(`${ou} ${jouees.length} cordes seulement`);
                 const idx = forme.map((e, i) => (e ? i : -1)).filter(i => i >= 0);
-                if (idx[idx.length - 1] - idx[0] + 1 !== idx.length) defauts.push(`${ou} cordes jouées non contiguës`);
+                // 28/12 : une corde sautée juste au-dessus de la basse est admise (8-x-8-9-10-x, le C13 de tous les recueils) ; ailleurs, jamais.
+                const trous = idx[idx.length - 1] - idx[0] + 1 - idx.length;
+                if (trous > 1 || (trous === 1 && idx[1] - idx[0] === 1)) defauts.push(`${ou} corde étouffée au milieu`);
                 if (enseignees.has(cle)) return;
                 const cases = jouees.filter(e => e.fret > 0).map(e => e.fret);
                 if (cases.length && Math.max(...cases) - Math.min(...cases) > GUITAR_MAX_SPAN) defauts.push(`${ou} écartement`);
                 if (cases.length && Math.max(...cases) > GUITAR_VOICING_MAX_FRET) defauts.push(`${ou} au-delà de la 12e case`);
-                if ((QUALITES_ENRICHIES.has(qualite) ? doigtsVraiBarre(forme) : guitarFingersNeeded(forme)) > GUITAR_MAX_FINGERS) defauts.push(`${ou} plus de quatre doigts`);
+                if (doigtsVraiBarre(forme) > GUITAR_MAX_FINGERS) defauts.push(`${ou} plus de quatre doigts`);
                 // Une corde à vide veut dire main au sillet : pas de case frettée au-delà de l'écart max.
                 if (jouees.some(e => e.fret === 0) && cases.length && Math.max(...cases) > GUITAR_MAX_SPAN) defauts.push(`${ou} corde à vide loin sur le manche`);
             });
@@ -134,7 +140,8 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
                 // Une position = la case la plus basse ET la corde la plus grave jouée (moteur du 14/11 : une forme par position et par jeu de cordes).
                 const pos = doigtes.map(f => {
                     const c = f.filter(e => e && e.fret > 0).map(e => e.fret);
-                    return (c.length ? Math.min(...c) : 0) + '|' + f.findIndex(e => e);
+                    // Une corde à vide met la main au sillet (28/12) : Csus2 ouvert (x-3-0-0-3-3) et barré (x-3-5-5-3-3) sont deux positions.
+                    return (f.some(e => e && e.fret === 0) || !c.length ? 0 : Math.min(...c)) + '|' + f.findIndex(e => e);
                 });
                 parTon[root] = { n: doigtes.length, distinctes: new Set(pos).size };
             });
@@ -164,14 +171,16 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
     // ne sonne que des notes de l'accord (plus la basse). Renversement, drop, basse imposée — trois personnalisations, trois vérifications.
     const fidelite = await page.evaluate(() => {
         const cas = [
-            { libelle: 'renversement', accord: new Chord('C', 'maj7', 4, 1, 'none', 3, null, null, []) },
+            { libelle: 'renversement', accord: new Chord('C', 'maj', 4, 1, 'none', 3, null, null, []) },
             { libelle: 'drop2', accord: new Chord('C', 'maj7', 4, 0, 'drop2', 3, null, null, []) },
             { libelle: 'basse imposée', accord: new Chord('C', 'maj', 4, 0, 'none', 3, 'E', null, []) },
         ];
         const cle = (f) => f.map(e => (e ? e.fret : 'x')).join('-');
         return cas.map(({ libelle, accord }) => {
             const doigtes = guitarFingeringsForChord(accord, null);
-            const exacts = solveGuitarFingerings(accord.getVoiced());
+            // 28/12 : en tête, les exacts QUI SE POSENT (x-7-10-0-x-x, une corde à vide sous une main à la 10e case, ouvrait la liste) ; un accord sur basse, lui, ouvre sur la forme que tout
+            // le monde joue, parce qu'il ne choisit que sa note grave.
+            const exacts = accord.bass ? [] : solveGuitarFingerings(accord.getVoiced()).filter(guitarFormeLogique).slice(0, 3);
             const voix = accord.getVoiced().map(v => v.midi);
             const basPc = ((Math.min(...voix) % 12) + 12) % 12;
             const enTete = exacts.every((f, i) => doigtes[i] && cle(doigtes[i]) === cle(f));
@@ -179,7 +188,7 @@ plan(RACINES.length * 2 + COMPLEXES.length * 2 + 30);
             return { libelle, n: doigtes.length, nExacts: exacts.length, enTete, bonneBasse };
         });
     });
-    fidelite.forEach(c => check(c.n > 0 && c.enTete && c.bonneBasse,
+    fidelite.forEach(c => check(c.n > 0 && c.enTete && c.bonneBasse && (c.libelle === 'basse imposée' || c.nExacts > 0),
         `voicing personnalisé (${c.libelle}) : ${c.nExacts} doigté(s) exact(s) en tête, ${c.n} au total, tous sur la bonne note grave`));
 
     // ---------- LE CAS SIGNALÉ : Fm7, renversé ou sur une basse (13/11) ----------

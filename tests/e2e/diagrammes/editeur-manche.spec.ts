@@ -4,7 +4,7 @@
 import { test, expect } from '../support/fixtures';
 import {
   morceauDeux, caseN, noms, selectionner, boutonGuitare, guitare, compteur, cadenas, suivant, pastilleCase, nomAccord, signature, doigteDuManche,
-  editeur, ongletDessin, ongletNom, manche, jouer, valider, resultat, champNom, validerNom, fermerEditeur, ouvrirEditeur, poserNote, poserDoigte, rondsDuManche,
+  position, editeur, ongletDessin, ongletNom, manche, jouer, valider, resultat, champNom, validerNom, fermerEditeur, ouvrirEditeur, poserNote, poserDoigte, rondsDuManche,
   candidats, substitut, retirerSubstitut, envoyer, substituer,
 } from './aide-diagrammes';
 import type { Page } from '@playwright/test';
@@ -70,14 +70,15 @@ test.describe('Édition manuelle du manche @diagrammes @ordinateur', () => {
     await selectionner(page, 0, 1);
     await ouvrirEditeur(page);
     const compteurFenetre = page.locator('#guitar-edit-nav-label');
-    await expect(compteurFenetre).toHaveText('1/4');
+    const { total } = await position(page);
+    await expect(compteurFenetre).toHaveText(`1/${total}`);
     const avant = await uniques(page);
     await page.locator('#guitar-edit-next').click();
-    await expect(compteurFenetre).toHaveText('2/4');
-    await expect(compteur(page)).toHaveText('2/4');
+    await expect(compteurFenetre).toHaveText(`2/${total}`);
+    await expect(compteur(page)).toHaveText(`2/${total}`);
     expect(await uniques(page)).not.toEqual(avant);
     await page.locator('#guitar-edit-prev').click();
-    await expect(compteurFenetre).toHaveText('1/4');
+    await expect(compteurFenetre).toHaveText(`1/${total}`);
     expect(await uniques(page)).toEqual(avant);
   });
 
