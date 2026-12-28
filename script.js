@@ -2160,6 +2160,57 @@ function diatonicNumeralFor(diff, keyMode) {
     return numeral;
 }
 
+// CE QUE VEUT DIRE UN DEGRÉ (27/12, revue « musicien professionnel » : « expliquer degrés au survol (à paramétrer si besoin) »). « V7 » n'apprend rien à qui ne connaît pas les degrés : on
+// dit son rôle et ce qu'il annonce, avec les accords de la tonalité (« veut revenir sur C »), jamais de la théorie seule. Rend { titre, texte }, ou null (« N.C. »).
+// Ne juge que l'accord de trois sons : la 7e, la 9e… colorent un degré, elles ne changent pas son rôle.
+function expliquerDegre(keyRoot, keyMode, chordRoot, quality) {
+    if (quality === 'nc') return null;
+    const mode = MODE_SCALES[keyMode] ? keyMode : 'maj', gamme = MODE_SCALES[mode], mineur = mode === 'min';
+    const pcTon = NOTES.indexOf(keyRoot), diff = (NOTES.indexOf(chordRoot) - pcTon + 12) % 12, bemols = useFlatsForKey(pcTon, mode);
+    const ton = tonaliteCourte(pcTon, mode);
+    const joli = (t) => t.replace('#', '♯');
+    // L'accord de trois sons de la tonalité posé `d` demi-tons au-dessus de la tonique, tel qu'on l'écrit (« Am », « G », « B° »).
+    const degre = (d) => { const n = (d + 12) % 12, q = MODE_ROMAN_TABLES[mode].qualityMap[n]; return joli(noteNameForPc(pcTon + n, bemols)) + (q === 'min' ? 'm' : q === 'dim' ? '°' : ''); };
+    const tonique = degre(0), dominante = joli(noteNameForPc(pcTon + 7, bemols));
+    const son = (role) => { const x = (CHORD_INTERVALS[quality] || CHORD_INTERVALS.maj).find(n => n.role === role); return x ? x.semi : null; };
+    const tierce = son('third'), quinte = son('fifth');   // l'une ou l'autre manque dans C5 ou Csus4
+    const triade = [0, tierce, quinte].filter(n => n != null).map(n => (diff + n) % 12);
+    const dans = (g) => triade.every(n => g.includes(n));
+
+    // La dominante d'un autre degré (« V7/V ») : même règle que getRomanNumeral.
+    const cible = (diff + 5) % 12;
+    if (QUALITES_DOMINANTES.has(quality) && diff !== 7 && gamme.includes(cible)) {
+        return { titre: `Dominante de ${degre(cible)}`, texte: diff === 0 ? `Tension vers ${degre(cible)}. Dans un blues, c'est la tonique.` : `Tension : appelle ${degre(cible)}, le ${diatonicNumeralFor(cible, mode)}.` };
+    }
+    if (diff === 7 && tierce !== 3) return { titre: 'Dominante', texte: `Tension : veut revenir sur ${tonique}.` };
+    if (diff === 11 && (mineur || dans(gamme)) && quinte === 6) return { titre: 'Sensible', texte: `Forte tension : veut monter sur ${tonique}.` };
+    if (dans(gamme)) {
+        if (diff === 0) return { titre: 'Tonique', texte: 'Le repos : le morceau s\'y pose.' };
+        const ROLES = {
+            maj: { 2: ['Sous-dominante', `Prépare ${dominante}.`], 4: ['Proche de la tonique', `Couleur douce, mène souvent à ${degre(9)}.`],
+                5: ['Sous-dominante', `S'éloigne du repos : mène à ${dominante} ou revient sur ${tonique}.`], 9: ['Relatif mineur', `Presque les notes de ${tonique}, en plus sombre.`] },
+            min: { 2: ['Sous-dominante', `Prépare ${dominante}.`], 3: ['Relatif majeur', `Presque les notes de ${tonique}, en plus clair.`],
+                5: ['Sous-dominante', `S'éloigne du repos : mène à ${dominante} ou revient sur ${tonique}.`], 7: ['Dominante douce', `Revient sur ${tonique} sans grande tension.`],
+                8: ['Proche de la tonique', `Couleur plus claire, mène souvent à ${degre(10)}.`], 10: ['Sous-tonique', `Mène à ${degre(3)}, ou remonte sur ${tonique}.`] },
+        };
+        const role = (ROLES[mode] || {})[diff];
+        if (role) return { titre: role[0], texte: role[1] };
+        // Les autres modes : l'accord qui les fait entendre, sinon son rang.
+        const COULEUR = { dorian: 5, phrygian: 1, lydian: 2, mixolydian: 10, locrian: 0 };
+        if (COULEUR[mode] === diff) return { titre: 'Couleur du mode', texte: `C'est lui qui fait entendre ${ton}.` };
+        return { titre: `${gamme.indexOf(diff) + 1}e degré`, texte: `Un accord de la gamme de ${ton}.` };
+    }
+    // Hors de la gamme : emprunté au ton du même nom, sinon ce vers quoi il pousse.
+    const homonyme = mode === 'maj' ? 'min' : mineur ? 'maj' : null;
+    if (homonyme && dans(MODE_SCALES[homonyme])) return { titre: `Emprunté à ${tonaliteCourte(pcTon, homonyme)}`, texte: `Couleur plus ${mineur ? 'claire' : 'sombre'}, le temps d'un accord.` };
+    if (quinte === 6 && gamme.includes((diff + 1) % 12)) return { titre: 'Accord de passage', texte: `Tension : glisse vers ${degre(diff + 1)}.` };
+    const stable = (n) => gamme.includes((n + 12) % 12) && MODE_ROMAN_TABLES[mode].qualityMap[(n + 12) % 12] !== 'dim';   // un accord sur lequel on peut se poser
+    if (QUALITES_DOMINANTES.has(quality) && stable(diff - 1)) return { titre: 'Dominante de substitution', texte: `Tension : glisse d'un demi-ton vers ${degre(diff - 1)}.` };
+    if (diff === 1 && tierce === 4 && quinte === 7) return { titre: 'Accord napolitain', texte: `Couleur sombre : prépare ${dominante}.` };
+    if (tierce === 4 && quinte >= 7 && stable(cible)) return { titre: 'Hors de la gamme', texte: `Pousse vers ${degre(cible)}, comme une dominante.` };
+    return { titre: 'Hors de la gamme', texte: `Une couleur étrangère à ${ton}.` };
+}
+
 class Chord {
     constructor(root, quality, beats, inversion, drop, octave = 3, bass = null, guitarLock = null, extraNotes = null) {
         this.root = root;
@@ -3292,6 +3343,7 @@ const BOUCLE_APPUI_LONG_MS = 500;
 
 const METRONOME_SUBDIVISION_KEY = 'harmohubMetronomeSubdivision';
 const SHOW_ROMAN_KEY = 'harmohubShowRomanNumerals';
+const EXPLIQUER_DEGRES_KEY = 'harmohubExpliquerDegres';
 // Les petits carrés du rythme dans les cases, en affichage Détaillé (refonte, lot 5b) : « c'est pas débile, je pense qu'on peut les garder avec une option
 // dans les paramètres pour les afficher ou pas ». Allumé par défaut (choisir Détaillé est déjà un choix). Synchronisé, comme les degrés.
 // Date de dernière modification à côté du nom des morceaux (liste déroulante ET fenêtre « Mes
@@ -4506,6 +4558,7 @@ class HarmoHubApp {
         // dernier reprenant toujours ce qui est affiché à l'écran plutôt qu'un réglage à part (voir
         // loadProgression et buildPrintExportHtml).
         this.showRomanNumerals = localStorage.getItem(SHOW_ROMAN_KEY) !== '0';
+        this.expliquerDegres = localStorage.getItem(EXPLIQUER_DEGRES_KEY) !== '0';
         // Fonction harmonique (T/SD/D, voir chordFunction) partageant la même ligne que le chiffrage
         // romain — DÉSACTIVÉE par défaut (voir SHOW_CHORD_FUNCTION_KEY), contrairement à celui-ci.
         this.showChordFunction = localStorage.getItem(SHOW_CHORD_FUNCTION_KEY) === '1';
@@ -5395,6 +5448,7 @@ class HarmoHubApp {
         // départageaient ce réglage de celui de la vue plein écran ont disparu avec elle : il n'y a
         // plus qu'une seule grille, donc plus de risque qu'un même geste zoome deux réglages.
         this._bindZoomButtons('classicGrid', { inH: 'classic-grid-in-h', outH: 'classic-grid-out-h', inV: 'classic-grid-in-v', outV: 'classic-grid-out-v' });
+        this.setupExplicationDegres();
         this.setupAffichageGrille(); // lot 5a : Compact / Normal / Détaillé, fenêtre centrée, poignées
         this._bindCtrlWheelZoom('progression-sections', 'classicGrid');
         this.setupPinchZoom(document.getElementById('progression-sections'), 'classicGrid');
@@ -9412,7 +9466,7 @@ class HarmoHubApp {
                     }
                     const sep = (romanPart && funcPart) ? '<span class="row-extra-sep">·</span>' : '';
                     return `
-                    <div class="row-roman" style="grid-column: ${s.col + 1} / span ${s.span}; grid-row: ${s.row * rowsPerGroup + 1};">${romanPart}${sep}${funcPart}</div>`;
+                    <div class="row-roman" style="grid-column: ${s.col + 1} / span ${s.span}; grid-row: ${s.row * rowsPerGroup + 1};">${romanPart ? `<span class="row-degre" data-section="${si}" data-index="${s.index}">${romanPart}</span>` : ''}${sep}${funcPart}</div>`;
                 }).join('') : '') + cells.filter(s => s.barStart).map(s => `
                     <div class="row-measure${resizeReachedBar === s.barNumber ? ' row-measure-reached' : ''}" style="grid-column: ${s.col + 1} / span 1; grid-row: ${s.row * rowsPerGroup + rowsPerGroup};">${s.barNumber}</div>`
                 ).join('') + cells.flatMap(s => s.innerBars.map(ib => `
@@ -10806,7 +10860,7 @@ class HarmoHubApp {
             `<div class="bulle-tete">`
             + `<button type="button" class="bulle-nav" data-bulle="prec" aria-label="Accord précédent" title="Accord précédent"${z.index > 0 ? '' : ' disabled'}>${chevron('M15 6l-6 6 6 6')}</button>`
             + `<span class="bulle-nom" title="Ctrl+Z annule toute la bulle d'un coup · double-clic sur la case : taper le nom · bord droit de la case : tirer pour la durée">${flatTight(escapeHtml(label))}</span>`
-            + (deg ? `<span class="bulle-degre">${escapeHtml(deg)}</span>` : '')
+            + (deg ? `<span class="bulle-degre"${this.titreDegre(infos.data)}>${escapeHtml(deg)}</span>` : '')
             + `<span class="bulle-ou">${escapeHtml(ou)}</span>`
             + `<button type="button" class="bulle-nav bulle-suiv" data-bulle="suiv" aria-label="Accord suivant" title="Accord suivant"${z.index < dernier ? '' : ' disabled'}>${chevron('M9 6l6 6-6 6')}</button>`
             + `<button type="button" class="bulle-nav" data-bulle="fermer" aria-label="Fermer" title="Fermer (Échap)">${chevron('M6 6l12 12M18 6L6 18')}</button>`
@@ -12052,6 +12106,60 @@ class HarmoHubApp {
     // (hauteur des cases, 30 à 160 px), double-clic = valeurs d'origine ». Rien de neuf sous le capot : les affichages règlent les DEUX échelles de grille
     // qui existaient déjà (enregistrées dans le morceau, synchronisées, rendues par loadProgression) ; la poignée du bas règle l'échelle verticale ;
     // seule la largeur de la fenêtre est une donnée nouvelle (grilleLargeur, par morceau aussi).
+    // Le degré survolé s'explique dans une petite bulle, après un court arrêt de la souris (traverser la grille n'en fait pas clignoter une par accord). Ordinateur : il n'y a pas de survol au doigt.
+    // Le degré se trouve par sa POSITION, il ne reçoit pas la souris lui-même : la règle des mesures de la ligne du dessus le recouvre exprès, pour que la plage à boucler se trace sans viser.
+    setupExplicationDegres() {
+        const hote = document.getElementById('progression-sections');
+        if (!hote) return;
+        let vise = null, minuterie = 0;
+        const cacher = () => { clearTimeout(minuterie); vise = null; const b = document.getElementById('explication-degre'); if (b) b.hidden = true; };
+        hote.addEventListener('pointermove', (e) => {
+            const grille = e.pointerType === 'mouse' && !e.buttons && this.expliquerDegres && this.bulleDisponible() && !e.target.closest('.grid-cell') && e.target.closest('.chord-grid');
+            const d = grille ? [...grille.querySelectorAll('.row-degre')].find(x => {
+                const r = x.getBoundingClientRect();
+                return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top && e.clientY <= r.bottom;
+            }) : null;
+            if (d === vise) return;
+            cacher();
+            if (!d) return;
+            vise = d;
+            minuterie = setTimeout(() => { if (d.isConnected) this.montrerExplicationDegre(d); }, 250);
+        });
+        hote.addEventListener('pointerleave', cacher);
+        ['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, cacher, { capture: true, passive: true }));
+    }
+
+    // La même explication, en infobulle ordinaire, sur la pastille de degré de la fenêtre d'accord.
+    titreDegre(c) {
+        const dit = this.expliquerDegres && expliquerDegre(document.getElementById('global-root').value, document.getElementById('global-mode').value, c.root, c.quality);
+        return dit ? ` title="${escapeHtml(`${dit.titre}. ${dit.texte}`)}"` : '';
+    }
+
+    montrerExplicationDegre(el) {
+        const sec = loadProgressionSections()[+el.dataset.section], c = sec && sec.chords[+el.dataset.index];
+        const root = document.getElementById('global-root').value, mode = document.getElementById('global-mode').value;
+        const dit = c && expliquerDegre(root, mode, c.root, c.quality);
+        if (!dit) return;
+        let b = document.getElementById('explication-degre');
+        if (!b) {
+            b = document.createElement('div');
+            b.id = 'explication-degre'; b.className = 'explication-degre'; b.setAttribute('role', 'tooltip');
+            document.body.appendChild(b);
+        }
+        b.innerHTML = `<strong>${escapeHtml(el.textContent)} en ${escapeHtml(tonaliteCourte(NOTES.indexOf(root), mode))} · ${escapeHtml(dit.titre)}</strong><span>${escapeHtml(dit.texte)}</span>`;
+        b.hidden = false;
+        const r = el.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+        b.style.left = `${Math.round(Math.max(8, Math.min(r.left - 8, window.innerWidth - w - 8)))}px`;
+        b.style.top = `${Math.round(r.top - h - 6 >= 8 ? r.top - h - 6 : r.bottom + 6)}px`;
+    }
+
+    setExpliquerDegres(on) {
+        this.expliquerDegres = on;
+        localStorage.setItem(EXPLIQUER_DEGRES_KEY, on ? '1' : '0');
+        const btn = document.getElementById('toggle-expliquer-degres');
+        if (btn) btn.setAttribute('aria-checked', on);
+    }
+
     setupAffichageGrille() {
         // Pas de morceau ouvert (tampon neuf) : l'affichage Normal d'emblée — sinon les échelles mémorisées de l'ancien réglage global (64px de case)
         // s'afficheraient sous un bouton « Normal » allumé qui annonce 52px. Un morceau ouvert, lui, a déjà posé les siennes (applySongSettingsToDom).
@@ -12084,6 +12192,7 @@ class HarmoHubApp {
         window.addEventListener('resize', () => {
             const n = this.mesuresParLigneGrille(this.currentGridHZoom());
             if (n !== nVu) { nVu = n; this.loadProgression(); if (this.sequenceur) this.sequenceur.rafraichir(); }
+            else this.appliquerLargeurGrille();   // sa largeur naturelle dépend de la place à côté (largeurAutoGrille)
             this.majVueMesures();
         });
         const droite = document.getElementById('grille-poignee-droite');
@@ -12162,8 +12271,11 @@ class HarmoHubApp {
     // La fenêtre s'élargit alors d'elle-même juste assez pour que l'accord le plus court ait ~56px (dans la limite de sa colonne) ; un morceau sans
     // accord de moins de deux temps garde exactement la largeur de la maquette.
     largeurAutoGrille(densite) {
-        // L1b : la fenêtre se règle sur le nombre de mesures par ligne (120 px la mesure : 4 mesures = 480 px, comme l'ancien Normal), de 360 à 1100 px.
-        const base = Math.max(GRILLE_LARGEUR_MIN, Math.min(1100, this.mesuresParLigneGrille(this.currentGridHZoom()) * 120));
+        // L1b : la fenêtre se règle sur le nombre de mesures par ligne, de 360 à 1100 px : 120 px la mesure (4 mesures = 480 px, comme l'ancien Normal), et jusqu'à 150 depuis le
+        // 27/12 (« remplir l'écran : pas besoin avec les poignées, mais on peut agrandir légèrement peut-être ? ») tant que la fenêtre d'accord tient encore à droite : la grille est
+        // centrée, il lui faut 800 px d'écran de plus que la grille (voir placerBulleAccord). À 1280 px rien ne change, à 1440 quatre mesures font 600 px.
+        const n = this.mesuresParLigneGrille(this.currentGridHZoom());
+        const base = Math.max(GRILLE_LARGEUR_MIN, Math.min(1100, Math.max(n * 120, Math.min(n * 150, window.innerWidth - 800))));
         let plusCourt = Infinity;
         try { loadProgressionSections().forEach(sec => sec.chords.forEach(c => { const b = beatsFromData(c); if (b > 0) plusCourt = Math.min(plusCourt, b); })); } catch (e) { return base; }
         if (!isFinite(plusCourt)) return base;
@@ -14754,6 +14866,12 @@ class HarmoHubApp {
                     <span class="switch-thumb"></span>
                 </button>
             </div>
+            <div class="settings-toggle-row settings-ordi">
+                <label for="toggle-expliquer-degres" title="Au survol d'un degré, une bulle dit son rôle et ce qu'il annonce (« V7 en C : tension, veut revenir sur C »)">Expliquer les degrés au survol</label>
+                <button type="button" id="toggle-expliquer-degres" class="switch" role="switch" aria-checked="${this.expliquerDegres}" aria-label="Expliquer les degrés au survol">
+                    <span class="switch-thumb"></span>
+                </button>
+            </div>
             <div class="settings-toggle-row">
                 <label for="toggle-noms-rythmes" title="Écrire le nom de chaque rythme dans la barre du séquenceur (sans réglage : oui au-dessus de 1340 px de large, non en dessous)">Noms des rythmes</label>
                 <button type="button" id="toggle-noms-rythmes" class="switch" role="switch" aria-checked="${seqNomsRythmes}" aria-label="Noms des rythmes dans la barre du séquenceur">
@@ -14827,6 +14945,7 @@ class HarmoHubApp {
             document.getElementById('sq-hauteur-val').textContent = e.target.value + ' px';
         };
         document.getElementById('toggle-show-roman').onclick = () => this.setShowRomanNumerals(!this.showRomanNumerals);
+        document.getElementById('toggle-expliquer-degres').onclick = () => this.setExpliquerDegres(!this.expliquerDegres);
         document.getElementById('toggle-show-function').onclick = () => this.setShowChordFunction(!this.showChordFunction);
         document.getElementById('toggle-show-saved-date').onclick = () => this.setShowSavedDate(!this.showSavedDate);
         document.getElementById('toggle-neck-note-names').onclick = () => this.setNeckNoteNames(!this.neckNoteNames);

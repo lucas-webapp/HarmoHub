@@ -91,7 +91,7 @@ const graine = ({ motif, court }) => {
         const sym = document.querySelector('#progression-sections .grid-cell[data-index="1"] .cell-sym');
         return { cadre: Math.round(cadre), px: parseFloat(getComputedStyle(sym).fontSize), deborde: sym.scrollWidth > sym.closest('.grid-cell').clientWidth, texte: sym.textContent.trim() };
     });
-    check(auto.cadre > 480, `morceau avec un accord d'un temps, en Normal : la fenêtre s'élargit d'elle-même (${auto.cadre}px au lieu de 480)`);
+    check(auto.cadre > 600, `morceau avec un accord d'un temps, en Normal : la fenêtre s'élargit d'elle-même (${auto.cadre}px au lieu de 600)`);
     check(auto.px >= 10 && !auto.deborde, `« ${auto.texte} » (un temps) s'écrit à ${auto.px}px, sans déborder — plus le plancher de 8px`);
     // une largeur tirée à la main l'emporte
     const ph = await p.locator('#grille-poignee-droite').boundingBox();
@@ -108,7 +108,7 @@ const graine = ({ motif, court }) => {
     // un morceau sans accord court garde la largeur de la maquette
     await p.evaluate(() => { window.app.grilleLargeur = null; const s = JSON.parse(localStorage.getItem('myProgression')); s.sections[0].chords = s.sections[0].chords.filter(x => x.beats >= 2); localStorage.setItem('myProgression', JSON.stringify(s)); window.app.loadProgression(); });
     await p.waitForTimeout(300);
-    check(await p.evaluate(() => Math.round(document.getElementById('grille-cadre').getBoundingClientRect().width)) === 480, 'sans accord de moins de deux temps : la fenêtre garde les 480px de la maquette');
+    check(await p.evaluate(() => Math.round(document.getElementById('grille-cadre').getBoundingClientRect().width)) === 600, 'sans accord de moins de deux temps : la fenêtre garde ses 600px');
     await p.close();
 
     // ======================================================================================================

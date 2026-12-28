@@ -14,12 +14,12 @@
 
 /* ---- grandes surfaces : flou + teinte ---- */
 html[data-glass="1"] :is(.control-card, .viz-card:not(.viz-bande-corps .viz-card), .dock,
-        .settings-modal, .context-menu, .duration-dd-menu, .playstyle-dd-menu, .toast) {
+        .settings-modal, .context-menu, .duration-dd-menu, .playstyle-dd-menu, .toast, .explication-degre) {
     -webkit-backdrop-filter: var(--glass-filter);
     backdrop-filter: var(--glass-filter);
 }
 /* les fenêtres et les menus : plus opaques que les cartes, pour rester lisibles par-dessus n'importe quoi */
-html[data-glass="1"] :is(.settings-modal, .context-menu, .duration-dd-menu, .playstyle-dd-menu, .toast) {
+html[data-glass="1"] :is(.settings-modal, .context-menu, .duration-dd-menu, .playstyle-dd-menu, .toast, .explication-degre) {
     background: var(--glass-pop-fond);
     box-shadow: var(--glass-hi), 0 24px 50px -24px rgba(0, 0, 0, .65);
 }

@@ -4,7 +4,7 @@
 // extensible, centrée, plus petite ? » ; « la fenêtre fonctionne bien en largeur… trouver une astuce en hauteur aussi » ; et « Compact / Normal / Détaillé
 // remplace les quatre boutons de zoom ». RÉÉCRIT À L1b (14/11) : Compact / Normal / Détaillé réglaient ensemble les mesures par ligne, la hauteur des cases et les
 // noms seuls ; ils laissent la place à « Vue ‹ n mes. › » (de 2 à ⌊(largeur − 78) / 112⌋ mesures, 8 au plus), la hauteur des cases étant à la poignée du bas et les
-// degrés à Paramètres › Affichage. Le banc tient : 4 mesures / 52px / 480px à l'ouverture, 120px de fenêtre par mesure, poignée droite 360–1400px, poignée basse
+// degrés à Paramètres › Affichage. Le banc tient : 4 mesures / 52px / 600px à l'ouverture, 120 à 150px de fenêtre par mesure selon la place (120 avant le 27/12 : « on peut agrandir légèrement »), poignée droite 360–1400px, poignée basse
 // 30–160px, double-clic = valeurs d'origine ; tout cela par morceau.
 const { chromium } = require('playwright');
 const { check, exiger, plan, bilan } = require('./_harness')('affichage de la grille');
@@ -72,11 +72,11 @@ const graine = ({ src, avecMorceau }) => {
     check(a.h.every(x => x === 32) && a.r.every(x => x === 7), 'deux chevrons à la jauge (32px, 7px d\'angle)');
     check(a.zoomVisibles.length === 0, 'les quatre boutons H± V± ne sont plus à l\'écran sur ordinateur');
     let m = await mesure(p);
-    check(m.val === '4' && m.caseH === 52 && m.temps === 16 && m.largeur === 480, `un morceau d'avant ce lot s'ouvre sur 4 mesures : cases de ${m.caseH}px, ${m.temps / 4} mesures par ligne, fenêtre de ${m.largeur}px`);
+    check(m.val === '4' && m.caseH === 52 && m.temps === 16 && m.largeur === 600, `un morceau d'avant ce lot s'ouvre sur 4 mesures : cases de ${m.caseH}px, ${m.temps / 4} mesures par ligne, fenêtre de ${m.largeur}px`);
     check(m.centre <= 1, `la fenêtre de grille est CENTRÉE dans sa colonne (écart ${m.centre.toFixed(1)}px)`);
     await p.click('#vue-mesures-plus'); await p.waitForTimeout(400);
     m = await mesure(p);
-    check(m.val === '5' && m.temps === 20 && m.largeur === 600 && m.caseH === 52, `› : 5 mesures par ligne (${m.temps / 4}), fenêtre de ${m.largeur}px, la hauteur des cases ne bouge pas (${m.caseH}px)`);
+    check(m.val === '5' && m.temps === 20 && m.largeur === 640 && m.caseH === 52, `› : 5 mesures par ligne (${m.temps / 4}), fenêtre de ${m.largeur}px, la hauteur des cases ne bouge pas (${m.caseH}px)`);
     for (let i = 0; i < 3; i++) { await p.click('#vue-mesures-plus', { force: true }); await p.waitForTimeout(150); }
     await p.waitForTimeout(300);
     m = await mesure(p);
@@ -97,14 +97,14 @@ const graine = ({ src, avecMorceau }) => {
     await glisser(p, '#grille-poignee-droite', 60, 0);
     await p.click('#vue-mesures-plus'); await p.waitForTimeout(400);
     m = await mesure(p);
-    check(m.val === '3' && m.largeur === 360, `changer de vue rend à la fenêtre sa largeur naturelle, même tirée à la poignée (${m.val} mesures, ${m.largeur}px)`);
+    check(m.val === '3' && m.largeur === 450, `changer de vue rend à la fenêtre sa largeur naturelle, même tirée à la poignée (${m.val} mesures, ${m.largeur}px)`);
     await p.click('#vue-mesures-plus'); await p.waitForTimeout(400);
 
     // ======================================================================================================
     console.log('\n=== B. La poignée droite : la largeur de la fenêtre ===');
     await glisser(p, '#grille-poignee-droite', 60, 0);
     m = await mesure(p);
-    check(Math.abs(m.largeur - 600) <= 2 && m.centre <= 1, `glisser le bord droit de 60px élargit la fenêtre de 120px (les deux bords s'écartent) : ${m.largeur}px, toujours centrée`);
+    check(Math.abs(m.largeur - 720) <= 2 && m.centre <= 1, `glisser le bord droit de 60px élargit la fenêtre de 120px (les deux bords s'écartent) : ${m.largeur}px, toujours centrée`);
     await glisser(p, '#grille-poignee-droite', -400, 0);
     m = await mesure(p);
     check(m.largeur === 360, `elle ne descend pas sous 360px (${m.largeur}px)`);
@@ -114,7 +114,7 @@ const graine = ({ src, avecMorceau }) => {
     check(m.largeur <= Math.min(1400, colW) && m.largeur >= Math.min(1400, colW) - 2, `ni au-delà de sa colonne (${m.largeur}px pour une colonne de ${colW}px, plafond 1400)`);
     await p.dblclick('#grille-poignee-droite'); await p.waitForTimeout(350);
     m = await mesure(p);
-    check(m.largeur === 480 && m.val === '4', 'double-clic sur la poignée : la largeur naturelle de la vue (480px pour 4 mesures)');
+    check(m.largeur === 600 && m.val === '4', 'double-clic sur la poignée : la largeur naturelle de la vue (600px pour 4 mesures)');
 
     // ======================================================================================================
     console.log('\n=== C. La poignée basse : la hauteur des cases ===');
@@ -150,7 +150,7 @@ const graine = ({ src, avecMorceau }) => {
     check(fiche.grilleDensite === 'normal' && fiche.grilleLargeur === regle.largeur && Math.abs(fiche.classicGridZoomLevelX - 4 / 6) < 0.01, `le morceau enregistré porte sa vue (6 mesures : échelle ${fiche.classicGridZoomLevelX}) et sa largeur (${fiche.grilleLargeur}px)`);
     await p.click('#tb-titre'); await p.click('#tb-menu .tb-mi-morceau:not(.actif)'); await p.waitForTimeout(500);
     m = await mesure(p);
-    check(m.val === '4' && m.caseH === 52 && m.largeur === 480, 'un morceau enregistré avant ce lot s\'ouvre sur 4 mesures (52px, 480px)');
+    check(m.val === '4' && m.caseH === 52 && m.largeur === 600, 'un morceau enregistré avant ce lot s\'ouvre sur 4 mesures (52px, 600px)');
     await p.click('#tb-titre'); await p.click('#tb-menu .tb-mi-morceau:not(.actif)'); await p.waitForTimeout(500);
     m = await mesure(p);
     check(m.val === '6' && m.largeur === regle.largeur && m.caseH === regle.caseH, `revenir au premier morceau : sa vue exacte revient (${m.val} mesures, ${m.largeur}px, cases de ${m.caseH}px)`);

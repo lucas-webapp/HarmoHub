@@ -7294,3 +7294,15 @@ Point 2 de la revue (« partager des fichiers avec mon groupe ») : le morceau r
   date en plus de l'heure. Le test recule de dix minutes quand « plus tard » tombe demain.
 - **Contrôles** : avant-envoi 516 verts ; 31 bancs ciblés, les deux rouges traités ci-dessus ; `reception` et `export-import-json` verts sur les sept appareils.
 - **Tests** : `fichiers/reception.spec.ts` (13 cas) ; `export-import-json` adapté (deux versions identiques ne posent plus de question : le fichier a maintenant un accord de moins). **Sabotages** : treize, tous vus.
+
+## Session du 28/12 — lot 4 de la revue : degrés expliqués au survol, grille un peu plus large
+
+Demandes : « expliquer degrés au survol (à paramétrer si besoin) » ; « remplir écran : pas besoin avec les poignées, mais on peut agrandir légèrement peut-être ? ».
+
+- **Degrés expliqués** : survoler un chiffre romain (grille) dit ce qu'il est, en une courte bulle : le degré, l'accord attendu dans la tonalité, et pour un accord emprunté ou une dominante secondaire, d'où il vient et où il va.
+  Réglable dans Paramètres › Affichage, « Expliquer les degrés au survol » (allumé au départ, retenu et synchronisé). À la souris seulement ; le téléphone n'a pas bougé.
+- **Trouvé en route** : la règle des mesures passait par-dessus les degrés et prenait le survol à leur place.
+- **Grille un peu plus large** : quatre mesures passent de 480 à 600 px dès 1440 px de large, 566 à 1366, et restent à 480 à 1280. La largeur dépend de la place, pour que la fenêtre d'accord tienne toujours À DROITE de la
+  grille (attrapé par `place-de-la-fenetre` au premier avant-envoi). Redimensionner la fenêtre du navigateur recalcule ; une largeur réglée à la poignée n'est pas touchée.
+- **Tests** : banc `degres_expliques`, `grille/degres-expliques.spec.ts` (9 cas) ; `affichage_grille` et `rythme_cases` adaptés aux nouvelles largeurs. **Sabotages** : onze, tous vus.
+- **Contrôles** : avant-envoi 520 verts, 69 bancs ciblés sans rouge. Un avant-envoi précédent a été perdu (112 « ERR_CONNECTION_REFUSED ») : les émulateurs s'étaient arrêtés en cours de route, rejoué en entier.
