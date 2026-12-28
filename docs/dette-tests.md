@@ -7343,3 +7343,22 @@ Demande : « enchaînement automatique (a paramétrer) ». Écrire C, Am, F, G d
 - **Sabotages** : dix-huit, tous vus. Cinq avaient d'abord échappé : quatre tests durcis, et une condition qui ne servait à rien retirée du code.
 - **Contrôles** : avant-envoi 524 verts ; 60 bancs ciblés, aucun rouge ; 180 verts sur les six autres appareils.
 
+## Session du 28/12 (suite 3) — lot 6 de la revue : tempo et mesure par partie
+
+Constat de la revue, retenu par l'utilisateur : un pont à 3/4 ou un couplet plus lent ne s'écrivaient pas, le tempo et la mesure étaient ceux de tout le morceau.
+
+- **Où** (décidé) : le menu ⋯ de la partie, rangées « Tempo » et « Mesure », avec « Comme le morceau » pour revenir. La mention « 3/4 · 90 BPM » à côté du titre n'apparaît que si la partie s'écarte du morceau.
+- **Ce qui est écrit** : `sec.bpm` et `sec.timeSig`, seulement pour une partie qui s'écarte. Sans eux, elle suit le morceau, y compris quand on change ensuite celui-ci.
+- **Les durées** (décidé) : une partie faite de mesures entières garde son nombre de mesures quand on change sa mesure ; sinon les durées restent. 12/8 montre deux mesures par ligne.
+- **Partout** : grille, règle, compteur de mesures, métronome, décompte, séquenceur, Structure, Paroles, PDF, MIDI (un réglage de tempo et de mesure au début de la partie), comparaison de versions, saisie avec « | ».
+  Pendant la lecture, la barre montre le tempo de la partie qui joue, puis celui du morceau à l'arrêt.
+- **Import MIDI** (décidé) : dans un morceau commencé, la partie ajoutée garde le tempo et la mesure du fichier, et l'appli le dit.
+- **Régression attrapée par l'avant-envoi** : `majPlageLegere` citait une variable `sections` qui n'existait pas là ; la bande orange ne suivait plus la souris (six rouges dans `lecture/plage-en-direct`). Corrigé. Un contrôle des noms
+  inconnus (`tsc --checkJs`, erreurs TS2304 et TS2552) sur les fichiers modifiés l'aurait dit en dix secondes : à passer AVANT l'avant-envoi.
+- **Clavier** (trouvé par le banc `entete_partie`) : les flèches passaient à côté de la liste des mesures, et dans le champ du tempo elles changeaient le nombre ET le focus. Corrigé, avec un test.
+- **Petit téléphone** : le menu ⋯ fait 418 px ; quand il ne tient ni sous le bouton ni au-dessus, il passe par-dessus, entier. Banc `telephone_reglages` adapté à cette règle.
+- **Tests** : `grille/tempo-mesure-partie.spec.ts` (17 cas), un cas dans `fichiers/reception` ; `lireMidi` rend aussi les réglages du fichier.
+- **Sabotages** : vingt-neuf, tous vus (deux avaient d'abord échappé, tests durcis).
+- **Contrôles** : avant-envoi 522 verts et sept rouges ; les six de la plage corrigés puis verts, le septième (`synchro/reseau`) vert rejoué seul : un autre passage utilisait les mêmes émulateurs.
+  158 bancs ciblés, deux rouges (les deux ci-dessus), verts depuis.
+  Avant-envoi rejoué sur le code final : 529 verts. Autres appareils : 349 verts (Edge, Android, iPhone, tablette) ; Firefox et WebKit, 395 essais joués sans un rouge, passage arrêté tout près de la fin de WebKit.

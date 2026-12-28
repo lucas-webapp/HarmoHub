@@ -1719,15 +1719,17 @@ function comparerMorceaux(a, b, parolesDifferent = false) {
         // `montre` : à moins de quatre accords d'un changement, d'un côté OU de l'autre (un accord ajouté dans le fichier ne change rien ici : il faut pourtant voir où il s'insère).
         [x, y].forEach(l => l.forEach((c, k) => { c.montre = l.some((d, n) => d.change && Math.abs(n - k) <= 3); }));
         paires.forEach(([p, q]) => { x[p].montre = y[q].montre = x[p].montre || y[q].montre; });
+        const propre = (sec) => [sec.timeSig, sec.bpm && `${sec.bpm} BPM`].filter(Boolean).join(' · ') || 'comme le morceau';
+        if (propre(secA[i]) !== propre(secB[j])) reglages.push(`« ${nom} » ${propre(secA[i])} → ${propre(secB[j])}`);
         if (cleTitre(titre(secA[i], i)) !== cleTitre(nom)) reglages.push(`« ${titre(secA[i], i)} » s'appelle « ${nom} »`);
-        if (x.some(c => c.change) || y.some(c => c.change)) parties.push({ titre: nom, a: x, b: y }); else pareilles.push(nom);
+        if (x.some(c => c.change) || y.some(c => c.change)) parties.push({ titre: nom, a: x, b: y, mesureA: secA[i].timeSig, mesureB: secB[j].timeSig }); else pareilles.push(nom);
     };
     secB.forEach((sec, j) => {
         const i = versB.indexOf(j);
         if (i >= 0) comparer(i, j);
-        else parties.push({ titre: titre(sec, j), a: null, b: accords(sec, b) });
+        else parties.push({ titre: titre(sec, j), a: null, b: accords(sec, b), mesureB: sec.timeSig });
     });
-    secA.forEach((sec, i) => { if (versB[i] < 0) parties.push({ titre: titre(sec, i), a: accords(sec, a), b: null }); });
+    secA.forEach((sec, i) => { if (versB[i] < 0) parties.push({ titre: titre(sec, i), a: accords(sec, a), b: null, mesureA: sec.timeSig }); });
     const appariees = versB.filter(v => v >= 0);
     if (appariees.some((v, k) => k && v < appariees[k - 1])) reglages.push('ordre des parties');
 
@@ -1797,12 +1799,12 @@ function htmlDifferences(diff, m, libelles) {
         });
         return html + (t % bpb === 0 ? '<span class="ic-barre">|</span>' : '');
     };
-    const temps = (x) => TIME_SIG_BEATS[(x && x.timeSig) || '4/4'] || 4;
+    const temps = (x, propre) => TIME_SIG_BEATS[propre || (x && x.timeSig) || '4/4'] || 4;
     const parties = diff.parties.map(p => `
         <div class="ic-partie">
             <div class="ic-partie-nom">${escapeHtml(p.titre)}</div>
-            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.place}</span><span class="ic-accords">${ligne(p.a, temps(m.a))}</span></div>
-            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.fichier}</span><span class="ic-accords">${ligne(p.b, temps(m.b))}</span></div>
+            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.place}</span><span class="ic-accords">${ligne(p.a, temps(m.a, p.mesureA))}</span></div>
+            <div class="import-conflict-side"><span class="import-conflict-label">${libelles.fichier}</span><span class="ic-accords">${ligne(p.b, temps(m.b, p.mesureB))}</span></div>
         </div>`).join('');
     const reste = [];
     if (!diff.parties.length) reste.push(diff.identique ? 'Aucune différence' : 'Mêmes accords');
@@ -6235,9 +6237,49 @@ class HarmoHubApp {
         this.updateSongSummary();
     }
 
-    // Temps par mesure de la signature rythmique du morceau (4/4 par défaut)
-    beatsPerBar() {
-        return TIME_SIG_BEATS[document.getElementById('time-sig').value] || 4;
+    // TEMPO ET MESURE D'UNE PARTIE (28/12, revue « musicien professionnel » : un pont à 3/4 ou un couplet plus lent ne s'écrivaient pas). `sec.bpm` et `sec.timeSig` n'existent que si
+    // la partie s'écarte du morceau : sans eux elle le suit, y compris quand on change ensuite le tempo ou la mesure du morceau. Sans partie donnée, c'est le morceau.
+    signatureDe(sec = null) {
+        const propre = sec && sec.timeSig;
+        return TIME_SIG_BEATS[propre] ? propre : (document.getElementById('time-sig').value || '4/4');
+    }
+    tempoDe(sec = null) {
+        const propre = Number(sec && sec.bpm);
+        return propre >= 60 && propre <= 240 ? propre : this.tempoCourant();
+    }
+    partieActive() { return loadProgressionSections()[this.activeSection] || null; }
+    // Ce qui distingue une partie du morceau, en clair (« 3/4 · 90 BPM ») ; vide quand elle le suit.
+    ecartDePartie(sec) {
+        return [this.signatureDe(sec) !== this.signatureDe() ? this.signatureDe(sec) : '', this.tempoDe(sec) !== this.tempoDe() ? `${this.tempoDe(sec)} BPM` : ''].filter(Boolean).join(' · ');
+    }
+    // Règle le tempo ou la mesure d'UNE partie. Une valeur vide, ou celle du morceau, la remet à suivre le morceau. Une étape d'annulation par geste.
+    reglerPartie(si, patch) {
+        const sections = loadProgressionSections(), sec = sections[si];
+        if (!sec) return;
+        const voulu = { bpm: 'bpm' in patch ? patch.bpm : sec.bpm, timeSig: 'timeSig' in patch ? patch.timeSig : sec.timeSig };
+        voulu.bpm = Number(voulu.bpm) ? Math.min(240, Math.max(60, Math.round(voulu.bpm))) : null;
+        if (voulu.bpm === this.tempoCourant()) voulu.bpm = null;
+        if (!TIME_SIG_BEATS[voulu.timeSig] || voulu.timeSig === this.signatureDe()) voulu.timeSig = null;
+        if ((sec.bpm || null) !== voulu.bpm || (sec.timeSig || null) !== voulu.timeSig) {
+            this.pushUndo(sections);
+            const avant = this.beatsPerBar(sec);
+            ['bpm', 'timeSig'].forEach(k => { if (voulu[k]) sec[k] = voulu[k]; else delete sec[k]; });
+            const apres = this.beatsPerBar(sec);
+            // Une partie faite de mesures entières le reste : « C | Am | F | G » passe de quatre mesures à 4/4 à quatre mesures à 3/4, au lieu de cinq mesures un tiers où tous les
+            // accords tombent à côté des barres. Dès qu'un accord dure moins ou plus qu'un compte rond de mesures, on ne devine rien : les durées restent telles quelles.
+            if (avant !== apres && sec.chords.every(c => beatsFromData(c) % avant === 0)) sec.chords.forEach(c => { c.beats = beatsFromData(c) / avant * apres; });
+            saveProgressionSections(sections);
+            marquerModifie();
+            if (this.editingIndex != null && this.activeSection === si) this.editChord(si, this.editingIndex); else this.loadProgression();
+            this.liveRestartForGlobalChange();
+        }
+        this.rafraichirMenuPartie();
+        this.placerMenuPartie();
+    }
+
+    // Temps par mesure de la signature rythmique du morceau (4/4 par défaut), ou d'une partie qui a la sienne
+    beatsPerBar(sec = null) {
+        return TIME_SIG_BEATS[this.signatureDe(sec)] || 4;
     }
 
     // Taux de groove du morceau (droit par défaut) : voir GROOVE_RATIOS/grooveStepOffset.
@@ -6248,7 +6290,8 @@ class HarmoHubApp {
     // Aligne les valeurs (en temps) de « 1/2/4 mesures » sur la signature rythmique courante,
     // en conservant Noire/Blanche à 1 et 2 temps quelle que soit la mesure
     updateDurationOptions() {
-        const bpb = this.beatsPerBar();
+        const bpb = this.beatsPerBar(this.partieActive());
+        this._bpbDurees = bpb;
         const values = [1, 2, bpb, bpb * 2, bpb * 4];
         document.querySelectorAll('#duration option').forEach((opt, i) => {
             if (values[i] != null) opt.value = values[i];
@@ -7884,7 +7927,7 @@ class HarmoHubApp {
         this.refreshPreview();
 
         const { pattern: seqPattern, tie: seqTie } = this.getLiveSeqPattern(chord);
-        const bpm = this.bpmLecture(); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
+        const bpm = this.bpmLecture(this.partieActive()); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
         const secPerBeat = 60 / bpm;
         const instrumentKey = document.getElementById('instrument').value;
 
@@ -8074,7 +8117,8 @@ class HarmoHubApp {
             if (pos >= 0) startPos = pos;
         }
 
-        const bpm = this.bpmLecture(); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
+        const partieDepart = sections[flat[startPos].section]; // le décompte se fait au tempo et à la mesure de la partie d'où l'on part
+        const bpm = this.bpmLecture(partieDepart); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
         const secPerBeat = 60 / bpm;
         const start = 0.02; // aligné sur Tone.context.lookAhead (voir constructeur)
 
@@ -8084,7 +8128,7 @@ class HarmoHubApp {
         // utilisateur : ce silence se percevait comme un délai au lancement de la lecture). beatsPerBar
         // reste séparé de countInBeats : lui seul sert encore plus bas à accentuer le 1er temps de
         // chaque mesure pendant la lecture (metronomeDuringPlayback), indépendamment du décompte.
-        const beatsPerBar = this.beatsPerBar();
+        const beatsPerBar = this.beatsPerBar(partieDepart);
         const countInBeats = (this.metronomeCountIn && !sansDecompte) ? beatsPerBar : 0;
         this._posLecture = { section: flat[startPos].section, index: flat[startPos].index };   // une pause pendant le décompte reprend ici
         const disp = document.getElementById('current-chord-display');
@@ -8122,9 +8166,15 @@ class HarmoHubApp {
         this.isPlaying = true;
         this.syncBoutonLecture();
         // Un départ au milieu garde sa place DANS la mesure : partir du 2e accord d'une mesure de deux accords accentuait le 3e temps comme un premier.
-        let songBeat = flat.slice(0, startPos).reduce((t, c) => t + beatsFromData(c.data), 0); // compteur de temps DEPUIS le début de la grille (pas le décompte) : le
-                           // premier temps de la grille redevient un « temps 1 » accentué, comme il
-                           // se doit, indépendamment du décompte qui précède.
+        // `songBeat` : compteur de temps DEPUIS le début de la grille (pas le décompte) — le premier temps de la grille redevient un « temps 1 » accentué, comme il se doit,
+        // indépendamment du décompte qui précède. Il repart de zéro là où la mesure change : la partie en 3/4 commence sur une mesure neuve.
+        let songBeat = 0, mesureEnCours = null;
+        const mesureDe = (section) => {
+            const bpb = this.beatsPerBar(sections[section]);
+            if (bpb !== mesureEnCours) { mesureEnCours = bpb; songBeat = 0; }
+            return bpb;
+        };
+        flat.slice(0, startPos).forEach(c => { mesureDe(c.section); songBeat += beatsFromData(c.data); });
 
         // Un accord de la chanson en cours pourra être patché en direct (voir liveUpdateProgressionChord)
         // sans redémarrer le transport quand on le modifie pendant la lecture — cette table garde, pour
@@ -8133,6 +8183,7 @@ class HarmoHubApp {
         this._progChordSlots = new Map();
 
         const programmer = (liste) => liste.forEach(({ section, index, data }) => {
+            const beatsPerBar = mesureDe(section), secPerBeat = 60 / this.bpmLecture(sections[section]);
             const songBeatAtStart = songBeat;
             const { beats, eventIds } = this.scheduleProgressionChord(section, index, data, timeOffset, secPerBeat, songBeatAtStart, beatsPerBar, disp);
             this._progChordSlots.set(`${section}:${index}`, { timeOffset, secPerBeat, songBeatAtStart, beatsPerBar, beats, eventIds });
@@ -8210,6 +8261,8 @@ class HarmoHubApp {
     highlightPlaying(section, index) {
         this.montrerDecompte(null);   // le premier accord part, ou tout s'arrête (stopAll passe ici) : le décompte est fini
         document.querySelectorAll('.grid-cell.playing').forEach(c => c.classList.remove('playing'));
+        const partie = index != null && this._playMode === 'progression' ? section : null;
+        if (partie !== this._partieEnLecture) { this._partieEnLecture = partie; this.syncBarreLecture(); }
         if (index == null) return;
         if (this._playMode === 'progression') this._posLecture = { section, index };   // où reprendre après une pause ou un réglage
         const cells = document.querySelectorAll(`.chord-grid[data-section="${section}"] .grid-cell[data-index="${index}"]`);
@@ -8631,7 +8684,7 @@ class HarmoHubApp {
             sections.push({ title: '', chords: [] });
             section = sections.length - 1;
         }
-        const beats = this.beatsPerBar();
+        const beats = this.beatsPerBar(sections[section]);
         const playStyle = document.getElementById('playStyle').value;
         parsedList.forEach(parsed => sections[section].chords.push(this.buildChordData(parsed, beats, playStyle, sections[section].chords)));
         saveProgressionSections(sections);
@@ -8655,7 +8708,7 @@ class HarmoHubApp {
     // d'un coup (voir addChordsFromSymbolList).
     addChordInputToSection(section, value) {
         if (aDesBarres(value)) {
-            const items = this.parseBlockLines([value]);
+            const items = this.parseBlockLines([value], this.beatsPerBar(loadProgressionSections()[section]));
             if (items) this.commitBlockItems(section, items);
             return !!items;
         }
@@ -8683,12 +8736,12 @@ class HarmoHubApp {
     // chacun gardant si sa ligne d'origine était une liste "/" (un accord par mesure) ou un accord
     // seul (durée réglée dans le panneau) — voir commitBlockItems/commitMultilineQuickAdd. Tout ou
     // rien : la première ligne invalide annule tout le bloc (déjà signalée via flashHint).
-    parseBlockLines(blockLines) {
+    parseBlockLines(blockLines, bpb = this.beatsPerBar()) {
         const items = [];
         let mesure = null; // la dernière mesure lue : « % » en tête d'une ligne répète la fin de la ligne d'avant
         for (const line of blockLines) {
             if (aDesBarres(line)) {
-                const lu = lireMesures(line, this.beatsPerBar(), mesure);
+                const lu = lireMesures(line, bpb, mesure);
                 if (lu.erreur) { this.flashHint(lu.erreur, 3200); return null; }
                 lu.mesures.forEach(m => m.forEach(a => items.push({ parsed: a.parsed, isBatch: true, beats: a.beats })));
                 mesure = lu.mesures[lu.mesures.length - 1];
@@ -8713,7 +8766,7 @@ class HarmoHubApp {
         const sections = loadProgressionSections();
         this.pushUndo(sections);
         if (section === 'new') { sections.push({ title: '', chords: [] }); section = sections.length - 1; }
-        const barBeats = this.beatsPerBar();
+        const barBeats = this.beatsPerBar(sections[section]);
         const singleBeats = parseInt(document.getElementById('duration').value) || 4;
         const playStyle = document.getElementById('playStyle').value;
         this.completerDerniereMesure(sections[section].chords, items, barBeats);
@@ -8754,9 +8807,9 @@ class HarmoHubApp {
         // partie, et à l'endroit voulu — la même syntaxe que d'habitude, une ligne ou plusieurs.
         const cible = this.cibleAjoutValide();
         if (cible) {
-            const items = this.parseBlockLines(blocks[0]);
+            const barBeats = this.beatsPerBar(loadProgressionSections()[cible.section]);
+            const items = this.parseBlockLines(blocks[0], barBeats);
             if (!items) return;
-            const barBeats = this.beatsPerBar();
             const seul = parseInt(document.getElementById('duration').value) || 4;
             if (this.insererAccordsALaCible(items.map(({ parsed, isBatch, beats }) => ({ parsed, beats: beats || (isBatch ? barBeats : seul), mesure: !!beats })))) this.resetQuickAddInput();
             return;
@@ -8794,7 +8847,7 @@ class HarmoHubApp {
             return;
         }
 
-        const items = this.parseBlockLines(block);
+        const items = this.parseBlockLines(block, this.beatsPerBar(sections[0]));
         if (!items) return;
         if (sections.length <= 1) {
             this.commitBlockItems(0, items);
@@ -8802,7 +8855,9 @@ class HarmoHubApp {
             return;
         }
         this.openSectionPicker(input, (section) => {
-            this.commitBlockItems(section, items);
+            const relus = this.parseBlockLines(block, this.beatsPerBar(loadProgressionSections()[section])); // relu à la mesure de la partie choisie : « | C | G | » y fait bien deux mesures
+            if (!relus) return;
+            this.commitBlockItems(section, relus);
             this.resetQuickAddInput();
         });
     }
@@ -9206,6 +9261,17 @@ class HarmoHubApp {
     // beatsPerRowOverride : échelle FIXE imposée (voir buildPrintExportHtml/pdfMeasuresPerLine) au lieu
     // de la déduire du zoom écran courant — seul le PDF exporté s'en sert, la grille à l'écran passe
     // toujours null ici pour garder son comportement habituel (zoom écran).
+    // Temps par ligne d'une partie. Une partie qui a SA mesure garde le nombre de mesures par ligne du morceau (« Vue 4 mes. » : les barres restent alignées d'une partie à l'autre), sauf si ses
+    // croches deviendraient trop étroites pour y lire un accord (12/8 : deux mesures par ligne au lieu de quatre).
+    tempsParLigne(sec) {
+        const zoom = this.currentGridHZoom(), bpb = this.beatsPerBar(sec);
+        if (bpb === this.beatsPerBar()) return beatsPerRowFor(bpb, false, zoom);
+        let n = this.mesuresParLigneGrille(zoom);
+        while (n > 1 && n * bpb > 24 / zoom) n--;
+        return n * bpb;
+    }
+    miseEnPagePartie(sec) { return this.layoutProgression(sec.chords, this.beatsPerBar(sec), false, this.tempsParLigne(sec)); }
+
     layoutProgression(history, beatsPerBar, zoomed = false, beatsPerRowOverride = null) {
         const beatsPerRow = beatsPerRowOverride || beatsPerRowFor(beatsPerBar, zoomed, this.currentGridHZoom());
         let cursor = 0;
@@ -9247,7 +9313,7 @@ class HarmoHubApp {
         const sec = loadProgressionSections()[si];
         if (!sec) return [];
         const lignes = [];
-        this.layoutProgression(sec.chords, this.beatsPerBar()).cells.forEach(c => {
+        this.miseEnPagePartie(sec).cells.forEach(c => {
             const l = lignes[c.row] || (lignes[c.row] = []);
             if (!l.includes(c.index)) l.push(c.index);
         });
@@ -9276,7 +9342,7 @@ class HarmoHubApp {
         const gRoot = document.getElementById('global-root').value;
         const gMode = document.getElementById('global-mode').value;
         const useFlats = useFlatsForKey(NOTES.indexOf(gRoot), gMode);
-        const beatsPerBar = this.beatsPerBar();
+        if (this._bpbDurees !== this.beatsPerBar(sections[this.activeSection])) this.updateDurationOptions(); // la partie active a sa propre mesure : « 1 mesure » dure ce qu'elle dit
         const dragging = !!(this.drag && this.drag.moved);
 
         // « O3 » n'apprend rien quand tout le morceau y est (proposition 12, validée le 25/12 : « répété sur les 20 accords ») : on n'écrit l'octave que
@@ -9287,18 +9353,19 @@ class HarmoHubApp {
         this._rowsPerGroupParPartie = []; // lu par majPlageLegere : le tracé de la plage met les bandes à jour SANS redessiner toute la grille
         host.innerHTML = sections.map((sec, si) => {
             const history = sec.chords;
+            const beatsPerBar = this.beatsPerBar(sec), tempsParLigne = this.tempsParLigne(sec);
             const isActive = si === this.activeSection;
             let gridInner, gridStyle = '';
 
             if (history.length === 0) {
-                const beatsPerRow = beatsPerRowFor(beatsPerBar, false, this.currentGridHZoom());
+                const beatsPerRow = tempsParLigne;
                 const plusSpan = Math.min(2, beatsPerRow);
                 gridStyle = `grid-template-rows: repeat(1, var(--row-h) var(--measure-row-h)); grid-template-columns: repeat(${beatsPerRow}, 1fr);`;
                 gridInner = morceauVide && si === 0
                     ? this.buildAddCellHtml(si, 1, 0, beatsPerRow, false, true)
                     : this.buildAddCellHtml(si, 1, 0, plusSpan);
             } else {
-                const { cells, rows: chordRows, beatsPerRow, cursor } = this.layoutProgression(history, beatsPerBar);
+                const { cells, rows: chordRows, beatsPerRow, cursor } = this.miseEnPagePartie(sec);
                 // Case "+" (voir buildAddCellHtml) juste après le dernier accord : même ligne s'il
                 // reste de la place, sinon ligne suivante — la grille (rows) doit alors en tenir compte.
                 const plusCol = cursor % beatsPerRow;
@@ -9602,12 +9669,15 @@ class HarmoHubApp {
             // (voir repetitionsDansStructure), jamais une seconde notion de répétition. Rien à 1 : une partie jouée une fois n'a rien à signaler.
             const nbRep = this.repetitionsDansStructure(sec);
             const repEl = nbRep > 1 ? `<span class="prog-section-rep" title="Jouée ${nbRep} fois dans la structure">×${nbRep}</span>` : '';
+            const ecart = this.ecartDePartie(sec);
+            const ecartEl = ecart ? `<span class="prog-section-ecart" title="Mesure et tempo propres à cette partie (le morceau : ${this.signatureDe()}, ${this.tempoDe()} BPM)">${ecart}</span>` : '';
             return `
             <div class="prog-section">
                 <div class="prog-section-head">
                     <div class="psh-nom">
                         <input type="text" class="prog-title" data-section="${si}" placeholder="Partie" value="${titleVal}">
                         ${measureCountEl}
+                        ${ecartEl}
                         ${repEl}
                     </div>
                     ${canMoveUp ? `<button type="button" class="prog-section-tool psh-ancien prog-section-move-up" data-section="${si}" title="Monter cette partie" aria-label="Monter cette partie">${svgIcon('up')}</button>` : ''}
@@ -9615,9 +9685,9 @@ class HarmoHubApp {
                     <button type="button" class="icon-btn psh-ancien prog-section-duplicate" data-section="${si}" title="Dupliquer cette partie" aria-label="Dupliquer cette partie">${svgIcon('duplicate')}</button>
                     ${canDelete ? `<button type="button" class="prog-section-del psh-ancien" data-section="${si}" title="Supprimer cette partie" aria-label="Supprimer cette partie">${svgIcon('trash')}</button>` : ''}
                     <button type="button" class="prog-section-ajout" data-section="${si}" title="Ajouter des accords à cette partie" aria-label="Ajouter des accords à ${escapeHtml(sec.title || `la partie ${si + 1}`)}">${svgIcon('plus')}<span>Accord</span></button>
-                    <button type="button" class="prog-section-menu" data-section="${si}" aria-haspopup="menu" aria-expanded="false" title="Répéter, renommer, déplacer, dupliquer, supprimer" aria-label="Actions de la partie ${escapeHtml(sec.title || `${si + 1}`)}"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+                    <button type="button" class="prog-section-menu" data-section="${si}" aria-haspopup="menu" aria-expanded="false" title="Répéter, tempo, mesure, renommer, déplacer, dupliquer, supprimer" aria-label="Actions de la partie ${escapeHtml(sec.title || `${si + 1}`)}"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
                 </div>
-                <div class="chord-grid" data-section="${si}" data-beats-per-row="${beatsPerRowFor(beatsPerBar, false, this.currentGridHZoom())}" style="${gridStyle}">${gridInner}</div>
+                <div class="chord-grid" data-section="${si}" data-beats-per-row="${tempsParLigne}" style="${gridStyle}">${gridInner}</div>
                 ${morceauVide && si === 0 ? this.buildSuitesDepartHtml(si) : ''}
             </div>`;
         }).join('');
@@ -9749,7 +9819,7 @@ class HarmoHubApp {
             bulle.setAttribute('aria-live', 'polite');
             document.body.appendChild(bulle);
         }
-        const texte = dureeEnMots(beatsFromData(data), this.beatsPerBar());
+        const texte = dureeEnMots(beatsFromData(data), this.beatsPerBar(loadProgressionSections()[this.resize ? this.resize.section : this.activeSection]));
         if (bulle.textContent !== texte) bulle.textContent = texte;
         bulle.hidden = false;
         const r = dernier.getBoundingClientRect();
@@ -10323,7 +10393,7 @@ class HarmoHubApp {
         const chords = sections[c.section].chords;
         const avant = chords.slice(0, c.index == null ? chords.length : c.index);
         const datas = items.map(({ parsed, beats }) => { const d = this.buildChordData(parsed, beats, playStyle, avant); avant.push(d); return d; });
-        if (c.index == null && items[0].mesure) this.completerDerniereMesure(chords, items, this.beatsPerBar());
+        if (c.index == null && items[0].mesure) this.completerDerniereMesure(chords, items, this.beatsPerBar(sections[c.section]));
         const ou = c.index == null ? chords.length : c.index;
         chords.splice(ou, 0, ...datas);
         saveProgressionSections(sections);
@@ -11339,7 +11409,7 @@ class HarmoHubApp {
         const gRoot = document.getElementById('global-root').value, gMode = document.getElementById('global-mode').value;
         const useFlats = useFlatsForKey(NOTES.indexOf(gRoot), gMode);
         const flats = useFlatsForChordRoot(NOTES.indexOf(data.root), NOTES.indexOf(gRoot), gMode, useFlats);
-        const bpb = this.beatsPerBar();
+        const bpb = this.beatsPerBar(sec);
         let pos = 0;
         for (let k = 0; k < z.index; k++) pos += beatsFromData(sec.chords[k]);
         const nom = (pc) => noteNameForPc(pc, useFlats).replace('#', '♯');
@@ -11849,7 +11919,7 @@ class HarmoHubApp {
         const info = this.infoRepetitionPartie(si);
         const reglable = info && info.occurrences === 1;
         const rep = info ? info.rep : 1;
-        const focusAvant = document.activeElement && menu.contains(document.activeElement) ? document.activeElement.dataset.partieAction : null;
+        const focusAvant = document.activeElement && menu.contains(document.activeElement) ? document.activeElement.dataset.partieAction || document.activeElement.dataset.partieChamp : null;
         const ico = (d) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
         const IC = {
             renommer: ico('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
@@ -11858,6 +11928,7 @@ class HarmoHubApp {
             dupliquer: ico('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
             supprimer: ico('<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'),
             structure: ico('<path d="M4 6h16M4 12h10M4 18h13"/>'),
+            retour: ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
         };
         const item = (action, icone, libelle, extra = '') =>
             `<button type="button" role="menuitem" class="tb-mi" data-partie-action="${action}"${extra}>${icone}<span class="tb-mi-libelle">${libelle}</span></button>`;
@@ -11877,6 +11948,20 @@ class HarmoHubApp {
             + `<button type="button" data-partie-action="rep-plus" aria-label="Une répétition de plus"${reglable && rep < 99 ? '' : ' disabled'}>+</button>`
             + `</span></div>`
             + (raison ? `<div class="partie-rep-raison">${raison}</div>` + item('structure', IC.structure, 'Régler dans Structure') : '')
+            // Tempo et mesure de la partie, même rangée que « Répéter ». En gris, la valeur du morceau, qu'elle suit ; en clair, la sienne.
+            + `<div class="partie-rep" role="group" aria-label="Tempo de ${escapeHtml(nom)}">`
+            + `<span class="partie-rep-libelle">Tempo</span>`
+            + `<span class="partie-rep-seg">`
+            + `<button type="button" data-partie-action="tempo-moins" aria-label="Plus lent" title="Plus lent — maintenir pour faire défiler"${this.tempoDe(sec) > 60 ? '' : ' disabled'}>−</button>`
+            + `<input type="text" inputmode="numeric" maxlength="3" class="partie-rep-val partie-champ${sec.bpm ? '' : ' suit'}" data-partie-champ="bpm" value="${this.tempoDe(sec)}" aria-label="Tempo de la partie, en BPM">`
+            + `<button type="button" data-partie-action="tempo-plus" aria-label="Plus rapide" title="Plus rapide — maintenir pour faire défiler"${this.tempoDe(sec) < 240 ? '' : ' disabled'}>+</button>`
+            + `</span></div>`
+            + `<div class="partie-rep" role="group" aria-label="Mesure de ${escapeHtml(nom)}">`
+            + `<span class="partie-rep-libelle">Mesure</span>`
+            + `<span class="partie-rep-seg"><select class="partie-champ${sec.timeSig ? '' : ' suit'}" data-partie-champ="timeSig" aria-label="Mesure de la partie">`
+            + Object.keys(TIME_SIG_BEATS).map(x => `<option value="${x}"${x === this.signatureDe(sec) ? ' selected' : ''}>${x}</option>`).join('')
+            + `</select></span></div>`
+            + (sec.bpm || sec.timeSig ? item('comme-le-morceau', IC.retour, 'Comme le morceau') : '')
             + '<div class="tb-sep" role="separator"></div>'
             + item('renommer', IC.renommer, 'Renommer')
             + item('monter', IC.monter, 'Monter', si > 0 ? '' : ' disabled')
@@ -11888,7 +11973,7 @@ class HarmoHubApp {
         menu.setAttribute('aria-label', `Partie « ${nom} »`);
         if (focusAvant) {
             // Le bouton qu'on vient d'utiliser garde le focus ; s'il vient de se griser (×1 atteint), son voisin le prend.
-            const cible = menu.querySelector(`[data-partie-action="${focusAvant}"]:not([disabled])`) || menu.querySelector('.partie-rep button:not([disabled])') || menu.querySelector('.tb-mi:not([disabled])');
+            const cible = menu.querySelector(`[data-partie-action="${focusAvant}"]:not([disabled]), [data-partie-champ="${focusAvant}"]`) || menu.querySelector('.partie-rep button:not([disabled])') || menu.querySelector('.tb-mi:not([disabled])');
             if (cible) cible.focus({ preventScroll: true });
         }
     }
@@ -11904,6 +11989,12 @@ class HarmoHubApp {
             if (si == null) return;
             const action = b.dataset.partieAction;
             if (action === 'rep-plus' || action === 'rep-moins') { this.repeterPartie(si, action === 'rep-plus' ? 1 : -1); return; }
+            if (action === 'tempo-plus' || action === 'tempo-moins') {
+                // Au pointeur, l'appui a déjà compté (voir plus bas) ; au clavier (clic sans pointeur), un cran.
+                if (e.detail === 0) this.reglerPartie(si, { bpm: this.tempoDe(loadProgressionSections()[si]) + (action === 'tempo-plus' ? 1 : -1) });
+                return;
+            }
+            if (action === 'comme-le-morceau') { this.reglerPartie(si, { bpm: null, timeSig: null }); return; }
             this.fermerMenuPartie();
             if (action === 'renommer') {
                 this.setActiveSection(si); // AVANT le focus : activer redessine la grille, le champ à sélectionner est celui d'après
@@ -11914,6 +12005,36 @@ class HarmoHubApp {
             else if (action === 'dupliquer') this.duplicateSection(si);
             else if (action === 'supprimer') this.deleteSection(si);
             else if (action === 'structure') this.openStructureWindow();
+        });
+        // « − » et « + » du tempo : un appui = un cran, maintenu = défilement (même cadence que la barre de lecture). Le nombre défile sous les yeux, il ne s'écrit dans le morceau qu'au
+        // relâchement : une seule étape d'annulation, et la lecture en cours ne repart qu'une fois.
+        menu.addEventListener('pointerdown', (e) => {
+            const b = e.target.closest('[data-partie-action="tempo-moins"], [data-partie-action="tempo-plus"]');
+            if (!b || b.disabled || e.button !== 0) return;
+            const champ = menu.querySelector('[data-partie-champ="bpm"]'), sens = b.dataset.partieAction === 'tempo-plus' ? 1 : -1, si = this._menuPartie;
+            let v = this.tempoDe(loadProgressionSections()[si]), cadence = null;
+            const cran = () => { v = Math.min(240, Math.max(60, v + sens * (e.shiftKey ? 5 : 1))); champ.value = v; champ.classList.toggle('suit', v === this.tempoCourant()); };
+            cran();
+            const attente = setTimeout(() => { cadence = setInterval(cran, 70); }, 420);
+            const fin = (ev) => {
+                if (ev.type === 'blur' && ev.target !== window) return;
+                clearTimeout(attente); clearInterval(cadence);
+                ['pointerup', 'pointercancel', 'blur'].forEach(t => window.removeEventListener(t, fin, true));
+                // Après le « click » qui suit le relâchement : le menu se redessine, et un bouton remplacé entre les deux perdrait le sien.
+                setTimeout(() => { if (this._menuPartie === si) this.reglerPartie(si, { bpm: v }); }, 0);
+            };
+            ['pointerup', 'pointercancel', 'blur'].forEach(t => window.addEventListener(t, fin, true));
+        });
+        menu.addEventListener('change', (e) => {
+            const c = e.target.closest('[data-partie-champ]');
+            if (c && this._menuPartie != null) this.reglerPartie(this._menuPartie, { [c.dataset.partieChamp]: c.value.trim() });
+        });
+        menu.addEventListener('focusin', (e) => { if (e.target.matches('input[data-partie-champ]')) e.target.select(); });
+        menu.addEventListener('keydown', (e) => {
+            const c = e.target.closest('input[data-partie-champ="bpm"]');
+            if (!c) return;
+            if (e.key === 'Enter') { e.preventDefault(); this.reglerPartie(this._menuPartie, { bpm: c.value.trim() }); }
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); this.reglerPartie(this._menuPartie, { bpm: this.tempoDe(loadProgressionSections()[this._menuPartie]) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1) }); }
         });
         // Clic ailleurs : le menu se referme (pointerdown, comme le menu du morceau). Le bouton ⋯ lui-même est laissé à son propre clic.
         document.addEventListener('pointerdown', (e) => {
@@ -11934,7 +12055,10 @@ class HarmoHubApp {
         { const auto = document.getElementById('voicing-perso-auto'); if (auto) auto.addEventListener('click', () => this.revenirVoicingAutomatique()); }
         window.addEventListener('resize', () => { if (this._menuPartie != null) this.placerMenuPartie(); });
         menu.addEventListener('keydown', (e) => {
-            const items = [...menu.querySelectorAll('button:not([disabled])')];
+            // La liste des mesures est un article comme les autres : sans elle, le clavier ne pouvait pas y entrer (Tab referme le menu). Le tempo a ses « − » et « + » ; dans son champ, les
+            // flèches changent le nombre (écoute ci-dessus) : elles ne doivent pas AUSSI déplacer le focus. Alt+Flèche bas déroule la liste, comme partout.
+            if (e.key.startsWith('Arrow') && (e.target.matches('input') || (e.altKey && e.target.matches('select')))) return;
+            const items = [...menu.querySelectorAll('button:not([disabled]), select')];
             const i = items.indexOf(document.activeElement);
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.fermerMenuPartie(true); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
@@ -11996,6 +12120,8 @@ class HarmoHubApp {
         if (!sec) return;
         this.pushUndo(sections);
         const copy = { title: sec.title ? `${sec.title} (copie)` : '', chords: sec.chords.map(c => ({ ...c })) };
+        if (sec.bpm) copy.bpm = sec.bpm;
+        if (sec.timeSig) copy.timeSig = sec.timeSig;
         sections.splice(s + 1, 0, copy);
         saveProgressionSections(sections);
         this.activeSection = s + 1;
@@ -12388,11 +12514,8 @@ class HarmoHubApp {
         // centrée, il lui faut 800 px d'écran de plus que la grille (voir placerBulleAccord). À 1280 px rien ne change, à 1440 quatre mesures font 600 px.
         const n = this.mesuresParLigneGrille(this.currentGridHZoom());
         const base = Math.max(GRILLE_LARGEUR_MIN, Math.min(1100, Math.max(n * 120, Math.min(n * 150, window.innerWidth - 800))));
-        let plusCourt = Infinity;
-        try { loadProgressionSections().forEach(sec => sec.chords.forEach(c => { const b = beatsFromData(c); if (b > 0) plusCourt = Math.min(plusCourt, b); })); } catch (e) { return base; }
-        if (!isFinite(plusCourt)) return base;
-        const tempsParLigne = beatsPerRowFor(this.beatsPerBar(), false, this.currentGridHZoom());
-        const voulu = Math.ceil(tempsParLigne * 56 / plusCourt) + 10; // +10 : la gouttière de la poignée droite
+        let voulu = 0; // la partie la plus exigeante : ses temps par ligne (une partie peut avoir sa mesure) et son accord le plus court
+        try { loadProgressionSections().forEach(sec => sec.chords.forEach(c => { const b = beatsFromData(c); if (b > 0) voulu = Math.max(voulu, Math.ceil(this.tempsParLigne(sec) * 56 / b) + 10); })); } catch (e) { return base; } // +10 : la gouttière de la poignée droite
         return Math.max(base, voulu);
     }
 
@@ -13986,18 +14109,19 @@ class HarmoHubApp {
         if (!hote) return;
         const parties = assurerIdentifiantsParties();
         const { items, materialisee } = structureEffective(parties);
-        const beatsPerBar = this.beatsPerBar();
-        const bpm = parseInt(document.getElementById('bpm')?.value, 10) || 120;
         const fmt = (n) => { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ','); }; // arrondi AVANT le test : 4 + 5,33 + 2,67 valait 12,0000…1 et s'écrivait « 12.0 » (bug R-01)
         const partieDe = (it) => parties.find(p => p.sid === it.sid);
         const nomPartie = (p, i) => ((p.title && p.title.trim()) ? p.title.trim() : `Partie ${i + 1}`);
-        const mesuresDe = (p) => (p.chords || []).reduce((sum, c) => sum + beatsFromData(c), 0) / beatsPerBar;
+        const tempsDe = (p) => (p.chords || []).reduce((sum, c) => sum + beatsFromData(c), 0);
+        const mesuresDe = (p) => tempsDe(p) / this.beatsPerBar(p), secondesDe = (p) => tempsDe(p) * 60 / this.tempoDe(p); // chaque partie à SA mesure et à SON tempo
 
         // Les occurrences dont la partie a été supprimée dans la grille restent affichées (barrées), pour
         // qu'on puisse les retirer : les faire disparaître en silence ferait croire à une perte.
         const totalMesures = items.reduce((t, it) => { const p = partieDe(it); return t + (p ? mesuresDe(p) * it.rep : 0); }, 0);
-        const secondes = bpm > 0 ? (totalMesures * beatsPerBar * 60) / bpm : 0;
+        const secondes = items.reduce((t, it) => { const p = partieDe(it); return t + (p ? secondesDe(p) * it.rep : 0); }, 0);
         const duree = `${Math.floor(secondes / 60)} min ${String(Math.round(secondes % 60)).padStart(2, '0')} s`;
+
+        const tempos = [...new Set(items.map(partieDe).filter(p => p && p.chords.length).map(p => this.tempoDe(p)))];
 
         // Une couleur par famille, attribuée dans l'ordre d'apparition : elle ne sert qu'à faire
         // ressortir d'un coup d'œil qu'une partie revient, éventuellement variée.
@@ -14027,7 +14151,7 @@ class HarmoHubApp {
             const etendue = etendueMesures(curseur - 1, mesuresUne * it.rep);
             curseur += mesuresUne * it.rep;
             // Chaque mesure est un bloc insécable : la ligne passe à la suivante ENTRE deux mesures (D5), et le texte lu reste « | C | Am | F G | ».
-            const mesures = this.chordsByMeasure(p, beatsPerBar);
+            const mesures = this.chordsByMeasure(p, this.beatsPerBar(p)), ecart = this.ecartDePartie(p);
             const grille = mesures.map((m, k) => `<span class="struct-mesure">| ${m.map(escapeHtml).join(' ')}${k === mesures.length - 1 ? ' |' : ''}</span>`).join(' ');
             const famille = familles.indexOf(this.structureFamily(p.title)) % 8;
             const notes = it.notes.map((n, k) => `
@@ -14046,6 +14170,7 @@ class HarmoHubApp {
                         <div class="struct-head">
                             <span class="struct-title">${escapeHtml(titre)}</span>
                             <span class="struct-measures">${p.chords.length ? `${fmt(mesuresUne)} mes.` : 'vide'}</span>
+                            ${ecart ? `<span class="struct-ecart" title="Mesure et tempo propres à cette partie">${ecart}</span>` : ''}
                             ${it.rep > 1 ? `<span class="struct-rep">×${it.rep}</span>` : ''}
                             ${p.chords.length ? `<span class="struct-pos">mes. ${etendue.texte}</span>` : ''}
                         </div>
@@ -14087,7 +14212,7 @@ class HarmoHubApp {
         hote.innerHTML = `
             <div class="struct-somme">
                 <span><strong>${fmt(totalMesures)}</strong> mesures</span>
-                <span><strong>${duree}</strong> à ${bpm} BPM</span>
+                <span><strong>${duree}</strong> ${tempos.length > 1 ? `de ${Math.min(...tempos)} à ${Math.max(...tempos)}` : `à ${tempos[0] || this.tempoDe()}`} BPM</span>
                 <span><strong>${items.filter(it => partieDe(it) && partieDe(it).chords.length).length}</strong> passage(s)</span>
             </div>
             ${deroule ? `<div class="struct-deroule"><span class="struct-deroule-label">Déroulé</span> ${deroule}</div>` : ''}
@@ -14442,20 +14567,19 @@ class HarmoHubApp {
     construireFeuilleStructure(reg = lireReglagesFeuille()) {
         const parties = assurerIdentifiantsParties();
         const { items } = structureEffective(parties);
-        const beatsPerBar = this.beatsPerBar();
-        const bpm = parseInt(document.getElementById('bpm')?.value, 10) || 120;
         const fmt = (n) => { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ','); }; // arrondi AVANT le test : 4 + 5,33 + 2,67 valait 12,0000…1 et s'écrivait « 12.0 » (bug R-01)
         const partieDe = (it) => parties.find(p => p.sid === it.sid);
         const nomPartie = (p, i) => ((p.title && p.title.trim()) ? p.title.trim() : `Partie ${i + 1}`);
-        const mesuresDe = (p) => (p.chords || []).reduce((sum, c) => sum + beatsFromData(c), 0) / beatsPerBar;
+        const tempsDe = (p) => (p.chords || []).reduce((sum, c) => sum + beatsFromData(c), 0);
+        const mesuresDe = (p) => tempsDe(p) / this.beatsPerBar(p), secondesDe = (p) => tempsDe(p) * 60 / this.tempoDe(p); // chaque partie à SA mesure et à SON tempo
         const titreDe = (it) => {
             const p = partieDe(it);
             return it.label || (p ? nomPartie(p, parties.indexOf(p)) : (it.nomPartie || 'Partie supprimée'));
         };
         // Repère de temps : « à quelle minute arrive le pont ? » — la question qu'on se pose en répétition
         // avec un enregistrement, et que le numéro de mesure seul ne règle pas.
-        const horloge = (mesure) => {
-            const s = bpm > 0 ? Math.round(((mesure - 1) * beatsPerBar * 60) / bpm) : 0;
+        const horloge = (secondes) => {
+            const s = Math.round(secondes);
             return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         };
         // [encre du titre, teinte de fond]. Retour utilisateur : « des couleurs plus pâles et plus
@@ -14470,17 +14594,18 @@ class HarmoHubApp {
         const familles = [...new Set(vivantes.map(it => this.structureFamily(partieDe(it).title)))];
         const couleurDe = (it) => PALETTE[Math.max(0, familles.indexOf(this.structureFamily((partieDe(it) || {}).title))) % PALETTE.length];
 
-        let curseur = 1, totalMesures = 0;
+        let curseur = 1, totalMesures = 0, secondes = 0;
         const lignes = items.map((it) => {
             const p = partieDe(it);
             if (!p || !p.chords.length) return '';
             const [fort, pale] = couleurDe(it);
             const une = mesuresDe(p);
-            const debut = curseur;
+            const debut = secondes, ecart = this.ecartDePartie(p);
             const etendue = etendueMesures(curseur - 1, une * it.rep);
             curseur += une * it.rep;
             totalMesures += une * it.rep;
-            const grille = this.chordsByMeasure(p, beatsPerBar).map(m => escapeHtml(m.join(' '))).join('<span class="sf-bar">|</span>');
+            secondes += secondesDe(p) * it.rep;
+            const grille = this.chordsByMeasure(p, this.beatsPerBar(p)).map(m => escapeHtml(m.join(' '))).join('<span class="sf-bar">|</span>');
             const notes = reg.commentaires ? it.notes.map(n => `
                 <div class="sf-note" style="border-left-color:${fort}77;background:${pale}">
                     <span class="sf-note-txt">${escapeHtml(n.texte)}</span>
@@ -14490,7 +14615,7 @@ class HarmoHubApp {
                 <div class="sf-tete">
                     <span class="sf-nom" style="color:${fort}">${escapeHtml(titreDe(it))}</span>
                     ${it.rep > 1 ? `<span class="sf-rep" style="color:${fort};background:${pale};border-color:${fort}55">×${it.rep}</span>` : ''}
-                    <span class="sf-etendue">${reg.temps ? `à ${horloge(debut)} · ` : ''}mes. ${etendue.texte} · ${fmt(une)} mes.${it.rep > 1 ? ` × ${it.rep}` : ''}</span>
+                    <span class="sf-etendue">${reg.temps ? `à ${horloge(debut)} · ` : ''}mes. ${etendue.texte} · ${fmt(une)} mes.${it.rep > 1 ? ` × ${it.rep}` : ''}${ecart ? ` · ${ecart}` : ''}</span>
                 </div>
                 ${reg.accords ? `<div class="sf-grille" style="background:${pale}"><span class="sf-bar">|</span>${grille}<span class="sf-bar">|</span></div>` : ''}
                 ${notes ? `<div class="sf-notes">${notes}</div>` : ''}
@@ -14502,18 +14627,17 @@ class HarmoHubApp {
             return `<span class="sf-puce" style="color:${fort};background:${pale};border-color:${fort}44">${escapeHtml(titreDe(it))}${it.rep > 1 ? ` ×${it.rep}` : ''}</span>`;
         }).join('<span class="sf-fleche">›</span>');
 
-        const secondes = bpm > 0 ? (totalMesures * beatsPerBar * 60) / bpm : 0;
         const duree = `${Math.floor(secondes / 60)} min ${String(Math.round(secondes % 60)).padStart(2, '0')} s`;
         const choix = (id) => { const el = document.getElementById(id); return el && el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].textContent.trim() : ''; };
         const ton = [choix('global-root'), choix('global-mode')].filter(Boolean).join(' ');
         const sig = document.getElementById('time-sig')?.value || '';
         const groove = document.getElementById('groove')?.value && document.getElementById('groove').value !== 'straight' ? choix('groove') : '';
-        const meta = [ton, sig, `${bpm} BPM`, groove, `${fmt(totalMesures)} mesures`, duree].filter(Boolean)
+        const meta = [ton, sig, `${this.tempoDe()} BPM`, groove, `${fmt(totalMesures)} mesures`, duree].filter(Boolean)
             .map(t => `<span>${escapeHtml(t)}</span>`).join('<i>·</i>');
         // Les accords du morceau, sans doublon, dans l'ordre où ils apparaissent : le « vocabulaire » à
         // avoir sous les doigts avant de jouer.
         const vus = new Set();
-        vivantes.forEach(it => this.chordsByMeasure(partieDe(it), beatsPerBar).forEach(m => m.forEach(c => { if (c !== '%' && c !== QUALITY_LABEL.nc) vus.add(c); })));
+        vivantes.forEach(it => this.chordsByMeasure(partieDe(it), this.beatsPerBar(partieDe(it))).forEach(m => m.forEach(c => { if (c !== '%' && c !== QUALITY_LABEL.nc) vus.add(c); })));
         const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
         // SN-12 : un morceau pas encore nommé s'appelle « Nouveau morceau » partout à l'écran ; la feuille disait « Sans titre ».
         const nom = getCurrentSongId() ? (this.getCurrentSongName() || 'Morceau') : 'Nouveau morceau';
@@ -17215,13 +17339,13 @@ class HarmoHubApp {
         // Même découpage en lignes/mesures que la grille à l'écran (layoutProgression) : chaque ligne
         // imprimée correspond ainsi à un nombre entier de mesures, avec leur numéro, plutôt qu'un
         // simple retour à la ligne au gré de la largeur (comme c'était le cas avant).
-        const beatsPerBar = this.beatsPerBar();
         const allChords = []; // à plat, dans l'ordre de lecture, pour les voicings
         sections.forEach((sec, si) => {
+            const beatsPerBar = this.beatsPerBar(sec), ecartPdf = this.ecartDePartie(sec);
             const title = (sec.title && sec.title.trim()) ? sec.title : `Partie ${si + 1}`;
             // « × 2 » : la partie est jouée deux fois dans la structure (EX-08 : le PDF de la grille l'omettait alors que l'écran et le PDF de la structure le disent).
             const nbRepPdf = this.repetitionsDansStructure(sec);
-            const measuresSuffix = sec.chords.length > 0 ? ` <span class="print-section-measures">— ${sectionMeasureCount(sec, beatsPerBar)} mesures${nbRepPdf > 1 ? ` · ×${nbRepPdf}` : ''}</span>` : '';
+            const measuresSuffix = sec.chords.length > 0 ? ` <span class="print-section-measures">— ${sectionMeasureCount(sec, beatsPerBar)} mesures${ecartPdf ? ` · ${ecartPdf}` : ''}${nbRepPdf > 1 ? ` · ×${nbRepPdf}` : ''}</span>` : '';
             gridInner += `<h2 class="print-section-title">${escapeHtml(title)}${measuresSuffix}</h2>`;
             if (!sec.chords.length) {
                 gridInner += `<div class="print-empty">—</div>`;
@@ -18040,18 +18164,20 @@ class HarmoHubApp {
     // `sectionsOverride` (optionnel) : construit le fichier pour CES parties précises (repart d'une
     // timeline à 0), au lieu du morceau entier — voir exportMidi, export « un fichier par partie ».
     buildMidiFile(sectionsOverride) {
-        const bpm = parseInt(document.getElementById('bpm').value) || 120;
-        const [numerator, denominator] = (document.getElementById('time-sig').value || '4/4').split('/').map(Number);
-        // Mesure en huitièmes : un temps de l'appli = une croche, le tempo du fichier est celui de la noire (voir signatureEnHuitiemes).
-        const croche = signatureEnHuitiemes(numerator, denominator);
-        const ticksPerBeat = croche ? MIDI_PPQ / 2 : MIDI_PPQ;
-        const ticksPerStep = ticksPerBeat / SEQ_STEPS_PER_BEAT;
+        const sections = sectionsOverride || loadProgressionSections();
+        // Le tempo et la mesure de chaque partie. Mesure en huitièmes : un temps de l'appli = une croche, le tempo du fichier est celui de la noire (voir signatureEnHuitiemes).
+        const reglagesDe = (sec) => {
+            const signature = this.signatureDe(sec), [numerator, denominator] = signature.split('/').map(Number);
+            const croche = signatureEnHuitiemes(numerator, denominator);
+            return { signature, numerator, denominator, tempo: croche ? this.tempoDe(sec) / 2 : this.tempoDe(sec), ticksPerBeat: croche ? MIDI_PPQ / 2 : MIDI_PPQ };
+        };
+        let enCours = reglagesDe(sections.find(sec => sec.chords.length));
         const grooveRatio = this.grooveRatio(); // voir GROOVE_RATIOS/grooveStepOffset
 
         const meta = new MidiTrackBuilder();
         meta.push(0, midiTextEvent(0x03, this.getCurrentSongName()));
-        meta.push(0, midiTempoEvent(croche ? bpm / 2 : bpm));
-        meta.push(0, midiTimeSigEvent(numerator, denominator));
+        meta.push(0, midiTempoEvent(enCours.tempo));
+        meta.push(0, midiTimeSigEvent(enCours.numerator, enCours.denominator));
 
         // Une piste par instrument utilisé (créée à la demande, sur son propre canal) : dans le DAW,
         // chaque son reste isolé sur sa piste et peut être remplacé indépendamment des autres.
@@ -18074,8 +18200,11 @@ class HarmoHubApp {
         };
 
         let tick = 0;
-        const sections = sectionsOverride || loadProgressionSections();
         sections.forEach((sec, si) => {
+            const r = sec.chords.length ? reglagesDe(sec) : enCours, { ticksPerBeat } = r, ticksPerStep = ticksPerBeat / SEQ_STEPS_PER_BEAT;
+            if (r.tempo !== enCours.tempo) meta.push(tick, midiTempoEvent(r.tempo));
+            if (r.signature !== enCours.signature) meta.push(tick, midiTimeSigEvent(r.numerator, r.denominator));
+            enCours = r;
             // Marqueur MIDI (type 0x06) à CHAQUE partie, même sans titre (repli "Partie N", comme
             // l'export PDF) — avant, une partie sans titre n'avait aucun marqueur du tout, alors que
             // c'est justement ce repère qui permet de couper/naviguer par partie dans un DAW (retour
@@ -18179,19 +18308,20 @@ class HarmoHubApp {
         this.pushUndo(sections);
         // Morceau encore vierge : on adopte le tempo et la mesure du fichier, puisque rien ne s'y
         // oppose. Sinon on n'y touche pas — changer le tempo d'un morceau existant pour accommoder
-        // un import déréglerait tout ce qui était déjà en place — et on le signale plutôt que de
-        // laisser l'import sonner à un tempo qui n'est pas le sien sans rien dire.
-        const songEmpty = sections.every(s => !s.chords.length);
+        // un import déréglerait tout ce qui était déjà en place. Depuis le 28/12 c'est la PARTIE importée qui garde le tempo et la mesure de son fichier (voir reglerPartie), et le
+        // compte rendu le dit.
+        const songEmpty = sections.every(s => !s.chords.length), propres = {};
         if (songEmpty) {
             document.getElementById('bpm').value = seg.bpm;
             document.getElementById('time-sig').value = seg.timeSig;
             document.getElementById('bpm').dispatchEvent(new Event('change'));
             document.getElementById('time-sig').dispatchEvent(new Event('change'));
         } else {
-            const bpmNow = parseInt(document.getElementById('bpm').value) || 120;
-            const sigNow = document.getElementById('time-sig').value;
-            if (bpmNow !== seg.bpm) seg.warnings.push(`Fichier à ${seg.bpm} BPM, morceau conservé à ${bpmNow}`);
-            if (sigNow !== seg.timeSig) seg.warnings.push(`Fichier en ${seg.timeSig}, morceau conservé en ${sigNow}`);
+            const tempo = Math.min(240, Math.max(60, Math.round(seg.bpm)));
+            if (tempo !== this.tempoCourant()) propres.bpm = tempo;
+            if (TIME_SIG_BEATS[seg.timeSig] && seg.timeSig !== this.signatureDe()) propres.timeSig = seg.timeSig;
+            const ecart = this.ecartDePartie(propres);
+            if (ecart) seg.warnings.push(`Partie en ${ecart}, comme le fichier`);
         }
 
         // Partie vide et seule (morceau tout neuf) : on la remplit au lieu d'en ajouter une seconde,
@@ -18200,7 +18330,7 @@ class HarmoHubApp {
             sections[0] = { title, chords: merged };
             this.activeSection = 0;
         } else {
-            sections.push({ title, chords: merged });
+            sections.push({ title, chords: merged, ...propres });
             this.activeSection = sections.length - 1;
         }
         saveProgressionSections(sections);
@@ -18248,7 +18378,7 @@ class HarmoHubApp {
                 const from = si === r.startSection ? r.startIndex : 0;
                 const to = si === r.endSection ? r.endIndex : sec.chords.length - 1;
                 const chords = sec.chords.slice(from, to + 1);
-                if (chords.length) tranche.push({ title: sec.title, chords });
+                if (chords.length) tranche.push({ ...sec, chords });
             }
             const n = tranche.reduce((t, x) => t + x.chords.length, 0);
             if (n) etendues.push({ id: 'plage', libelle: `La plage orange (${n} accord${n > 1 ? 's' : ''})`, sections: tranche, type: 'MIDI plage' });
@@ -18258,7 +18388,7 @@ class HarmoHubApp {
             const indices = [...new Set([this.selectedIndex, ...this.multiSelect])].filter(k => sec.chords[k]).sort((a, b) => a - b);
             if (indices.length) {
                 const n = indices.length;
-                etendues.push({ id: 'selection', libelle: `La sélection (${n} accord${n > 1 ? 's' : ''})`, sections: [{ title: sec.title, chords: indices.map(k => sec.chords[k]) }], type: 'MIDI sélection', multiple: n >= 2 });
+                etendues.push({ id: 'selection', libelle: `La sélection (${n} accord${n > 1 ? 's' : ''})`, sections: [{ ...sec, chords: indices.map(k => sec.chords[k]) }], type: 'MIDI sélection', multiple: n >= 2 });
             }
         }
         if (sections.length > 1) etendues.push({ id: 'parties', libelle: 'Certaines parties…', sections, type: 'MIDI parties' });
@@ -18400,7 +18530,7 @@ class HarmoHubApp {
                 // montrent la même longueur doivent la tenir du même endroit, sinon le même morceau
                 // paraît changer de taille selon l'écran où on le regarde.
                 repeatCount: this.repetitionsDansStructure(sec),
-                measures: sectionMeasureCount(sec, this.beatsPerBar()),
+                measures: sectionMeasureCount(sec, this.beatsPerBar(sec)),
                 chords: sec.chords.map(h => {
                     const chordUseFlats = useFlatsForChordRoot(NOTES.indexOf(h.root), NOTES.indexOf(gRoot), gMode, useFlats);
                     const chord = new Chord(h.root, h.quality, beatsFromData(h), h.inversion, h.drop, octaveFromData(h), h.bass, h.guitarLock, h.extraNotes);
@@ -18452,17 +18582,15 @@ class HarmoHubApp {
     // Tone.Transport.schedule ne déclenche fiablement aucun son avec cette version de Tone.js — chaque
     // note est donc déclenchée directement à son instant absolu (secondes depuis le début du rendu).
     async renderProgressionBuffer() {
-        const bpm = parseInt(document.getElementById('bpm').value) || 120;
         const grooveRatio = this.grooveRatio();
         const lead = 0.1, tail = 3; // marge de tête + queue (laisse sonner la release des nappes/synthés)
 
         const sections = loadProgressionSections();
-        let totalBeats = 0;
-        sections.forEach(sec => sec.chords.forEach(data => { totalBeats += beatsFromData(data); }));
-        if (totalBeats === 0) return null; // grille vide -> rien à rendre
+        let totalSecondes = 0;
+        sections.forEach(sec => sec.chords.forEach(data => { totalSecondes += beatsFromData(data) * 60 / this.tempoDe(sec); }));
+        if (totalSecondes === 0) return null; // grille vide -> rien à rendre
 
-        const secPerBeat = 60 / bpm;
-        const duration = lead + totalBeats * secPerBeat + tail;
+        const duration = lead + totalSecondes + tail;
         const generalVolumePercent = this.generalVolumePercent;
 
         return Tone.Offline(async () => {
@@ -18490,6 +18618,7 @@ class HarmoHubApp {
 
             let timeOffset = lead;
             sections.forEach(sec => {
+                const secPerBeat = 60 / this.tempoDe(sec);
                 sec.chords.forEach(data => {
                     const beats = beatsFromData(data);
                     const chord = new Chord(data.root, data.quality, beats, data.inversion, data.drop, octaveFromData(data), data.bass, null, data.extraNotes);
@@ -20174,7 +20303,7 @@ class HarmoHubApp {
         const col = Math.max(0, Math.min(beatsPerRow - 1, Math.floor((clientX - rect.left) / (rect.width / beatsPerRow))));
         const history = loadProgressionSections()[section]?.chords;
         if (!history || history.length === 0) return null;
-        const { cells, rows } = this.layoutProgression(history, this.beatsPerBar());
+        const { cells, rows } = this.miseEnPagePartie(loadProgressionSections()[section]);
         // Hauteur RÉELLE d'un groupe de lignes CSS (chiffrage romain éventuel + accord + numéro de
         // mesure), mesurée dans le DOM (écart entre les VRAIES cases de deux lignes d'accords
         // consécutives) plutôt que recalculée depuis --row-h/--measure-row-h/--roman-row-h : ces
@@ -20599,13 +20728,13 @@ class HarmoHubApp {
     majPlageLegere() {
         document.querySelectorAll('#progression-sections .chord-grid').forEach((gridEl) => {
             const section = +gridEl.dataset.section;
-            const history = loadProgressionSections()[section]?.chords;
+            const sec = loadProgressionSections()[section], history = sec && sec.chords;
             gridEl.querySelectorAll('.loop-range-bar, .loop-range-handle').forEach(el => el.remove());
             if (!history || !history.length) return;
             const rpg = (this._rowsPerGroupParPartie || [])[section];
             const loopRange = this.loopRangeForSection(section, history.length);
             if (!rpg || !loopRange) return;
-            const { cells } = this.layoutProgression(history, this.beatsPerBar());
+            const { cells } = this.miseEnPagePartie(sec);
             gridEl.insertAdjacentHTML('beforeend', this.buildLoopRangeBars(cells, loopRange, rpg));
         });
         this.updatePlayButtonsForLoopRange();
@@ -21784,9 +21913,8 @@ class HarmoHubApp {
     // Tempo de LECTURE : le tempo du morceau × la vitesse choisie dans la barre. Seule la lecture l'utilise ; le tempo
     // ENREGISTRÉ (morceau, export MIDI, PDF) reste celui du curseur — travailler un passage à 60 % ne doit pas réécrire le
     // morceau. Valeur non entière possible (120 × 75 % = 90 ; 125 × 75 % = 93,75) : secPerBeat s'en accommode.
-    bpmLecture() {
-        const base = parseInt(document.getElementById('bpm').value, 10) || 120;
-        return base * (this.vitesseLecture || 100) / 100;
+    bpmLecture(sec = null) {
+        return this.tempoDe(sec) * (this.vitesseLecture || 100) / 100;
     }
 
     tempoCourant() { return parseInt(document.getElementById('bpm').value, 10) || 120; }
@@ -21822,7 +21950,12 @@ class HarmoHubApp {
         if (!bt) return;
         const tempo = this.tempoCourant();
         const vitesse = this.vitesseLecture || 100;
-        document.getElementById('bl-tempo-val').textContent = String(tempo);
+        // Pendant qu'une partie à son propre tempo joue, le bouton dit CE tempo : « 120 BPM » écrit sous un pont qu'on entend à 90 ferait douter du réglage. À l'arrêt, et dans la fenêtre du
+        // tempo, c'est toujours celui du morceau.
+        const enLecture = this._partieEnLecture != null ? loadProgressionSections()[this._partieEnLecture] : null, entendu = this.tempoDe(enLecture);
+        document.getElementById('bl-tempo-val').textContent = String(entendu);
+        bt.dataset.titre = bt.dataset.titre || bt.title;
+        bt.title = entendu === tempo ? bt.dataset.titre : `Tempo de la partie qui joue (le morceau : ${tempo} BPM)`;
         document.getElementById('bl-tempo-pop-val').textContent = tempo + ' BPM';
         document.getElementById('bl-vitesse-val').textContent = vitesse + ' %';
         document.getElementById('bl-vitesse').value = String(vitesse);
@@ -22254,11 +22387,26 @@ class HarmoHubApp {
             const debuts = [];
             const debut = t;
             (sec.chords || []).forEach(c => { debuts.push(t); t += beatsFromData(c); });
-            return { nom: (sec.title || '').trim() || ('Partie ' + (si + 1)), debut, fin: t, debuts };
+            return { nom: (sec.title || '').trim() || ('Partie ' + (si + 1)), debut, fin: t, debuts, timeSig: sec.timeSig };
         });
         this._blRaw = brut;
         this._blGeo = { parts, total: Math.max(t, 1) };
         return this._blGeo;
+    }
+
+    // Mesures écoulées (nombre à virgule) quand on arrive au temps `t`, dans la partie `section`. On compte d'un trait tant que la mesure ne change pas ; là où elle change, la partie
+    // commence sur une mesure neuve, comme au métronome.
+    mesuresAvant(g, section, t) {
+        let n = 0, mesure = null;
+        for (let i = 0; i < g.parts.length; i++) {
+            const p = g.parts[i], bpb = this.beatsPerBar(p);
+            if (p.fin === p.debut && i !== section) continue;
+            if (mesure != null && bpb !== mesure) n = Math.ceil(n - 1e-9);
+            mesure = bpb;
+            if (i === section) return n + (t - p.debut) / bpb;
+            n += (p.fin - p.debut) / bpb;
+        }
+        return n;
     }
 
     // Début et fin (en temps) de la bande orange de la frise. Pendant un tracé à la souris, `_fracPlage` ({bord, f}) dit où le bord libre tombe DANS
@@ -22316,12 +22464,11 @@ class HarmoHubApp {
         // Un morceau sans accord (ou une partie vide) : la mesure dit quand même « 1 » (L5c : le libellé est écrit aussi au chargement, sans lecture).
         if (debut === undefined) { if (this.playheadIndex != null) return; debut = 0; }
         const t = debut + Math.max(0, Math.min(ecoules || 0, duree || 0));
-        const bpb = this.beatsPerBar() || 4;
-        const n = Math.floor(t / bpb + 1e-9) + 1;
+        const n = Math.floor(this.mesuresAvant(g, section, t) + 1e-9) + 1;
         if (window.matchMedia('(min-width: 900px)').matches) {
             // L5c (J.1, « je ne le trouve pas très joli […] au plus logique ») : à l'ordinateur, un petit « MESURE » (10 px, grisé) AU-DESSUS du numéro en grand (20 px), suivi du
             // total « / 8 ». On compare sur data-cle (« 5/8 ») et non sur le texte : le texte est fait de trois éléments. Le téléphone garde « Mes. N » (sa barre est refaite au lot 7).
-            const total = Math.max(1, Math.ceil(g.total / bpb - 1e-9));
+            const total = Math.max(1, Math.ceil(this.mesuresAvant(g, null, 0) - 1e-9));
             const cle = n + '/' + total;
             if (mesure.dataset.cle !== cle || !mesure.querySelector('.bm-val')) {
                 mesure.dataset.cle = cle;
@@ -22875,7 +23022,7 @@ class HarmoHubApp {
 
         if (!play) return; // aperçu silencieux seulement : le clavier/la guitare restent affichés
 
-        const bpm = this.bpmLecture(); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
+        const bpm = this.bpmLecture(loadProgressionSections()[section]); // tempo × vitesse de lecture (barre du bas) — le tempo ENREGISTRÉ ne change pas
         const secPerBeat = 60 / bpm;
         const { pattern: seqPattern, tie: seqTie } = this.resolveSeqPatternForData(chord, data);
         // `chord` (jamais substitué) passé tel quel : schedulePlayback relit data.guitarOverride depuis

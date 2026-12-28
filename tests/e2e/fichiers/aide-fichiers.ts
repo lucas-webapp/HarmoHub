@@ -179,11 +179,11 @@ export const jsonDe = (t: Telechargement) => JSON.parse(t.texte);
 
 // ---------- MIDI : lire un fichier (format 0/1) et en fabriquer un ----------
 export type NoteMidi = { piste: number; tick: number; note: number; vitesse: number };
-export type MidiLu = { format: number; ppq: number; pistes: number; noms: string[]; tempoMicros: number | null; signature: string | null; notes: NoteMidi[] };
+export type MidiLu = { format: number; ppq: number; pistes: number; noms: string[]; tempoMicros: number | null; signature: string | null; notes: NoteMidi[]; reglages: string[] };   // `reglages` : tous les changements de tempo et de mesure, « tick tempo 90 », « tick mesure 3/4 »
 export function lireMidi(buf: Buffer): MidiLu {
   if (buf.toString('latin1', 0, 4) !== 'MThd') throw new Error('en-tête MThd absent');
   const format = buf.readUInt16BE(8), nbPistes = buf.readUInt16BE(10), ppq = buf.readUInt16BE(12);
-  const sortie: MidiLu = { format, ppq, pistes: nbPistes, noms: [], tempoMicros: null, signature: null, notes: [] };
+  const sortie: MidiLu = { format, ppq, pistes: nbPistes, noms: [], tempoMicros: null, signature: null, notes: [], reglages: [] };
   let p = 14;
   for (let piste = 0; piste < nbPistes; piste++) {
     if (buf.toString('latin1', p, p + 4) !== 'MTrk') throw new Error('piste attendue en ' + p);
@@ -197,6 +197,8 @@ export function lireMidi(buf: Buffer): MidiLu {
       if (statut === 0xff) {
         const type = buf[p++], n = vlq(), data = buf.subarray(p, p + n); p += n;
         if (type === 0x03) sortie.noms.push(data.toString('utf8'));
+        if (type === 0x51) sortie.reglages.push(`${tick} tempo ${Math.round(60_000_000 / ((data[0] << 16) | (data[1] << 8) | data[2]))}`);
+        if (type === 0x58) sortie.reglages.push(`${tick} mesure ${data[0]}/${2 ** data[1]}`);
         if (type === 0x51 && sortie.tempoMicros === null) sortie.tempoMicros = (data[0] << 16) | (data[1] << 8) | data[2];
         if (type === 0x58 && sortie.signature === null) sortie.signature = `${data[0]}/${2 ** data[1]}`;
       } else if (statut === 0xf0 || statut === 0xf7) { p += vlq(); }

@@ -241,8 +241,10 @@ const pincer = (p, ecart) => p.evaluate((ecart) => {
         exiger(await p.evaluate(() => window.scrollY > 50), 'la page a bien défilé avant d\'ouvrir le menu');
         await toucher(p, '.prog-section-menu[data-section="1"]');
         const menu = await p.evaluate(() => { const mn = document.getElementById('partie-menu'); const r = mn.getBoundingClientRect(); const b = document.querySelector('.prog-section-menu[data-section="1"]').getBoundingClientRect();
-            return { ouvert: !mn.hidden, colle: Math.abs(r.top - (b.bottom + 6)) < 1.5 || Math.abs(r.bottom - (b.top - 6)) < 1.5, lignes: [...mn.querySelectorAll('.tb-mi')].map(x => Math.round(x.getBoundingClientRect().height)) }; });
-        check(menu.ouvert && menu.colle && (await dansLEcran(p, '#partie-menu')) && menu.lignes.length >= 5 && menu.lignes.every(h => h >= 44), `le ⋯ ouvre le menu de la partie collé à son bouton, dans l'écran, lignes de 44px (${menu.lignes.join(',')})`);
+            // Avec les rangées « Tempo » et « Mesure » (28/12), il fait 418 px : quand il ne tient ni sous le bouton ni au-dessus, il passe par-dessus, mais entier.
+            const tient = b.bottom + 6 + r.height <= innerHeight - 8 || b.top - 6 - r.height >= 8;
+            return { ouvert: !mn.hidden, colle: !tient || Math.abs(r.top - (b.bottom + 6)) < 1.5 || Math.abs(r.bottom - (b.top - 6)) < 1.5, lignes: [...mn.querySelectorAll('.tb-mi')].map(x => Math.round(x.getBoundingClientRect().height)) }; });
+        check(menu.ouvert && menu.colle && (await dansLEcran(p, '#partie-menu')) && menu.lignes.length >= 5 && menu.lignes.every(h => h >= 44), `le ⋯ ouvre le menu de la partie collé à son bouton s'il y tient, toujours dans l'écran, lignes de 44px (${menu.lignes.join(',')})`);
         await p.keyboard.press('Escape'); await p.waitForTimeout(150);
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(150);
         await toucher(p, '.prog-section-menu[data-section="0"]');

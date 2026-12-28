@@ -761,7 +761,7 @@
                                                       : voixALaHauteur(e.info, L.midi, L.type === 'libre');
             this._voixLigne = voixLigne;
 
-            const bpb = this.app.beatsPerBar();
+            const bpb = this.app.beatsPerBar(loadProgressionSections()[this._s]);
             const flats = (d) => this.app.useFlatsForRoot(d.root);
             // Une voix de l'accord s'écrit d'après son DEGRÉ, comme au clavier du bas (27/12 : F7♭9 = « E♭ G♭ », le séquenceur disait « D# F# » à côté) ; une note étrangère garde l'orthographe générale.
             const nomNote = (e, v, d) => { const x = e.info.voix[v]; return x ? spellChordTone(NOTES.indexOf(d.root), flats(d), x.degre, x.midi) : ''; };
@@ -3753,7 +3753,7 @@
             this.suivre(section, index);
             const premier = section === this._s ? this.grille.querySelector(`.sq-temps[data-c="${index}"][data-temps]`) : null;
             if (!premier) return;
-            const bpb = this.app.beatsPerBar(), debut = Math.floor(+premier.dataset.temps / bpb) * bpb;   // l'accord peut commencer au milieu de sa mesure
+            const bpb = this.app.beatsPerBar(loadProgressionSections()[section]), debut = Math.floor(+premier.dataset.temps / bpb) * bpb;   // l'accord peut commencer au milieu de sa mesure
             const el = this.grille.querySelector(`.sq-temps[data-temps="${debut + n - 1}"]`);
             if (el) el.classList.add('decompte');
         }

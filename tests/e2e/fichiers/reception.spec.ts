@@ -108,6 +108,17 @@ test.describe('Ce qui diffère entre deux versions @fichiers', () => {
     await expect(conflit(page).locator('.ic-reste')).toHaveText('Mêmes accords. Change : tonalité C → Am, voicing ou rythme de 1 accord.');
   });
 
+  test('une partie qui a pris sa mesure et son tempo : c\'est dit, et ses mesures se lisent en trois temps', async ({ ouvrirAppli }) => {
+    const page = await ouvrirAppli({ reglages: bib([ballade()], 'bal') });
+    const recu: any = ballade({ savedAt: Date.now() });
+    recu.sections[1] = { title: 'Refrain', chords: ac('F:3 G:3 C:3 Am:3'), timeSig: '3/4', bpm: 90 };
+    await recevoir(page, [recu]);
+    await expect(conflit(page).locator('.ic-reste')).toContainText('« Refrain » comme le morceau → 3/4 · 90 BPM');
+    await conflit(page).getByRole('radio', { name: 'Écraser' }).check();
+    await conflit(page).getByRole('button', { name: 'Appliquer' }).click();
+    await expect(page.locator('#progression-sections .prog-section-ecart')).toHaveText(['3/4 · 90 BPM']);
+  });
+
   test('un morceau seulement renommé n\'est pas « sans différence » : la fenêtre donne les deux noms @critique', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: bib([ballade()], 'bal') });
     await recevoir(page, [ballade({ name: 'Ballade (version concert)', savedAt: Date.now() })]);

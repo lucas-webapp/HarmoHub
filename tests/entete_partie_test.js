@@ -139,8 +139,10 @@ const graine = (opts) => {
 
     // ======================================================================================================
     console.log('\n=== C. Clavier ===');
-    await p.keyboard.press('ArrowDown'); await p.waitForTimeout(50);
-    check(await p.evaluate(() => document.activeElement && document.activeElement.dataset.partieAction) === 'renommer', 'Flèche bas : article suivant (Renommer — Monter est grisé pour la 1re partie, on le saute)');
+    // Les rangées « Tempo » et « Mesure » (28/12) se traversent aussi à la flèche, liste comprise.
+    const parcours = [];
+    for (let k = 0; k < 4; k++) { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(50); parcours.push(await p.evaluate(() => { const d = document.activeElement && document.activeElement.dataset; return d ? d.partieAction || d.partieChamp : null; })); }
+    check(parcours.join(' ') === 'tempo-moins tempo-plus timeSig renommer', `Flèche bas : article suivant, tempo et mesure compris, jusqu'à Renommer (${parcours.join(' ')})`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     check(!(await menuOuvert(p)), 'Échap referme le menu');
     check(await p.evaluate(() => document.activeElement && document.activeElement.matches('.prog-section-menu[data-section="0"]')), 'et rend le focus au ⋯');
