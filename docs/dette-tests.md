@@ -7328,3 +7328,18 @@ Demande : « Prends le temps de bien vérifier les diagrammes à la guitare, et 
   `diagrammes` réécrits (ils supposaient « 4 » propositions). Piège : un test marqué `@ordinateur @mobile` ne tourne NULLE PART ; pour tous les appareils, aucune étiquette.
 - **Sabotages** : seize, tous vus.
 - **Contrôles** : avant-envoi 522 verts ; 66 bancs ciblés, aucun rouge ; 172 verts sur les six autres appareils.
+
+## Session du 28/12 (suite 2) — lot 5 de la revue : enchaînement automatique
+
+Demande : « enchaînement automatique (a paramétrer) ». Écrire C, Am, F, G donnait quatre positions fondamentales : la main sautait d'un accord à l'autre.
+
+- **Deux portes** (décidé). « Rapprocher », dans la fenêtre Voicing, traite la partie en un clic et s'annule d'un coup. « Enchaînement automatique », dans Paramètres › Son, éteint au départ, choisit le voicing de chaque accord
+  au moment où on l'écrit.
+- **Le choix** : le renversement et l'octave dont les voix bougent le moins (`mouvementVoix`), calculés sur toute la suite et pas de proche en proche, sans quitter le registre du premier accord, qui ne bouge jamais. Un accord aux notes
+  ajoutées ou au doigté fixé n'est pas touché ; une basse étrangère (C/G) se joue à part et ne compte pas. L'automatique, lui, ne touche jamais un voicing écrit exprès.
+- **`enchaine`** : l'accord retient ce que l'appli a choisi (« renversement:octave »). Si on y touche ensuite, la marque ne correspond plus et l'accord redevient « à la main ». Ce champ ne compte pas comme une différence à l'import.
+- **Guitare** : un accord rapproché au piano garde sa forme ouverte sur le manche et dans le PDF ; un renversement choisi à la main, lui, change toujours le doigté.
+- **Tests** : `voicing/rapprocher.spec.ts` (10 cas), un cas dans `fichiers/pdf-apercu`, une ligne dans `fichiers/reception`.
+- **Sabotages** : dix-huit, tous vus. Cinq avaient d'abord échappé : quatre tests durcis, et une condition qui ne servait à rien retirée du code.
+- **Contrôles** : avant-envoi 524 verts ; 60 bancs ciblés, aucun rouge ; 180 verts sur les six autres appareils.
+

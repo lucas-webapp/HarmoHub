@@ -52,7 +52,7 @@ var CLE_SYNC_REGLAGES_T = 'harmohub_sync_reglages_t';   // { clé: date de la de
 var REGLAGES_SYNCHRONISES = [
     'harmohubMetronomeDuringPlayback', 'harmohubMetronomeVolume', 'harmohubMetronomeSound', 'harmohubMetronomeCountIn',
     'harmohubMetronomeSubdivision', 'harmohubGeneralVolume', 'harmohubAutoplaySelect', 'harmohubSeqEditAudio',
-    'harmohubShowRomanNumerals', 'harmohubExpliquerDegres', 'harmohubShowSavedDate', 'harmohubShowGridOctave', 'harmohubShowAllBeats',
+    'harmohubShowRomanNumerals', 'harmohubExpliquerDegres', 'harmohubEnchainerAuto', 'harmohubShowSavedDate', 'harmohubShowGridOctave', 'harmohubShowAllBeats',
     'harmohubShowGridVoicing', 'harmohubShowVoicingPdf', 'harmohubShowChordFunction',
     'harmohubPdfMeasuresPerLine', 'harmohubPdfDiagrams', 'harmohubPdfHauteur', 'harmohubPdfPages', 'harmohubPdfOrientation', 'harmohubPdfTaille', 'harmohubPdfLargeur', 'harmohubPdfDiagParLigne', 'harmohubPdfDiagTaille', 'harmohubPdfSautParPartie', 'harmohubPdfParoles', 'harmohubPdfGrille', 'harmohubPdfStructure', 'harmohubPdfInstruments', 'harmohubPdfParolesTaille',
     'harmohubStudioMode', 'harmohubRythmeDepart',

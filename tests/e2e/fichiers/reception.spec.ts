@@ -131,6 +131,7 @@ test.describe('Ce qui diffère entre deux versions @fichiers', () => {
     const page = await ouvrirAppli({ reglages: bib([autre, ballade()], 'aut') });
     const recu: any = ballade({ savedAt: Date.now() });
     recu.sections.forEach((s: any) => s.chords.forEach((c: any) => { delete c.drop; delete c.octave; delete c.bass; }));
+    recu.sections[0].chords[2].enchaine = '0:3';   // les mêmes notes, posées par « Rapprocher » : rien à trancher non plus
     await recevoir(page, [recu]);
     await expect(toast(page)).toHaveText('« Ballade » est déjà dans tes morceaux, sans différence');
     await expect(conflit(page)).toBeHidden();

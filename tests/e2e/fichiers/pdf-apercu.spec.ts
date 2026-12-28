@@ -299,6 +299,25 @@ test.describe('Diagrammes du PDF : piano, guitare ou les deux @fichiers', () => 
     await expect(page.locator('#pdf-apercu-feuilles .print-guitar-origine')).toHaveText(['Mon doigté', 'Doigté par défaut']);
   });
 
+  test('un accord que « Rapprocher » a renversé pour le piano garde à la guitare sa forme ouverte, dite une seule fois ; un renversement choisi garde la sienne @ordinateur', async ({ ouvrirAppli }) => {
+    // Quatre do majeur : fondamental, rapproché (2e renversement, voulu pour le piano), fondamental, 1er renversement choisi à la main ; puis un la mineur rapproché.
+    const base = reglagesMorceau([{ titre: 'Couplet', accords: ['C', 'C', 'C', 'C', 'A'].map(root => ({ root, quality: root === 'A' ? 'min' : 'maj' })) }], 'Rapproché');
+    const prog = JSON.parse(base.myProgression), [, b, , d, e] = prog.sections[0].chords;
+    [b, e].forEach(x => Object.assign(x, { inversion: 2, octave: 2, enchaine: '2:2' })); Object.assign(d, { inversion: 1, octave: 3 });
+    const page = await ouvrirAppli({ reglages: { ...base, myProgression: JSON.stringify(prog) } });
+    const noms = page.locator('#pdf-apercu-feuilles .print-piano-label');
+    await ouvrir(page);
+    await ouvrirOngletPdf(page, 'Instruments');
+    await expect(noms).toHaveText(['C O3', 'C O2-R2', 'C O3-R1', 'Am O2-R2']);                 // au piano, trois façons de jouer do
+    await liste(page, 'Instruments').selectOption('guitare');
+    await expect(noms).toHaveText(['C O3', 'C O3-R1', 'Am O3']);
+    await liste(page, 'Instruments').selectOption('les-deux');
+    await expect(noms).toHaveCount(4);
+    const manches = await page.locator('#pdf-apercu-feuilles .print-guitar-bloc svg').evaluateAll(l => l.map(x => x.innerHTML));
+    expect(manches[1]).toBe(manches[0]);
+    expect(manches[2]).not.toBe(manches[0]);
+  });
+
   test('le choix est retenu d\'un export au suivant @ordinateur', async ({ ouvrirAppli }) => {
     const page = await ouvrirAppli({ reglages: troisParties() });
     await ouvrir(page);

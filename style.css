@@ -8660,3 +8660,10 @@ body.files-glisse, body.files-glisse * { cursor: grabbing !important; user-selec
 }
 .explication-degre strong { color: var(--text-main); font-weight: 700; }
 .explication-degre[hidden] { display: none; }
+
+/* « Rapprocher », dans la fenêtre Voicing (27/12, lot 5 de la revue) : un mot, à la jauge des boutons d'à côté. */
+.voicing-pop .vl-rapprocher {
+    width: auto; height: 32px; padding: 0 12px; font-size: var(--fs-sm); font-weight: 700; color: var(--text-main);
+    border: 1px solid #333; background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%), #1c2027;
+}
+.voicing-pop .vl-rapprocher:hover { border-color: #454b54; background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 50%), #262b33; }

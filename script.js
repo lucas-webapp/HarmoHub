@@ -897,6 +897,56 @@ function raisonVoicingPersonnalise(data) {
     return raisons.join(', ');
 }
 
+// Le voicing posé par l'enchaînement se retient dans l'accord (`enchaine`, « renversement:octave ») : dès qu'on le change à la main, il ne correspond plus et redevient un choix à part entière.
+const cleVoicing = (inversion, octave) => `${inversion || 0}:${octave}`;
+const voicingEnchaine = (chord, data) => !!(data && data.enchaine && chord.drop === 'none' && data.enchaine === cleVoicing(chord.inversion, chord.octave));
+// L'ENCHAÎNEMENT AU PLUS PRÈS (27/12, revue « musicien professionnel » : « enchaînement automatique (a paramétrer) »). Une grille tapée au clavier est toute en position fondamentale : la main
+// saute d'un accord à l'autre. On choisit pour chacun le renversement et l'octave qui font le moins bouger les voix depuis le précédent, comme le ferait un pianiste.
+// Les notes de l'accord seul, du grave à l'aigu : une basse étrangère (« C/G ») se joue à part, elle ne compte pas.
+const notesDuCorps = (c, inversion = c.inversion || 0, octave = octaveFromData(c)) => new Chord(c.root, c.quality, 4, inversion, c.drop || 'none', octave).getMidiNotes();
+// Ni silence, ni case importée « à nommer » (son do majeur n'est qu'un support, il ne sonne jamais).
+const accordSonnant = (c) => !!c && c.quality !== 'nc' && !c.unnamed;
+// Demi-tons parcourus par toutes les voix, chacune allant à la note voisine sans que deux voix se croisent. Aussi nombreuses des deux côtés, chacune a la sienne ; quand trois voix en deviennent
+// quatre, deux partent de la même note.
+function mouvementVoix(a, b) {
+    const [peu, trop] = a.length <= b.length ? [a, b] : [b, a];
+    const d = trop.map(() => new Array(peu.length).fill(Infinity));
+    trop.forEach((n, i) => peu.forEach((m, j) => {
+        const avant = i ? Math.min(d[i - 1][j], j ? d[i - 1][j - 1] : Infinity) : (j ? Infinity : 0);
+        d[i][j] = avant + Math.abs(n - m);
+    }));
+    return d[trop.length - 1][peu.length - 1];
+}
+// Le voicing de chaque accord : [{ inversion, octave }], ou null pour ceux qui ne bougent pas — « N.C. », voicing fait à la main (notes ajoutées, doigté fixé), et le premier, qui donne le registre
+// (sauf si `avant`, l'accord qui précède, le donne déjà). On cherche le meilleur chemin sur TOUTE la suite, pas de proche en proche : un pas un peu plus grand peut en épargner trois.
+// `repere` : l'accord dont le registre sert de centre. Sans lui, un cycle de quintes finirait dans les graves, chaque pas étant pourtant le plus court.
+function voicingsAuPlusPres(accords, avant = null, repere = avant) {
+    const sonne = accordSonnant;
+    const milieu = (n) => n.reduce((x, y) => x + y, 0) / n.length;
+    const premier = accords.findIndex(sonne), choix = accords.map(() => null);
+    if (premier < 0) return choix;
+    const centre = milieu(notesDuCorps(sonne(repere) ? repere : accords[premier]));
+    let etats = sonne(avant) ? [{ notes: notesDuCorps(avant), cout: 0, chemin: null }] : null;
+    accords.forEach((c, i) => {
+        if (!sonne(c)) return;
+        const fixe = raisonVoicingPersonnalise(c) || (!etats && i === premier);
+        const candidats = [];
+        if (fixe) candidats.push({ notes: notesDuCorps(c), ecart: 0 });
+        else for (let inversion = 0; inversion < Math.min(4, CHORD_INTERVALS[c.quality].length); inversion++) for (let octave = 2; octave <= 5; octave++) {
+            const notes = notesDuCorps(c, inversion, octave);
+            // Libre à une tierce près autour du registre de départ, puis de plus en plus cher ; à égalité, le renversement le plus simple.
+            candidats.push({ notes, inversion, octave, ecart: 2 * Math.max(0, Math.abs(milieu(notes) - centre) - 4) + inversion / 100 });
+        }
+        etats = candidats.map(k => {
+            let meilleur = null, cout = etats ? Infinity : 0;
+            (etats || []).forEach(e => { const x = e.cout + mouvementVoix(e.notes, k.notes); if (x < cout) { cout = x; meilleur = e; } });
+            return { ...k, i, cout: cout + k.ecart, chemin: meilleur };
+        });
+    });
+    for (let e = etats.reduce((x, y) => (y.cout < x.cout ? y : x)); e; e = e.chemin) if (e.inversion != null) choix[e.i] = { inversion: e.inversion, octave: e.octave };
+    return choix;
+}
+
 // Une durée en mots, pour la bulle affichée pendant qu'on étire un accord (lot 5d) : « 1 mesure », « 2 mesures », « 3 temps »,
 // « 1 mesure et 2 temps » — ce que l'utilisateur compte, plutôt qu'un nombre de temps à diviser de tête.
 function dureeEnMots(beats, beatsPerBar) {
@@ -1720,6 +1770,7 @@ function empreinteAccord(c) {
     const r = { ...c, inversion: c.inversion || null, drop: c.drop === 'none' ? null : c.drop, octave: octaveFromData(c), playStyle: c.playStyle === 'held' ? null : c.playStyle,
         intensity: (c.intensity ?? DEFAULT_INTENSITY) === DEFAULT_INTENSITY ? null : c.intensity, quality: c.quality || 'maj', beats: beatsFromData(c) };
     if (!c.seqEdited && c.playStyle !== 'arpeggio') delete r.arpPattern;   // le motif d'un accord jamais retouché se recalcule, il ne se compare pas
+    delete r.enchaine;   // les mêmes notes : que le renversement ait été choisi à la main ou par « Rapprocher » n'est pas une différence à trancher
     return JSON.stringify(sansVides(r));
 }
 // Les deux versions d'une partie, écrites comme une grille (« | C | Am F | G | »), ce qui a changé en évidence. Un long passage pareil se résume à « … ».
@@ -3000,7 +3051,10 @@ function fingeringShapeKey(fingering) {
 // s'agissait d'un accord normal (retour utilisateur, point 2 : "même principe qu'actuellement, avec
 // plusieurs types de jeu possibles, et fixation via le cadenas"). Jamais de notes libres (extraNotes) :
 // ce sont des embellissements du voicing PIANO/séquenceur, sans rapport avec un substitut de guitare.
-function guitarChordFor(chord, override) {
+// `data` (28/12) : un accord que « Rapprocher » ou l'enchaînement automatique a renversé POUR LE PIANO reste, à la guitare, l'accord tel que tout le monde le joue ; sans cela, un simple C ne montrait
+// plus que des fragments de trois cordes. Un renversement choisi à la main garde ses propres doigtés (décision du 13/11).
+function guitarChordFor(chord, override, data = null) {
+    if (!override && voicingEnchaine(chord, data)) return new Chord(chord.root, chord.quality, chord.beats, 0, 'none', 3, chord.bass, chord.guitarLock, chord.extraNotes);
     if (!override) return chord;
     const c = new Chord(override.root, override.quality, chord.beats, override.inversion, override.drop, override.octave, override.bass, chord.guitarLock, []);
     // Repère pour renderGuitarOverrideRow (voir ensureGuitarDiagram) : distingue un Chord synthétique
@@ -3368,6 +3422,7 @@ const BOUCLE_APPUI_LONG_MS = 500;
 const METRONOME_SUBDIVISION_KEY = 'harmohubMetronomeSubdivision';
 const SHOW_ROMAN_KEY = 'harmohubShowRomanNumerals';
 const EXPLIQUER_DEGRES_KEY = 'harmohubExpliquerDegres';
+const ENCHAINER_AUTO_KEY = 'harmohubEnchainerAuto';
 // Les petits carrés du rythme dans les cases, en affichage Détaillé (refonte, lot 5b) : « c'est pas débile, je pense qu'on peut les garder avec une option
 // dans les paramètres pour les afficher ou pas ». Allumé par défaut (choisir Détaillé est déjà un choix). Synchronisé, comme les degrés.
 // Date de dernière modification à côté du nom des morceaux (liste déroulante ET fenêtre « Mes
@@ -4583,6 +4638,7 @@ class HarmoHubApp {
         // loadProgression et buildPrintExportHtml).
         this.showRomanNumerals = localStorage.getItem(SHOW_ROMAN_KEY) !== '0';
         this.expliquerDegres = localStorage.getItem(EXPLIQUER_DEGRES_KEY) !== '0';
+        this.enchainerAuto = localStorage.getItem(ENCHAINER_AUTO_KEY) === '1';   // éteint au départ : un accord tapé reste en position fondamentale tant qu'on ne demande rien
         // Fonction harmonique (T/SD/D, voir chordFunction) partageant la même ligne que le chiffrage
         // romain — DÉSACTIVÉE par défaut (voir SHOW_CHORD_FUNCTION_KEY), contrairement à celui-ci.
         this.showChordFunction = localStorage.getItem(SHOW_CHORD_FUNCTION_KEY) === '1';
@@ -5680,7 +5736,7 @@ class HarmoHubApp {
             // La roue des diagrammes (L8) : son bouton gère sa propre bascule.
             { id: 'vues-reglages-pop', ancre: '#vues-reglages', close: () => this.basculerReglagesVues(false) },
             // La conduite des voix (L4) : son bouton gère sa propre bascule.
-            { id: 'voicing-pop', ancre: '#voicing-btn', close: () => this.basculerVoicing(false) },
+            { id: 'voicing-pop', ancre: '#voicing-btn, #toast', close: () => this.basculerVoicing(false) },
             // Le réglage de la barre de lecture (L5c) : sa roue gère sa propre bascule.
             { id: 'bl-reglages-pop', ancre: '#bl-reorg', close: () => { if (this._blFermerReglages) this._blFermerReglages(); } },
         ];
@@ -6346,7 +6402,7 @@ class HarmoHubApp {
         this.updateViz(midis, chord.getRoleMap());
         // Substitut à la guitare éventuel (voir #guitar-name-input/guitarChordFor) : le diagramme
         // guitare peut différer de l'accord réellement joué/affiché ci-dessus.
-        this.ensureGuitarDiagram(guitarChordFor(chord, this.guitarOverride));
+        this.ensureGuitarDiagram(guitarChordFor(chord, this.guitarOverride, this._voicingAuChargement));
     }
 
     // Calcule une fenêtre clavier (multiple de 12, alignée sur des Do) englobant l'accord,
@@ -7008,7 +7064,7 @@ class HarmoHubApp {
             marquerModifie();
             const chord = new Chord(data.root, data.quality, beatsFromData(data), data.inversion, data.drop, octaveFromData(data), data.bass, data.guitarLock, data.extraNotes);
             this.guitarKey = null;
-            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride), false);
+            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride, data), false);
             this.memoriserDoigte(override || data, shape); // dessiné et verrouillé : il rejoint Mes doigtés, pour l'accord joué à la guitare (le substitut s'il y en a un)
             this.loadProgression();
         } else {
@@ -7016,7 +7072,7 @@ class HarmoHubApp {
             this.guitarLock = shape;
             this._keepGuitarLockOnce = true;
             this.guitarKey = null;
-            this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride));
+            this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride, this._voicingAuChargement));
             this.commitLiveEdit(false); // n'affecte pas le symbole affiché dans la case
             this.memoriserDoigte(override || this.readChord(), shape);
         }
@@ -7209,7 +7265,7 @@ class HarmoHubApp {
             // Verrouille le doigté du diagramme réellement affiché — l'accord de substitution
             // (guitarChordFor, voir #guitar-name-input) s'il y en a un pour CET accord, sinon
             // l'accord réellement joué, comme avant cette fonctionnalité.
-            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride), false);
+            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride, data), false);
             if (!shownIsLocked) this.memoriserDoigte(data.guitarOverride || data, currentShape); // le doigté verrouillé rejoint Mes doigtés, pour cet accord dans tous les morceaux
             this.loadProgression();
             return;
@@ -7219,7 +7275,7 @@ class HarmoHubApp {
         this.guitarLock = shownIsLocked ? null : currentShape;
         this._keepGuitarLockOnce = true;
         this.guitarKey = null; // force le recalcul de la liste (racine/qualité inchangées, sinon ignoré)
-        this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride));
+        this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride, this._voicingAuChargement));
         this.commitLiveEdit(false); // n'affecte pas le symbole affiché dans la case
         if (!shownIsLocked) this.memoriserDoigte(this.guitarOverride || this.readChord(), currentShape);
     }
@@ -7340,7 +7396,7 @@ class HarmoHubApp {
             marquerModifie();
             const chord = new Chord(data.root, data.quality, beatsFromData(data), data.inversion, data.drop, octaveFromData(data), data.bass, data.guitarLock, data.extraNotes);
             this.guitarKey = null;
-            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride), false);
+            this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride, data), false);
             this.loadProgression();
             return;
         }
@@ -7767,9 +7823,9 @@ class HarmoHubApp {
                             this.guitarPreviewPos = { section: gridPos.section, index: gridPos.index };
                             const freshData = loadProgressionSections()[gridPos.section]?.chords[gridPos.index];
                             if (freshData) chord.guitarLock = freshData.guitarLock || null;
-                            displayChord = guitarChordFor(chord, freshData ? (freshData.guitarOverride || null) : null);
+                            displayChord = guitarChordFor(chord, freshData ? (freshData.guitarOverride || null) : null, freshData);
                         } else if (trackPlayhead) {
-                            displayChord = guitarChordFor(chord, this.guitarOverride);
+                            displayChord = guitarChordFor(chord, this.guitarOverride, this._voicingAuChargement);
                         }
                         if (displayChord) this.ensureGuitarDiagram(displayChord, trackPlayhead);
                         if (gridPos && chord) this.setGridPlayheadProgress(gridPos.section, gridPos.index, s / SEQ_STEPS_PER_BEAT, chord.beats);
@@ -8280,6 +8336,7 @@ class HarmoHubApp {
             extraNotes: this.extraNotes.map(({ note, octave }) => ({ note, octave })),
             intensity: +document.getElementById('intensity').value,
             intensityPerStep: { ...this.intensityPerStep },
+            ...(this._voicingAuChargement || {}),
             ...this.reglagesNouveauSequenceurGardes()
         };
     }
@@ -8374,10 +8431,12 @@ class HarmoHubApp {
     // renversement/drop — précisables via "_", voir parseChordSymbol) à partir d'un symbole déjà
     // reconnu — partagé par addChordFromSymbol (un accord) et addChordsFromSymbolList (plusieurs,
     // séparés par "/").
-    buildChordData(parsed, beats, playStyle) {
+    // `avant` : les accords qui le précèdent dans sa partie. L'enchaînement automatique allumé, l'accord se pose au plus près du dernier — sauf si son voicing a été écrit (« Dm7_R1 »).
+    buildChordData(parsed, beats, playStyle, avant = null) {
         const bass = parsed.bass || null;
-        const octave = parsed.octave ?? 3;
-        const inversion = parsed.inversion ?? 0;
+        const pres = this.voicingAutomatique(parsed, avant);
+        const octave = parsed.octave ?? (pres ? pres.octave : 3);
+        const inversion = parsed.inversion ?? (pres ? pres.inversion : 0);
         const drop = parsed.drop ?? 'none';
         const chord = new Chord(parsed.root, parsed.quality, beats, inversion, drop, octave, bass);
         const voices = chord.getMidiNotes().length;
@@ -8399,7 +8458,31 @@ class HarmoHubApp {
             extraNotes: [],
             intensity: DEFAULT_INTENSITY,
             intensityPerStep: {},
+            ...(pres ? { enchaine: cleVoicing(inversion, octave) } : {}),
         };
+    }
+
+    // Le voicing le plus proche de l'accord d'avant, ou null (réglage éteint, rien avant, voicing écrit exprès).
+    voicingAutomatique(c, avant) {
+        if (!this.enchainerAuto || !avant || c.octave != null || c.inversion != null || c.drop != null || c.quality === 'nc') return null;
+        const sonnants = avant.filter(accordSonnant);
+        if (!sonnants.length) return null;
+        return voicingsAuPlusPres([{ root: c.root, quality: c.quality, bass: c.bass, octave: 3 }], sonnants[sonnants.length - 1], sonnants[0])[0];
+    }
+
+    // « Rapprocher » (fenêtre Voicing) : toute la partie, ou les accords choisis ensemble. Une seule étape d'annulation.
+    rapprocherVoicings() {
+        const sections = loadProgressionSections(), chords = (sections[this.activeSection] || {}).chords || [];
+        const rangs = this.multiSelect.size > 1 ? [...this.multiSelect].filter(i => chords[i]).sort((a, b) => a - b) : chords.map((_, i) => i);
+        const choix = voicingsAuPlusPres(rangs.map(i => chords[i]));
+        const bouges = rangs.map((i, k) => ({ c: chords[i], v: choix[k] })).filter(({ c, v }) => v && (v.inversion !== (c.inversion || 0) || v.octave !== octaveFromData(c)));
+        if (!bouges.length) { this.flashHint('Déjà au plus près'); return; }
+        this.pushUndo(sections);
+        bouges.forEach(({ c, v }) => { c.inversion = v.inversion; c.octave = v.octave; c.enchaine = cleVoicing(v.inversion, v.octave); });
+        saveProgressionSections(sections);
+        marquerModifie();
+        if (this.editingIndex != null) this.editChord(this.activeSection, this.editingIndex); else this.loadProgression();
+        this.flashHint(`${bouges.length} accord${bouges.length > 1 ? 's rapprochés' : ' rapproché'}`, 6000, { libelle: 'Annuler', fait: () => this.annulerGrille() });
     }
 
     // Une place libre de `beats` temps (voir changerDureeSurPlace) : muette, au style de l'accord qui l'a laissée, pour que celui qu'on y écrira joue comme ses voisins.
@@ -8468,11 +8551,14 @@ class HarmoHubApp {
         if (liste.length > temps) { this.flashHint(`${liste.length} accords pour ${temps} temps : allonge d'abord l'accord`, 3000); this.loadProgression(); return; }
         this.pushUndo(sections);
         const parts = repartirTemps(temps, liste.length);
+        const faits = [];
         const neufs = liste.map((parsed, k) => {
             // Le premier est souvent l'accord d'avant (« C » devient « C G ») : il garde alors son voicing et son rythme.
             const meme = k === 0 && parsed.root === data.root && parsed.quality === data.quality && (parsed.bass || null) === (data.bass || null) && parsed.octave == null && parsed.inversion == null && parsed.drop == null;
-            if (meme) { const garde = { ...data, beats: parts[k] }; delete garde.libre; return garde; }
-            return { ...this.buildChordData(parsed, parts[k], data.playStyle || document.getElementById('playStyle').value), intensity: data.intensity ?? DEFAULT_INTENSITY };
+            if (meme) { const garde = { ...data, beats: parts[k] }; delete garde.libre; faits.push(garde); return garde; }
+            const neuf = { ...this.buildChordData(parsed, parts[k], data.playStyle || document.getElementById('playStyle').value, chords.slice(0, index).concat(faits)), intensity: data.intensity ?? DEFAULT_INTENSITY };
+            faits.push(neuf);
+            return neuf;
         });
         chords.splice(index, 1, ...neufs);
         saveProgressionSections(sections);
@@ -8508,9 +8594,8 @@ class HarmoHubApp {
     ajouterAccordReconnu(section, parsed) {
         const beats = parseInt(document.getElementById('duration').value) || 4;
         const playStyle = document.getElementById('playStyle').value;
-        const data = this.buildChordData(parsed, beats, playStyle);
-
         const sections = loadProgressionSections();
+        const data = this.buildChordData(parsed, beats, playStyle, sections[section].chords);
         this.pushUndo(sections);
         sections[section].chords.push(data);
         saveProgressionSections(sections);
@@ -8548,7 +8633,7 @@ class HarmoHubApp {
         }
         const beats = this.beatsPerBar();
         const playStyle = document.getElementById('playStyle').value;
-        parsedList.forEach(parsed => sections[section].chords.push(this.buildChordData(parsed, beats, playStyle)));
+        parsedList.forEach(parsed => sections[section].chords.push(this.buildChordData(parsed, beats, playStyle, sections[section].chords)));
         saveProgressionSections(sections);
         this.activeSection = section;
         this.loadProgression();
@@ -8633,7 +8718,7 @@ class HarmoHubApp {
         const playStyle = document.getElementById('playStyle').value;
         this.completerDerniereMesure(sections[section].chords, items, barBeats);
         items.forEach(({ parsed, isBatch, beats }) => {
-            sections[section].chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle));
+            sections[section].chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle, sections[section].chords));
         });
         saveProgressionSections(sections);
         this.activeSection = section;
@@ -8746,7 +8831,7 @@ class HarmoHubApp {
         parsedBlocks.forEach(items => {
             const sec = { title: '', chords: [] };
             items.forEach(({ parsed, isBatch, beats }) => {
-                sec.chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle));
+                sec.chords.push(this.buildChordData(parsed, beats || (isBatch ? barBeats : singleBeats), playStyle, sec.chords));
             });
             sections.push(sec);
             totalChords += items.length;
@@ -8897,6 +8982,7 @@ class HarmoHubApp {
         // Ce que le NOUVEAU séquenceur (sequenceur.js) a écrit dans l'accord et que l'édition vivante ne porte pas : ses intensités par voix
         // (intensiteVoix) et le motif suivi (motifSeq). Gardés tels quels à l'enregistrement tant que le motif n'a pas bougé (voir buildLiveChordData) :
         // sans cela, la moindre retouche dans la bulle effaçait les « fort » et « doux » posés au séquenceur.
+        this._voicingAuChargement = d.enchaine ? { enchaine: d.enchaine } : null;
         this._seqAuChargement = { section, index, arp: d.arpPattern, intensiteVoix: d.intensiteVoix ? { ...d.intensiteVoix } : null, motifSeq: d.motifSeq || null };
         // this.studioMode N'EST PLUS remis à zéro ici (voir STUDIO_MODE_KEY) : réglage global de
         // l'appareil désormais, pas un état propre à CET accord.
@@ -8928,6 +9014,7 @@ class HarmoHubApp {
     exitEditMode() {
         this.editingIndex = null;
         this._seqAuChargement = null;
+        this._voicingAuChargement = null;
         document.body.classList.remove('inspecteur-suivi');
         document.getElementById('save').innerHTML = svgIcon('plus') + ' Ajouter';
         document.getElementById('cancel-edit').hidden = true;
@@ -10233,8 +10320,9 @@ class HarmoHubApp {
         const sections = loadProgressionSections();
         this.pushUndo(sections);
         const playStyle = document.getElementById('playStyle').value;
-        const datas = items.map(({ parsed, beats }) => this.buildChordData(parsed, beats, playStyle));
         const chords = sections[c.section].chords;
+        const avant = chords.slice(0, c.index == null ? chords.length : c.index);
+        const datas = items.map(({ parsed, beats }) => { const d = this.buildChordData(parsed, beats, playStyle, avant); avant.push(d); return d; });
         if (c.index == null && items[0].mesure) this.completerDerniereMesure(chords, items, this.beatsPerBar());
         const ou = c.index == null ? chords.length : c.index;
         chords.splice(ou, 0, ...datas);
@@ -14751,6 +14839,12 @@ class HarmoHubApp {
                 </select>
             </div>
             <div class="settings-toggle-row">
+                <label for="toggle-enchainer-auto" title="Chaque accord qu'on écrit prend le renversement et l'octave les plus proches de l'accord d'avant. Les accords déjà écrits ne bougent pas : « Rapprocher », dans Voicing, s'en charge">Enchaînement automatique</label>
+                <button type="button" id="toggle-enchainer-auto" class="switch" role="switch" aria-checked="${this.enchainerAuto}" aria-label="Enchaînement automatique des nouveaux accords">
+                    <span class="switch-thumb"></span>
+                </button>
+            </div>
+            <div class="settings-toggle-row">
                 <label for="toggle-autoplay-select" title="Jouer l'accord en le sélectionnant dans la grille">Jouer à la sélection</label>
                 <button type="button" id="toggle-autoplay-select" class="switch" role="switch" aria-checked="${this.autoplaySelect}" aria-label="Jouer l'accord en le sélectionnant dans la grille">
                     <span class="switch-thumb"></span>
@@ -14790,6 +14884,11 @@ class HarmoHubApp {
             e.currentTarget.setAttribute('aria-checked', String(this.sonDeplacementSeq));
         };
         document.getElementById('metronome-sound').onchange = (e) => this.setMetronomeSound(e.target.value);
+        document.getElementById('toggle-enchainer-auto').onclick = () => {
+            this.enchainerAuto = !this.enchainerAuto;
+            localStorage.setItem(ENCHAINER_AUTO_KEY, this.enchainerAuto ? '1' : '0');
+            document.getElementById('toggle-enchainer-auto').setAttribute('aria-checked', this.enchainerAuto);
+        };
         document.getElementById('toggle-autoplay-select').onclick = () => this.setAutoplaySelect(!this.autoplaySelect);
         document.getElementById('toggle-metronome-countin').onclick = () => this.setMetronomeCountIn(!this.metronomeCountIn);
         document.getElementById('toggle-seq-edit-audio').onclick = () => this.setSeqEditAudio(!this.seqEditAudio);
@@ -15216,7 +15315,7 @@ class HarmoHubApp {
                     <span class="lg"><span class="dot dot-seventh"></span>7</span>
                     <span class="lg"><span class="dot dot-ext"></span>Autres</span>
                 </div>
-                <div class="btn-wrap-group">${zoom('x', 'H', 'horizontale')}${zoom('y', 'V', 'verticale')}${this.croixVoicing()}
+                <div class="btn-wrap-group"><button type="button" class="icon-btn vl-rapprocher" data-vl-rapprocher title="Choisir pour chaque accord le renversement et l'octave les plus proches du précédent (toute la partie, ou les accords choisis ensemble). Le premier ne bouge pas">Rapprocher</button>${zoom('x', 'H', 'horizontale')}${zoom('y', 'V', 'verticale')}${this.croixVoicing()}
                 </div>
             </div>
             <div class="voice-leading-body">
@@ -17166,7 +17265,7 @@ class HarmoHubApp {
                     const functionEl = (this.showChordFunction && data.quality !== 'nc') ? `<span class="print-chord-function${fn ? ' fn-' + fn.toLowerCase() : ' fn-unknown'}">${fn || '?'}</span>` : '';
                     const aboveParts = [romanEl, voicingEl, functionEl].filter(Boolean);
                     const aboveHtml = aboveParts.join('<span class="print-chord-above-sep">·</span>');
-                    if (s.isFirst && data.quality !== 'nc') allChords.push({ chord, sym }); // un « N.C. » n'a pas de diagramme
+                    if (s.isFirst && data.quality !== 'nc') allChords.push({ chord, sym, guitare: guitarChordFor(chord, null, data) }); // un « N.C. » n'a pas de diagramme
                     return { sym, aboveHtml };
                 };
                 // Les accords d'une même MESURE se rangent dans UN rectangle, séparés par un trait fin (retour
@@ -17263,8 +17362,8 @@ class HarmoHubApp {
         // drop/octave -> même disposition de touches), même si l'accord revient plusieurs fois dans
         // le morceau — inutile de répéter le même schéma de piano.
         const seenVoicings = new Set();
-        const uniqueChords = allChords.filter(({ chord }) => {
-            const key = chord.getVoiced().map(v => `${v.midi}:${v.role}`).join(',');
+        const uniqueChords = allChords.filter(({ chord, guitare }) => {
+            const key = (this.pdfInstruments === 'guitare' ? guitare : chord).getVoiced().map(v => `${v.midi}:${v.role}`).join(',');
             if (seenVoicings.has(key)) return false;
             seenVoicings.add(key);
             return true;
@@ -17278,11 +17377,11 @@ class HarmoHubApp {
         let voicingsInner = '';
         if ((showPiano || showGuitar) && uniqueChords.length) {
             voicingsInner = `<h1 class="print-title">Voicings</h1><div class="print-piano-grid">`;
-            uniqueChords.forEach(({ chord, sym }) => {
+            uniqueChords.forEach(({ chord, sym, guitare }) => {
                 const diagrams = [];
                 if (showPiano) diagrams.push(echelleSvg(this.buildPianoDiagramSVG(chord), kDiag));
                 if (showGuitar) {
-                    const fingerings = guitarFingeringsForChord(chord);
+                    const fingerings = guitarFingeringsForChord(guitare);
                     // « Si je n'ai pas choisi moi-même les accords guitare, je veux que tu le précises (accords guitare par défaut) » : un doigté verrouillé au cadenas ou pris dans
                     // Mes doigtés est celui de l'utilisateur ; tout autre est celui que l'appli propose d'office.
                     const choisi = !!(chord.guitarLock || (fingerings[0] && fingerings[0].mesDoigtesId));
@@ -17293,7 +17392,7 @@ class HarmoHubApp {
                 // Voicing (même notation compacte que la grille, voir plus haut) à côté du nom de
                 // l'accord (retour utilisateur : absent jusque-là de cette page, alors que la case
                 // n'a plus qu'un seul voicing par accord ici, pas plusieurs comme dans la grille).
-                const badge = this.showVoicingPdf ? chord.getVoicingBadge() : '';
+                const badge = this.showVoicingPdf ? (showPiano ? chord : guitare).getVoicingBadge() : '';   // guitare seule : la mention est celle du diagramme dessiné
                 const labelHtml = badge ? `${escapeHtml(sym)} <span class="print-piano-voicing-badge">${badge}</span>` : escapeHtml(sym);
                 voicingsInner += `<div class="print-piano-item">
                     <div class="print-piano-label">${labelHtml}</div>
@@ -19964,6 +20063,8 @@ class HarmoHubApp {
             const sections = loadProgressionSections();
             const data = sections[section] && sections[section].chords[index];
             if (!data) { this.loadProgression(); return; }
+            const memeAccord = data.root === parsed.root && data.quality === parsed.quality && (data.bass || null) === (parsed.bass || null);   // rouvrir le champ sans rien taper ne bouge pas ses voix
+            const pres = (!memeAccord && this.voicingAutomatique(parsed, sections[section].chords.slice(0, index))) || { octave: 3, inversion: 0 };
             // Rien n'a changé (le champ se valide au blur — voir plus bas — donc cliquer un symbole
             // puis cliquer ailleurs passe TOUJOURS par ici, sans qu'on ait rien tapé) : ne rien écrire
             // du tout. Sans ce garde-fou, ce simple aller-retour poussait une entrée d'annulation
@@ -19973,8 +20074,8 @@ class HarmoHubApp {
             // à sauter quand l'accord est resté identique.
             const unchanged = data.root === parsed.root
                 && data.quality === parsed.quality
-                && octaveFromData(data) === (parsed.octave ?? 3)
-                && (data.inversion ?? 0) === (parsed.inversion ?? 0)
+                && octaveFromData(data) === (parsed.octave ?? pres.octave)
+                && (data.inversion ?? 0) === (parsed.inversion ?? pres.inversion)
                 && (data.drop ?? 'none') === (parsed.drop ?? 'none')
                 && (data.bass || null) === (parsed.bass || null) && !data.libre;
             if (unchanged) { this.loadProgression(); return; }
@@ -19982,8 +20083,10 @@ class HarmoHubApp {
             const avantVoix = JSON.parse(JSON.stringify(data));
             data.root = parsed.root;
             data.quality = parsed.quality;
-            data.octave = parsed.octave ?? 3;
-            data.inversion = parsed.inversion ?? 0;
+            data.octave = parsed.octave ?? pres.octave;
+            data.inversion = parsed.inversion ?? pres.inversion;
+            delete data.enchaine;
+            if (!memeAccord && pres.octave === data.octave && pres.inversion === data.inversion && this.enchainerAuto) data.enchaine = cleVoicing(data.inversion, data.octave);
             data.drop = parsed.drop ?? 'none';
             data.bass = parsed.bass || null;
             if (window.SequenceurHarmo) window.SequenceurHarmo.resynchroniser(avantVoix, data, this); // le rythme suit les voix (une basse neuve sonne)
@@ -21162,6 +21265,7 @@ class HarmoHubApp {
         document.getElementById('voicing-btn').addEventListener('click', () => this.basculerVoicing());
         document.getElementById('voicing-pop').addEventListener('click', (e) => {
             if (e.target.closest('[data-vl-fermer]')) { this.basculerVoicing(false); return; }
+            if (e.target.closest('[data-vl-rapprocher]')) { this.rapprocherVoicings(); return; }
             const b = e.target.closest('[data-vl-zoom]');
             if (b) this.zoomVoicing(b.dataset.vlZoom[0], b.dataset.vlZoom[1] === '+' ? 1 : -1);
         });
@@ -21535,12 +21639,12 @@ class HarmoHubApp {
     // Le manche de l'accord que l'on regarde : celui en modification (diagramme « vivant », même appel que refreshPreview), sinon celui de la case
     // sélectionnée, en lecture seule (même construction que toggleGuitarLock).
     redessinerMancheSelection() {
-        if (this.editingIndex != null) { this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride)); return; }
+        if (this.editingIndex != null) { this.ensureGuitarDiagram(guitarChordFor(this.readChord(), this.guitarOverride, this._voicingAuChargement)); return; }
         const sec = loadProgressionSections()[this.activeSection];
         const data = sec && this.selectedIndex != null ? sec.chords[this.selectedIndex] : null;
         if (!data) return;
         const chord = new Chord(data.root, data.quality, beatsFromData(data), data.inversion, data.drop, octaveFromData(data), data.bass, data.guitarLock, data.extraNotes);
-        this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride), false);
+        this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride, data), false);
     }
 
     async sonnerNoteClavier(midi) {
@@ -22731,7 +22835,7 @@ class HarmoHubApp {
         document.getElementById('current-chord-display').innerHTML = `<span class="chord-chip"><span class="chord-title">${flatTight(chord.getLabel(useFlats))}</span><span class="chord-notes">${chordNotesHtml(chord, useFlats)}</span></span>`;
         this.ensurePianoWindow(midis);
         this.guitarPreviewPos = { section, index };
-        this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride), false);
+        this.ensureGuitarDiagram(guitarChordFor(chord, data.guitarOverride, data), false);
         this.updateViz(midis, chord.getRoleMap());
         return true;
     }
@@ -22752,7 +22856,7 @@ class HarmoHubApp {
         const useFlats = this.useFlatsForRoot(chord.root);
         // Substitut à la guitare éventuel (voir #guitar-name-input/guitarChordFor) : n'affecte QUE le
         // diagramme, jamais l'accord réellement joué/affiché ci-dessus (`chord`/`notes`/`midis`).
-        const guitarChord = guitarChordFor(chord, data.guitarOverride);
+        const guitarChord = guitarChordFor(chord, data.guitarOverride, data);
 
         // Affiche l'accord sélectionné dans le grand titre + cadre le clavier
         const disp = document.getElementById('current-chord-display');
@@ -22798,7 +22902,7 @@ class HarmoHubApp {
                     let freshGuitarChord = guitarChord;
                     if (freshData) {
                         const freshChord = new Chord(chord.root, chord.quality, chord.beats, chord.inversion, chord.drop, chord.octave, chord.bass, freshData.guitarLock || null, chord.extraNotes);
-                        freshGuitarChord = guitarChordFor(freshChord, freshData.guitarOverride);
+                        freshGuitarChord = guitarChordFor(freshChord, freshData.guitarOverride, freshData);
                     }
                     this.ensurePianoWindow(midis); this.updateViz(midis, roleMap); this.ensureGuitarDiagram(freshGuitarChord, false);
                 } catch (e) {
