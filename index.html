@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=202607252000">
     <link rel="manifest" href="manifest.json?v=202607252000">
     <meta name="theme-color" content="#0a0a0a">
-    <link rel="stylesheet" href="style.css?v=202612281500">
+    <link rel="stylesheet" href="style.css?v=202612281700">
     <!-- L'EFFET VERRE (option, Paramètres > Apparence) : verre.js pose data-glass / data-glass-bg sur <html> d'après les
          réglages de l'appareil, et il DOIT se charger ici, sans defer, pour le faire avant le premier affichage (sinon l'appli
          paraîtrait un instant sans verre, puis serait repeinte). verre.css n'a d'effet que sous html[data-glass="1"] : éteint,
          le rendu est celui d'avant. verre.js et verre.css sont PARTAGÉS avec TabHub (voir docs/verre.md) ; verre-surfaces.css
          est propre à HarmoHub. -->
     <link rel="stylesheet" href="verre.css?v=202610281900">
-    <link rel="stylesheet" href="verre-surfaces.css?v=202612281500">
+    <link rel="stylesheet" href="verre-surfaces.css?v=202612281700">
     <script src="verre.js?v=202610281900" data-app="harmohub"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tone.js (moteur audio), vendu en local plutôt qu'hébergé sur un CDN, comme les autres
@@ -901,6 +901,44 @@
                          dans #files-overlay). Les Paramètres ne contiennent plus QUE des préférences. -->
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- RÉPÉTITION (28/12, repetition.js) : écran en lecture seule, gros caractères, liste de concert. Ouvert par le menu du morceau. -->
+    <div id="repetition" class="repetition" role="dialog" aria-modal="true" aria-label="Répétition" hidden>
+        <div class="rep-tete">
+            <button type="button" id="rep-fermer" class="icon-btn" title="Quitter la répétition (Échap)" aria-label="Quitter la répétition"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>
+            <div class="rep-titre"><h2 id="rep-nom"></h2><span id="rep-infos"></span></div>
+            <div class="rep-outils">
+                <div class="rep-seg" role="group" aria-label="Afficher">
+                    <button type="button" data-rep-vue="accords" aria-pressed="true">Accords</button>
+                    <button type="button" data-rep-vue="paroles" aria-pressed="false">Paroles</button>
+                </div>
+                <div class="rep-seg" role="group" aria-label="Taille du texte">
+                    <button type="button" id="rep-petit" title="Texte plus petit" aria-label="Texte plus petit">A−</button>
+                    <button type="button" id="rep-grand" title="Texte plus grand" aria-label="Texte plus grand">A+</button>
+                </div>
+                <button type="button" id="rep-liste-btn" class="icon-btn" title="Liste de concert" aria-label="Liste de concert" aria-expanded="false" aria-controls="rep-liste"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 5v2M3.5 11h1.5l-1.5 2.5H5M3.5 17H5v3H3.5"/></svg></button>
+            </div>
+        </div>
+        <div class="rep-milieu">
+            <div id="rep-corps" class="rep-corps" tabindex="0" role="region" aria-label="Le morceau"></div>
+            <div id="rep-liste" class="rep-liste" role="region" aria-label="Liste de concert" hidden>
+                <div class="rep-l-tete">
+                    <select id="rep-l-choix" class="compact" aria-label="Choisir une liste" hidden></select>
+                    <input type="text" id="rep-l-nom" maxlength="60" aria-label="Nom de la liste" placeholder="Concert">
+                    <button type="button" id="rep-l-nouvelle" class="icon-btn" title="Nouvelle liste" aria-label="Nouvelle liste"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button type="button" id="rep-l-supprimer" class="icon-btn" title="Supprimer cette liste (les morceaux restent)" aria-label="Supprimer cette liste"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+                    <button type="button" id="rep-l-fermer" class="icon-btn" title="Fermer la liste" aria-label="Fermer la liste"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>
+                </div>
+                <div id="rep-l-corps" class="rep-l-corps"></div>
+                <button type="button" id="rep-l-ajouter" class="btn-sec" aria-pressed="false">Ajouter des morceaux</button>
+            </div>
+        </div>
+        <div id="rep-pied" class="rep-pied" hidden>
+            <button type="button" id="rep-precedent" title="Morceau précédent"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span></span></button>
+            <span id="rep-rang" class="rep-rang"></span>
+            <button type="button" id="rep-suivant" title="Morceau suivant"><span></span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
     </div>
 
@@ -2312,19 +2350,20 @@
     <script src="firebase-config.js?v=202610030200"></script>
     <script src="fichiers.js?v=202610030500"></script>
     <script src="compte-cloud.js?v=202611251100"></script>
-    <script src="synchro-cloud.js?v=202612281500"></script>
-    <script src="historique.js?v=202612281500"></script>
+    <script src="synchro-cloud.js?v=202612281700"></script>
+    <script src="historique.js?v=202612281700"></script>
     <!-- sequenceur.js AVANT script.js : l'appli (window.app) est créée à la fin de script.js et construit le séquenceur dans la foulée. -->
     <!-- Les formes du séquenceur (au compte) : AVANT sequenceur.js, qui s'y abonne à sa construction ; la connexion (SYNCHRO) n'est lue qu'à l'usage. -->
     <script src="synchro-formes.js?v=202611131800"></script>
-    <script src="synchro-doigtes.js?v=202612281500"></script>
-    <script src="sequenceur.js?v=202612281500"></script>
+    <script src="synchro-doigtes.js?v=202612281700"></script>
+    <script src="sequenceur.js?v=202612281700"></script>
     <script src="paroles-texte.js?v=1"></script>
-    <script src="script.js?v=202612281500"></script>
+    <script src="repetition.js?v=202612281700"></script>
+    <script src="script.js?v=202612281700"></script>
     <!-- L'adaptateur se charge APRÈS script.js : il s'appuie sur loadSongs, saveSongs, apparierMorceau…
          qui y sont définis, et démarre la synchro dès son chargement. saveSongs, elle, l'appelle par
          `typeof` : rien ne casse s'il manque. -->
-    <script src="synchro-harmohub.js?v=202612281500"></script>
+    <script src="synchro-harmohub.js?v=202612281700"></script>
     <!-- Les versions au cloud (sous-lot « Versions au cloud ») : après l'adaptateur, dont elles réutilisent la connexion (SYNCHRO). -->
     <script src="synchro-versions.js?v=202611060400"></script>
 </body>

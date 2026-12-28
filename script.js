@@ -1271,8 +1271,7 @@ function etendueMesures(avant, longueur) {
 }
 
 // La structure à l'ÉCRAN : la brute si l'utilisateur en a fait une, sinon celle déduite de la grille.
-function structureEffective(parties) {
-    const brute = loadStructureBrute();
+function structureEffective(parties, brute = loadStructureBrute()) {
     const propre = (it) => ({
         id: it.id || nouvelIdStructure('i'), sid: it.sid,
         rep: repeatCountOf({ repeatCount: it.rep }),
@@ -6612,11 +6611,11 @@ class HarmoHubApp {
     // contentait d'écouter l'accord, cf. #guitar-lock-btn resté désaccordé de l'accord réellement
     // affiché).
     // Le nom que la main donne à l'accord derrière le capo (« Am » pour un Bm, capo en 2), écrit dans la tonalité qu'elle joue. Vide sans capo, ou sans accord à jouer.
-    formeCapo(data) {
-        const capo = capoGuitare(), joue = data && (data.guitarOverride || data);
+    formeCapo(data, morceau = null) {      // `morceau` { capo, root, mode } : un autre que celui qui est ouvert (repetition.js)
+        const capo = morceau ? morceau.capo : capoGuitare(), joue = data && (data.guitarOverride || data);
         if (!capo || !joue || joue.quality === 'nc' || data.unnamed) return '';
         const d = transposeChordData({ root: joue.root, quality: joue.quality, bass: joue.bass || null }, -capo);
-        const mode = document.getElementById('global-mode').value, ton = (NOTES.indexOf(document.getElementById('global-root').value) - capo + 12) % 12;
+        const mode = morceau ? morceau.mode : document.getElementById('global-mode').value, ton = (NOTES.indexOf(morceau ? morceau.root : document.getElementById('global-root').value) - capo + 12) % 12;
         return chordSymbolForData(d, useFlatsForChordRoot(NOTES.indexOf(d.root), ton, mode, useFlatsForKey(ton, mode)));
     }
 
@@ -13075,6 +13074,7 @@ class HarmoHubApp {
             renommer: ico('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
             dupliquer: ico('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
             disque: ico('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'),
+            repetition: ico('<path d="M4 4h16v11H4Z"/><path d="M12 15v6M8 21h8"/>'),   // un pupitre
             historique: ico('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
         };
         const item = (action, icone, libelle, extra = '') =>
@@ -13090,6 +13090,7 @@ class HarmoHubApp {
         menu.innerHTML =
             (morceaux ? `<div class="tb-mi-etiquette">Ouvrir</div><div class="tb-liste">${morceaux}</div>` : '')
             + item('mes-morceaux', IC.ouvrir, 'Mes morceaux…')
+            + item('repetition', IC.repetition, 'Répétition', ' title="Gros caractères, écran toujours allumé, liste de concert"')
             + '<div class="tb-sep" role="separator"></div>'
             + item('nouveau', IC.nouveau, 'Nouveau morceau')
             + item('renommer', IC.renommer, 'Renommer')
@@ -13107,6 +13108,7 @@ class HarmoHubApp {
                 this.fermerMenuMorceau();
                 if (action === 'ouvrir-id') this.onSongSelectChange(btn.dataset.songId);
                 else if (action === 'mes-morceaux') this.openFilesWindow();
+                else if (action === 'repetition') { if (this.repetition) this.repetition.ouvrir(); }
                 else if (action === 'nouveau') this.openNewSongModal();
                 else if (action === 'renommer') this.startInlineRenameSongMain();
                 else if (action === 'dupliquer') this.dupliquerMorceau();
@@ -17623,20 +17625,24 @@ class HarmoHubApp {
     // Les paroles du morceau OUVERT, partie par partie, avec leurs accords : lues dans la session enregistrée par la page Paroles (clé par identifiant de morceau),
     // rattachées aux parties de la grille par leur identité (`sid`, sinon leur rang). Le texte est lu dans un document inerte (DOMParser) : rien n'est chargé ni exécuté.
     parolesPourPdf() {
-        const id = getCurrentSongId();
+        const parties = loadProgressionSections();
+        return this.parolesParPartie(getCurrentSongId(), parties).map((lignes, i) => lignes && { titre: (parties[i].title && parties[i].title.trim()) ? parties[i].title : `Partie ${i + 1}`, lignes }).filter(Boolean);
+    }
+
+    // Une liste de lignes par partie, ou null pour une partie sans paroles : le PDF et la répétition (repetition.js) lisent la même chose.
+    parolesParPartie(id, parties) {
         if (!id || typeof lignesAvecAccords !== 'function') return [];
-        this.appelerParoles('writeSessionNow');   // une frappe de moins de 350 ms n'est pas encore écrite
+        if (id === getCurrentSongId()) this.appelerParoles('writeSessionNow');   // une frappe de moins de 350 ms n'est pas encore écrite
         let session = null;
         try { session = JSON.parse(localStorage.getItem('harmohub_lyrics_v1_id-' + id)); } catch (e) { session = null; }
         if (!session || !Array.isArray(session.sections)) return [];
-        return loadProgressionSections().map((sec, si) => {
+        return parties.map((sec, si) => {
             const s = (sec.sid && session.sections.find(x => x && x.sid === sec.sid)) || session.sections[si];
             if (!s || !String(s.lyricsHtml || '').trim()) return null;
             const racine = new DOMParser().parseFromString(`<div>${s.lyricsHtml}</div>`, 'text/html').body.firstChild;
             const lignes = lignesAvecAccords(racine, s.placements || [], (p) => (s.chordSymbols && s.chordSymbols[p.chordIndex]) || null);
-            if (!lignes.some(l => l.texte.trim())) return null;
-            return { titre: (sec.title && sec.title.trim()) ? sec.title : `Partie ${si + 1}`, lignes };
-        }).filter(Boolean);
+            return lignes.some(l => l.texte.trim()) ? lignes : null;
+        });
     }
 
     // Les paroles pour le PDF : une page (ou plusieurs) À PART après la grille, une ligne d'accords au-dessus de chaque ligne de texte, en chasse fixe pour que les colonnes
@@ -24300,6 +24306,7 @@ class HarmoHubApp {
 }
 
 window.app = new HarmoHubApp();
+if (typeof Repetition === 'function') window.app.repetition = new Repetition(window.app);
 
 // ---------- CE QUI PROTÈGE LA BIBLIOTHÈQUE, AU DÉMARRAGE ----------
 // Tout ceci est en fin de fichier, après la construction de l'appli : une erreur ici ne doit jamais

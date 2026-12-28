@@ -7380,3 +7380,23 @@ Constat de la revue, retenu par l'utilisateur : un guitariste qui joue avec un c
 - **Leçon** : un sabotage non vu ne prouve pas qu'une ligne est inutile. J'avais retiré celle qui règle la puce quand on allume la guitare, la croyant en double ; l'avant-envoi a rougi trois fois, elle est revenue avec son test.
 - **Bancs adaptés** : `popover_morceau_dense`, `rangee_reglages`, `telephone_reglages`, `voicing_popover` comptaient aussi la puce cachée ; ils comptent maintenant ce qui se voit.
 - **Contrôles** : avant-envoi 532 verts ; 470 verts sur les six autres appareils ; 66 bancs ciblés, quatre rouges (les quatre ci-dessus), verts depuis.
+
+## Session du 28/12 (suite 5) — lot 7 de la revue : mode répétition
+
+Constat de la revue, retenu par l'utilisateur : en répétition ou sur scène, l'appli n'était pas lisible de loin, l'écran s'éteignait, et sans réseau elle ne s'ouvrait pas.
+
+- **L'écran** (`repetition.js`) : entrée « Répétition » du menu du morceau. Plein écran, en LECTURE SEULE : il ne change jamais le morceau ouvert, même quand on y lit un autre morceau. Les parties viennent dans l'ordre de la structure,
+  un refrain qui revient est réécrit en entier ; 4, 2 ou 1 mesures par ligne, jamais 3 ; « % » pour une mesure entière tenue ; A− et A+ (retenu par appareil) ; Accords ou Paroles ; formes du capo si la guitare est affichée.
+- **Écran allumé** : demandé au navigateur (`wakeLock`), repris au retour sur la page, rendu à la fermeture. Un navigateur qui ne sait pas le faire le dit une fois.
+- **Pédale Bluetooth** : elle envoie Page suivante ou les flèches ; en bas de page, on passe au morceau suivant de la liste.
+- **Listes de concert** : cocher, ordonner, renommer, supprimer (avec « Annuler ») ; synchronisées. Une liste reçue s'affiche tout de suite, et ne recharge pas la page (les autres réglages, eux, la rechargent une fois sur un appareil neuf).
+- **Hors ligne** (`sw.js`) : la PAGE vient du réseau quand il répond (4 s au plus), la copie ne sert que s'il ne répond pas ; les fichiers viennent de la copie si l'adresse exacte y est, version comprise. La copie se refait en entier à côté
+  de l'ancienne. Les notes du piano sont gardées au fur et à mesure qu'on les joue. Actif seulement en https.
+- **Piège, WebKit** : hors ligne, le processus réseau du WebKit de la VM plante environ une fois sur quatre, et une page PRIVÉE de Playwright y perd tout son stockage : l'appli semblait vide. Sur un profil enregistré sur le disque : 0 perte sur
+  10, plantages compris. Les tests hors ligne passent donc par `launchPersistentContext`. La feuille de la police rendue telle quelle y était pour beaucoup : refaite à partir de son contenu, 0 sur 62 hors du banc.
+- **Fausses pistes notées** : laisser au navigateur les fichiers absents de la copie n'y changeait rien (11 pertes sur 24) ; une comparaison faite machine au repos n'avait rien montré non plus : comparer à charge égale.
+- **Tests** : `repetition/repetition.spec.ts` (11 cas), `repetition/hors-ligne.spec.ts` (5 cas, derrière un relais qu'on coupe pour de vrai).
+- **Sabotages** : trente-sept, tous vus.
+- **Bancs adaptés** : `barre_haut` (une entrée de plus dans le menu), `synchro_reglages`, `meta_suite` et `sentinelle_adresses` (ils lisent aussi `repetition.js`).
+- **Contrôles** : avant-envoi 537 verts ; 500 verts sur les six autres appareils ; 60 bancs ciblés, un rouge (`barre_haut`, ci-dessus), vert depuis.
+- **Pas vérifié** : l'écran tenu allumé et la copie hors ligne sur un VRAI iPhone ; en local seulement, jamais encore sur le site publié.

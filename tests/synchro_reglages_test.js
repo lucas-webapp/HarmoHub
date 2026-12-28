@@ -95,9 +95,9 @@ const PAR_APPAREIL = ['harmohubSeqZoomLevelX', 'harmohubClassicGridZoomLevelY', 
     const r2 = reglagesNuage(nuage) || {};
     check(PAR_APPAREIL.every(c => !(c in r2)), `zooms, volet, instruments affichés, verre, repères de sauvegarde : jamais au cloud (${PAR_APPAREIL.filter(c => c in r2)})`);
     check(r2.harmohubMetronomeVolume && r2.harmohubMetronomeVolume.v === '37', 'alors qu\'un réglage listé, lui, est bien parti (preuve que l\'envoi a eu lieu)');
-    const srcScript = fs.readFileSync(path.join(__dirname, '..', 'script.js'), 'utf8');
+    const srcScript = ['script.js', 'repetition.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');      // les listes de concert (28/12) vivent dans repetition.js
     const listees = await P.p.evaluate(() => REGLAGES_SYNCHRONISES.slice());
-    check(listees.length >= 18 && listees.every(c => srcScript.includes(`'${c}'`)), `chaque clé de la liste existe dans script.js (${listees.length} clés) : une faute de frappe ne ferait rien, sans erreur`);
+    check(listees.length >= 18 && listees.every(c => srcScript.includes(`'${c}'`)), `chaque clé de la liste existe dans script.js ou repetition.js (${listees.length} clés) : une faute de frappe ne ferait rien, sans erreur`);
     check(PAR_APPAREIL.every(c => !listees.includes(c)), 'et la liste ne contient aucun réglage d\'écran ou d\'appareil');
 
     // =========================================================================================

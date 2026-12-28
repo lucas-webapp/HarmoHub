@@ -57,6 +57,7 @@ var REGLAGES_SYNCHRONISES = [
     'harmohubPdfMeasuresPerLine', 'harmohubPdfDiagrams', 'harmohubPdfHauteur', 'harmohubPdfPages', 'harmohubPdfOrientation', 'harmohubPdfTaille', 'harmohubPdfLargeur', 'harmohubPdfDiagParLigne', 'harmohubPdfDiagTaille', 'harmohubPdfSautParPartie', 'harmohubPdfParoles', 'harmohubPdfGrille', 'harmohubPdfStructure', 'harmohubPdfInstruments', 'harmohubPdfParolesTaille',
     'harmohubStudioMode', 'harmohubRythmeDepart',
     'harmohub_feuille_structure',
+    'harmohubConcerts',               // les listes de concert (repetition.js) : préparées à l'ordinateur, lues sur le téléphone
     'harmohub_tri_fichiers',          // l'ordre de « Mes morceaux » (nom / dernière modification), retenu d'un appareil à l'autre
 ];
 // Une trace de suppression sert à empêcher un appareil resté hors ligne de ramener un morceau effacé.
@@ -402,7 +403,8 @@ function appliquerEtatHarmoHub(etat, resume, origine) {
     // à perdre), on recharge donc la page UNE fois, pour qu'il se retrouve tel qu'il était ailleurs. Jamais en plein travail
     // (modifications non enregistrées, lecture), jamais deux fois de suite (une valeur qui se corrigerait toute seule ferait une
     // boucle de rechargements).
-    if (reglagesChanges.length && origine === 'reprise' && !(typeof hasUnsavedChanges !== 'undefined' && hasUnsavedChanges) && !(window.app && window.app.isPlaying)) {
+    // Les listes de concert, elles, se relisent à chaque affichage : à elles seules, elles ne rechargent rien.
+    if (reglagesChanges.some(function (c) { return c !== 'harmohubConcerts'; }) && origine === 'reprise' && !(typeof hasUnsavedChanges !== 'undefined' && hasUnsavedChanges) && !(window.app && window.app.isPlaying)) {
         var dejaRecharge = false;
         try { dejaRecharge = sessionStorage.getItem('harmohub_reglages_rechargee') === '1'; sessionStorage.setItem('harmohub_reglages_rechargee', '1'); } catch (e) { dejaRecharge = true; }
         if (!dejaRecharge) { setTimeout(function () { location.reload(); }, 400); return; }
@@ -412,6 +414,7 @@ function appliquerEtatHarmoHub(etat, resume, origine) {
     if (!app) return;
     app.refreshSongList();
     if (app.filesOpen) app.renderFilesPanel();
+    if (app.repetition) app.repetition.recevoir();
 
     if (ouvert) {
         var apres = etat.songs.find(function (s) { return s.id === ouvert; });

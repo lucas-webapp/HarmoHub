@@ -22,11 +22,15 @@ Mis à jour le 28/12/2026. **Seul fichier où s'écrit l'état du chantier.** Il
    - ~~Guitare (demande du 28/12) : diagrammes vérifiés, les plus logiques, en nombre suffisant~~ : livré.
 5. ~~Enchaînement automatique~~ : livré.
 6. ~~Tempo et mesure par partie~~, ~~capo~~ : livrés.
-7. **Mode répétition** (EN COURS) : hors ligne, gros caractères, écran qui reste allumé, liste de concert.
+7. ~~Mode répétition~~ : livré.
+
+**Rien de prévu** : la revue est entièrement livrée. Lui demander ce qui vient ensuite.
 
 NON demandés : lecture ou MP3 « selon la structure », lien de partage, morceau commun.
 
 **À lui faire valider** (rien de bloquant ; détail dans l'archive et le journal) :
+- **Répétition, 28/12** : menu du morceau › « Répétition » ; lecture seule, ordre de la structure, A− A+, Accords ou Paroles, listes de concert synchronisées, pédale Bluetooth ; l'appli s'ouvre sans réseau après une première visite. À essayer
+  sur SON iPhone : l'écran qui reste allumé, et l'ouverture en mode avion (installer l'appli sur l'écran d'accueil, sinon Safari peut effacer la copie après quelques jours).
 - **Capo, 28/12** : puce « Capo » à côté de « Son », visible guitare affichée ou capo mis ; grille, piano et son restent en notes réelles, la guitare montre la forme à jouer et la grille écrit son nom ; les cases gardent leur vrai
   numéro ; un doigté fixé injouable derrière le capo attend et revient avec « Sans ».
 - **Tempo et mesure par partie, 28/12** : dans le menu ⋯ de la partie ; « 3/4 · 90 BPM » ne s'écrit à côté du titre que si la partie s'écarte du morceau ; changer la mesure d'une partie faite de mesures entières garde son
@@ -78,7 +82,7 @@ NON demandés : lecture ou MP3 « selon la structure », lien de partage, morcea
 - **Avant un envoi qui modifie l'appli** : `CI=1 npm run test:e2e:avant-envoi` vert, plus `bash tests/run_cible.sh [mots]` sans régression (décision du 15/11, « en moins de 40 minutes », prime sur `CLAUDE.md`). Ajouter le mot `sentinelle` dès qu'une taille de bouton change. Balayage complet (`run_all_fast.sh`, environ 20 min) seulement sur demande.
 - **Après un envoi, lire la CI** : `gh api repos/lucas-webapp/HarmoHub/commits/SHA/check-runs --jq '.check_runs[] | .name + " " + (.conclusion // "-")'`. `gh pr` et autres commandes `gh` classiques ne marchent pas ici, `gh api` oui.
 - **Avant l'avant-envoi**, chercher les noms inconnus (dix secondes) : `node $(npm root -g)/typescript/bin/tsc --allowJs --checkJs --noEmit --target es2022 --lib es2022,dom --skipLibCheck script.js sequenceur.js | grep -E 'TS2304|TS2552'` ; un nom qui n'est défini dans aucun autre fichier du site est un bug.
-- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 7 occurrences de la valeur actuelle, `202612281500`), dans `paroles.html` ceux de `verre-surfaces.css` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
+- **Cycle d'une correction** : mesurer, corriger, incrémenter `?v=` dans `index.html` (les 9 occurrences de la valeur actuelle, `202612281700`), dans `paroles.html` ceux de `verre-surfaces.css` et de `historique.js` (même valeur), `paroles.css` (actuel 28) et `paroles.js` (actuel 40), écrire le test avec de vrais gestes, le saboter, jouer les modules touchés (7 projets si le code est partagé), journal, cette note, commit, push.
 - **Sabotages** : sur une COPIE du site, jamais les fichiers du dépôt. Un test qui ne voit pas un sabotage est durci ; le 24/12, cela a révélé un vrai défaut.
 - **Gros passages** en tâche de fond, un seul `emulators:exec` à la fois (ports 8080, 9099, 8936), aucun fichier servi modifié pendant ce temps. Après un passage interrompu, un `serveur-test` peut rester et servir la copie sabotée : `pgrep -af serveur-test`, lire `/proc/PID/cwd`, l'arrêter.
 - **Tests de reprise de lecture** : à vitesse normale, jamais à 200 % (une page qui gèle n'allume pas les cases déjà passées). Un sabotage de code partagé se joue aussi sur `mobile-android`.
@@ -107,6 +111,7 @@ NON demandés : lecture ou MP3 « selon la structure », lien de partage, morcea
 - `toContainText` lit aussi le texte caché ; attendre `toBeFocused()` avant `fill()` dans une fenêtre de saisie ;
 - tout affichage calé sur une note passe par `dessinerA(t, afficher, valable)`, jamais par `Tone.Draw.schedule` seul (il perdait ce qui arrivait en retard) ;
 - WebKit « Page crashed » partout dans la VM : `export GALLIUM_OVERRIDE_CPU_CAPS=sse4.1` (processeur changé en cours de session) ;
+- `sw.js` : tout nouveau fichier chargé par `index.html` ou `paroles.html` entre seul dans la copie hors ligne ; un fichier chargé autrement (par du code) doit y être ajouté ; un test hors ligne passe par un vrai profil (`launchPersistentContext`) ;
 - Playwright ne fabrique pas de vrais touchers sur WebKit : le dire à l'utilisateur au lieu d'annoncer « vérifié sur iPhone ».
 
 ## Commandes et méthode
@@ -119,6 +124,7 @@ NON demandés : lecture ou MP3 « selon la structure », lien de partage, morcea
 
 - **Livré** : la refonte complète (lots 1 à 10), les retours des 14 au 16/11 (L1 à L9d), les lots du 19/11 au 24/12, les lots A à H du 25/12 (essai de simplicité), puis les lots a à f du 26/12 (annulation, lecture, « Mes morceaux », séquenceur, bancs, page figée), g (lignes fines de la vue Piano) et h (bancs) du 27/12.
 - **Aucun bug ouvert** dans `bugs.md`. Constat non corrigé, inoffensif : modifier un morceau dans la première seconde après la connexion peut ranger une copie `arch_…` dans « Archives ».
+- **Revue, lot 7, répétition (28/12)** : avant-envoi 537 verts, 500 verts sur les six autres appareils, 60 bancs ciblés sans rouge restant, trente-sept sabotages vus. Pas vérifié sur un vrai iPhone.
 - **Revue, lot 6, capo (28/12)** : avant-envoi 532 verts, 470 verts sur les six autres appareils, 66 bancs ciblés sans rouge restant, vingt-deux sabotages (un seul invisible, sans effet).
 - **Revue, lot 6, tempo et mesure (28/12)** : une régression trouvée et corrigée avant l'envoi (la bande orange), avant-envoi 529 verts, 158 bancs ciblés sans rouge restant, aucun rouge sur les six autres appareils, vingt-neuf sabotages vus.
 - **Revue, lot 5 (28/12)** : enchaînement automatique ; avant-envoi 524 verts, 60 bancs ciblés sans rouge, 180 verts sur les six autres appareils, dix-huit sabotages vus.
